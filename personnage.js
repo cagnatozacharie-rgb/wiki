@@ -77,7 +77,7 @@ function preparer(d) {
 }
 
 /* ---------- état du personnage (gardé dans le lien) ---------- */
-const VIDE = () => ({n: "", j: "", niv: 1, e: "", a: "", b: "", o: "", s: {FOR: 0, DEX: 0, CON: 0, INT: 0, SAG: 0, CHA: 0}, aug: {}, v: null, opt: {2: "A", 3: "A", 4: "A"}, c: ["", ""], so: [], t: [], notes: ""});
+const VIDE = () => ({n: "", j: "", niv: 1, e: "", a: "", b: "", o: "", s: {FOR: 0, DEX: 0, CON: 0, INT: 0, SAG: 0, CHA: 0}, aug: {}, v: null, opt: {2: "", 3: "", 4: ""}, c: ["", ""], so: [], t: [], notes: ""});
 let P = VIDE();
 const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))));
@@ -147,146 +147,187 @@ function calculer(C) {
     init: mods.DEX + (adj.init || 0), err, info};
 }
 
-/* ---------- page ---------- */
+/* ---------- page : la fiche « Élythéa » (parchemin), qui sert aussi d'éditeur ---------- */
+const LOSANGE = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1 L12 7 L7 13 L2 7 Z M7 1 V13" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
+const titre = (t, droite) => `<div class="fp-titre"><span class="fp-los">${LOSANGE}</span><h2>${t}</h2><div class="fp-trait"></div>${droite || ""}</div>`;
 async function rendrePersonnage() {
   const R = window.REG;
-  R.menuActif("perso"); R.titrePage("Atelier de personnage");
+  R.menuActif("perso"); R.titrePage("Fiche de personnage");
   if (!CODEX) {
-    R.vue().innerHTML = `<div class="cadre"><div class="boite"><h1 class="h-section">Atelier de personnage</h1><p class="muted">Ouverture du Codex Arcana…</p></div></div>`;
+    R.vue().innerHTML = `<div class="cadre"><div class="fiche-p"><p class="fp-muted">Ouverture du Codex Arcana…</p></div></div>`;
     try { CHARGE = CHARGE || chargerCodex(); CODEX = preparer(await CHARGE); }
-    catch (e) { CHARGE = null; R.vue().innerHTML = `<div class="cadre"><div class="boite"><h1 class="h-section">Atelier de personnage</h1><p>${esc(e.message)}</p></div></div>`; return; }
+    catch (e) { CHARGE = null; R.vue().innerHTML = `<div class="cadre"><div class="fiche-p"><h1 class="fp-h1">Fiche de personnage</h1><p>${esc(e.message)}</p></div></div>`; return; }
     if (!/^#\/personnage/.test(location.hash)) return;
   }
   P = lireEtat();
   dessiner();
 }
+function cleVoieAlleg(A) { return /^acad/i.test(A.nom) ? "Académicien" : /^guilde/i.test(A.nom) ? "Guildien" : P.b; }
 function dessiner() {
   const R = window.REG, C = CODEX, K = calculer(C);
   const opt = (val, txt, cur, dis) => `<option value="${esc(val)}" ${val === cur ? "selected" : ""} ${dis ? "disabled" : ""}>${esc(txt)}</option>`;
   const allegs = C.alleg.filter(a => !K.E || a.permis(K.E.nom));
   const statSel = (cle, val) => `<select data-aug="${cle}"><option value="">—</option>${STATS.map(s => opt(s, NOMS_STATS[s], val)).join("")}</select>`;
-  const voieHtml = (titre, cle, liste, rang, choix) => `<div class="pv-voie"><div class="pv-voie-t"><b>${titre}</b>
-      <span class="pv-pas"><button type="button" data-voie="${cle}" data-d="-1" aria-label="Retirer un rang">−</button><span>${rang} / 5</span><button type="button" data-voie="${cle}" data-d="1" aria-label="Ajouter un rang">+</button></span></div>
-      ${liste.length ? `<ol class="pv-rangs">${[1, 2, 3, 4, 5].map(r => {
-        const caps = liste.filter(x => x.rang === r); if (!caps.length) return "";
-        const actif = r <= rang;
-        if (choix && caps.length > 1) return `<li class="${actif ? "on" : ""}"><span class="pv-r">${ROM[r]}</span><div>${caps.map(c => `<label class="pv-opt"><input type="radio" name="opt${r}" value="${esc(c.opt)}" ${P.opt[r] === c.opt ? "checked" : ""}> <b>${esc(c.cap)}</b> <span>${esc(c.effet)}</span></label>`).join("")}</div></li>`;
-        return `<li class="${actif ? "on" : ""}"><span class="pv-r">${ROM[r]}</span><div><b>${esc(caps[0].cap)}</b> <span>${esc(caps[0].effet)}</span></div></li>`;
-      }).join("")}</ol>` : `<p class="muted petit">Cette voie n'est pas encore écrite dans le Codex.</p>`}</div>`;
-  const vE = K.E ? C.voieEcole(K.E.nom) : [], vA = K.A ? C.voieAlleg(K.A.cle, /^acad/i.test(K.A.nom) ? "Académicien" : /^guilde/i.test(K.A.nom) ? "Guildien" : P.b) : [], vO = K.O ? C.voieOrigine(K.O.nom) : [];
+  const somme = STATS.reduce((t, s) => t + (Number(P.s[s]) || 0), 0);
+  const adj = (K.D && K.D.adj) || {};
+  const sourceComp = c => K.O && K.O.comp.includes(c) ? "Origine" : P.c[0] === c ? "Allégeance" : P.c[1] === c ? "École" : "";
+  const imposee = K.E && K.E.imposee;
+  // ---- page 1 : en-tête
+  let h = `<div class="cadre fiche-cadre"><div class="fiche-p">
+  <div class="fp-barre"><span class="fp-muted">Fiche selon les règles v2 et le Codex Arcana. Tout se modifie directement sur la fiche ; le lien garde vos choix.</span>
+    <span class="fp-actions"><button type="button" class="fp-btn plein" id="pv-lien">Copier le lien</button><button type="button" class="fp-btn" id="pv-texte">Copier la fiche</button><button type="button" class="fp-btn" id="pv-impr">Imprimer</button><button type="button" class="fp-btn" id="pv-neuf">Recommencer</button></span></div>
+  <header class="fp-tete">
+    <div class="fp-portrait"><svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 4 L48 27 L27 50 L6 27 Z M27 4 V50 M16 20 L27 30 L38 20" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Portrait</span></div>
+    <div class="fp-tete-in">
+      <div class="fp-ligne1">
+        <input class="fp-nom" id="pv-n" maxlength="60" placeholder="Nom du personnage" value="${esc(P.n)}" aria-label="Nom du personnage">
+        <label class="fp-joueur">Joueur : <input id="pv-j" maxlength="40" placeholder="Nom du joueur" value="${esc(P.j)}"></label>
+        <label class="fp-niv"><span>NIVEAU</span><select id="pv-niv" aria-label="Niveau">${Array.from({length: 20}, (x, i) => opt(String(i + 1), String(i + 1), String(K.niv))).join("")}</select></label>
+      </div>
+      <div class="fp-cartes">
+        <div class="fp-carte ${K.E ? "acc" : ""}"><span class="fp-et">1 · ÉCOLE</span>
+          <select id="pv-e"><option value="">— Choisir —</option>${C.ecoles.map(e => opt(e.nom, e.nom, P.e)).join("")}</select>
+          <span class="fp-sous">${K.E ? `Domaine ${esc(K.dom)} · Stat ${esc(K.E.stat)}` : "Fixe le domaine"}</span></div>
+        <div class="fp-carte"><span class="fp-et">2 · ALLÉGEANCE ${imposee ? `<svg width="12" height="12" viewBox="0 0 18 18" role="img" aria-label="Imposée par l'école"><path d="M5 8 H13 V15 H5 Z M7 8 V6 A2 2 0 0 1 11 6 V8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>` : ""}</span>
+          <select id="pv-a"><option value="">— Choisir —</option>${allegs.map(a => opt(a.nom, a.nom, P.a)).join("")}</select>
+          ${K.A && K.A.branches.length > 1 ? `<select id="pv-b" class="fp-petit-sel"><option value="">— Branche —</option>${K.A.branches.map(b => opt(b, b, P.b)).join("")}</select>` : `<span class="fp-sous">${imposee ? "Imposée par " + esc(K.E.nom) : K.A ? esc(K.A.type || "") : "Ordre, maison, guilde…"}</span>`}</div>
+        <div class="fp-carte"><span class="fp-et">3 · ORIGINE</span>
+          <select id="pv-o"><option value="">— Choisir —</option>${C.origines.map(o => opt(o.nom, o.nom, P.o)).join("")}</select>
+          <span class="fp-sous">${K.O ? esc(K.O.comp.join(" · ")) : "Le milieu d'enfance"}</span></div>
+      </div>
+      <div class="fp-pilules">${K.D ? `<span>${esc(K.dom)} : Mvt ${K.D.mv} m</span><span>${esc(K.D.bonus)}</span><span class="mal">${esc(K.D.malus)}</span>` : ""}<span>Maîtrise ${sgn(K.pm)}</span></div>
+    </div>
+  </header>
+  ${K.err.length ? `<div class="fp-alerte"><b>À compléter</b><ul>${K.err.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : `<div class="fp-alerte ok">Fiche conforme aux règles v2.</div>`}
+  ${K.info.length ? `<ul class="fp-info">${K.info.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}`;
+  // ---- caractéristiques + compétences
+  h += `<div class="fp-deux">
+    <section class="fp-caracs">${titre("CARACTÉRISTIQUES")}
+      <div class="fp-ct-tete"><span></span><span>MOD</span><span>TEST</span><span>SAUV.</span></div>
+      ${STATS.map(s => { const [mi, ma] = bornes(s, K.dom), base = Number(P.s[s]) || 0, sv = (adj.sauv || {})[s] || 0, ecole = K.E && K.E.stat === s;
+        return `<div class="fp-carac ${ecole ? "acc" : ""}"><div class="fp-cn"><span class="fp-ck">${s}${ecole ? `<em>ÉCOLE</em>` : ""}</span><span class="fp-cf">${NOMS_STATS[s]} · ${sgn(mi)} à ${sgn(ma)}</span></div>
+          <span class="fp-mod"><button type="button" data-st="${s}" data-d="-1" aria-label="Baisser ${NOMS_STATS[s]}">−</button><b>${sgn(K.mods[s])}</b><button type="button" data-st="${s}" data-d="1" aria-label="Monter ${NOMS_STATS[s]}">+</button></span>
+          <span class="fp-test">d20 ${sgn(K.mods[s])}</span><span class="fp-sauv ${sv < 0 ? "mal" : sv > 0 ? "bon" : ""}">${sgn(K.mods[s] + sv)}</span></div>`; }).join("")}
+      <p class="fp-note">Création : <b>+5</b> à répartir (${somme} / 5), +4 au plus (règle proposée). Sous 0 = points en plus ailleurs.${K.paliers.length || K.niv >= 19 ? " Les + et − règlent la répartition de départ ; les paliers s'ajoutent." : ""}</p>
+      ${K.paliers.length || K.niv >= 19 ? `<div class="fp-paliers">${K.paliers.map(p => `<label>Niv. ${p} : +1 ${statSel(p, P.aug[p])}</label>`).join("")}${K.niv >= 19 ? `<label>Niv. 19 : +1 ${statSel("19a", P.aug["19a"])}</label><label>et +1 ${statSel("19b", P.aug["19b"])}</label>` : ""}</div>` : ""}
+    </section>
+    <section class="fp-comps">${titre("COMPÉTENCES")}
+      <div class="fp-cgrille">${K.comp.map(x => { const src = sourceComp(x.c), dom = (adj.comp || {})[x.c] || 0, bits = [];
+        if (src) bits.push("maîtrise · " + src); if (dom) bits.push(K.dom + " " + sgn(dom));
+        return `<button type="button" class="fp-comp ${x.m ? "m" : ""} ${src === "Origine" ? "fixe" : ""}" data-compt="${esc(x.c)}" title="${src === "Origine" ? "Donnée par l'origine" : "Cliquer pour la choisir ou la retirer"}"><span class="fp-dia"></span><span class="fp-cnom">${esc(x.c)}<small>${esc(bits.join(" · ")) || "&nbsp;"}</small></span><span class="fp-cstat">${x.s}</span><span class="fp-cval">${sgn(x.v)}</span></button>`; }).join("")}</div>
+      <p class="fp-note">Losange plein = maîtrisée : 2 par l'Origine, 1 par l'Allégeance, 1 par l'École (règle proposée). Cliquez une compétence pour la choisir (${[P.c[0] ? "allégeance : " + esc(P.c[0]) : "allégeance à choisir", P.c[1] ? "école : " + esc(P.c[1]) : "école à choisir"].join(" · ")}). Bonus du domaine compté.</p>
+    </section></div>`;
+  // ---- combat + état
+  const def = 10 + K.mods.DEX + (adj.ca || 0), satMin = 0;
+  const tuiles = [["DEF", def, "acc"], ["ESQUIVE", sgn(K.mods.DEX + ((adj.sauv || {}).DEX || 0)), ""], ["INIT", sgn(K.init), ""], ["MVT", K.D ? K.D.mv + " m" : "—", ""], ["JET DE SORT", K.jet != null ? sgn(K.jet) : "—", "plein"]];
+  const necro = K.E && /necro/.test(norm(K.E.nom)), chaos = K.E && /chaos/.test(norm(K.E.nom));
+  const corrDep = K.O && /1 corruption/.test(norm(K.O.desc)) ? 1 : 0;
+  h += `<section>${titre("COMBAT")}
+    <div class="fp-combat"><div class="fp-pv"><div class="fp-pv-l"><span class="fp-et">PV</span><b>${K.pv}</b><span class="fp-muted">/ ${K.pv}</span></div>
+      <div class="fp-piste"><div style="width:100%"></div></div><span class="fp-muted petit">DV ${K.nbDv} (d${K.dv}) · PV : max du dé + CON au niveau 1, puis moyenne + CON</span></div>
+      <div class="fp-tuiles">${tuiles.map(([l, v, c]) => `<div class="fp-tuile ${c}"><span>${l}</span><b>${v}</b></div>`).join("")}</div></div>
+    <p class="fp-note">DEF = 10 + mod DEX${adj.ca ? " + Défense " + sgn(adj.ca) : ""} (sans armure) · ESQUIVE = sauvegarde de DEX · INIT = mod DEX${adj.init ? " + Stratégie " + sgn(adj.init) : ""} · JET DE SORT = d20 + mod ${K.E ? K.E.stat : "d'école"} + maîtrise${K.dd != null ? ` · DD de sauvegarde (option) ${K.dd}` : ""}</p></section>
+  <section>${titre("ÉTAT")}
+    <div class="fp-etat"><div class="fp-boite"><div class="fp-pv-l"><span class="fp-et">SATURATION</span><b class="warn">${satMin}</b></div>
+      <div class="fp-pips">${Array.from({length: 10}, () => `<i></i>`).join("")}</div>
+      <span class="petit">Zone de Contrecoup : <b>1 – 1</b> <span class="fp-muted">(${necro ? "Nécromancie : 1 + moitié de la Saturation" : "1 + Saturation"})</span></span>
+      <span class="petit fp-muted">Repos court : ÷ 2 · Repos long : 0${necro ? " · Sans Source : +1 par sort" : ""}</span></div>
+    <div class="fp-boite"><div class="fp-pv-l"><span class="fp-et">CORRUPTION</span><b class="dang">${corrDep}</b><span class="fp-muted">/ 10</span></div>
+      <div class="fp-pips cor">${Array.from({length: 10}, (x, i) => `<i class="${i < corrDep ? "on" : ""} ${[2, 5, 8, 9].includes(i) ? "mk" : ""}"></i>`).join("")}</div>
+      <span class="petit">Mutations à <b>3, 6, 9</b> · à 10 le personnage passe au MJ</span>
+      <span class="petit fp-muted">${chaos ? "+1 par Déferlement · ne baisse pas au repos" : "Concerne surtout l'école du Chaos"}</span></div></div></section>`;
+  // ---- page 2 : voies
+  const vE = K.E ? C.voieEcole(K.E.nom) : [], vA = K.A ? C.voieAlleg(K.A.cle, cleVoieAlleg(K.A)) : [], vO = K.O ? C.voieOrigine(K.O.nom) : [];
+  const colonne = (genre, nom, sous, cle, liste, rang, choix) => {
+    let c = `<div class="fp-voie"><div class="fp-voie-t"><span class="fp-et">${genre}</span><b>${esc(nom || "—")}</b><span class="fp-sous">${esc(sous || "")}</span>
+      <span class="fp-pas"><button type="button" data-voie="${cle}" data-d="-1" aria-label="Retirer un rang">−</button><span>${rang} / 5</span><button type="button" data-voie="${cle}" data-d="1" aria-label="Ajouter un rang">+</button></span></div>`;
+    if (!liste.length) return c + `<p class="fp-note">${nom ? "Voie pas encore écrite dans le Codex." : "Choisissez d'abord."}</p></div>`;
+    [1, 2, 3, 4, 5].forEach(r => {
+      const caps = liste.filter(x => x.rang === r); if (!caps.length) return;
+      const ouvert = r <= rang, aChoix = choix && caps.length > 1, choisi = aChoix ? P.opt[r] : "";
+      c += `<div class="fp-rang ${ouvert ? "" : "ferme"}"><div class="fp-rang-t"><span class="fp-rn">RANG ${r}</span><span class="fp-st">${aChoix ? "À CHOIX" : "FIXE"}</span><span class="fp-muted petit">${cle === "e" ? "Sorts niv. " + ROM[r] : ""}${ouvert ? "" : (cle === "e" ? " · " : "") + "non atteint"}</span><div class="fp-trait fin"></div></div>`;
+      caps.forEach(o => {
+        const tag = o.opt && o.opt !== "Fixe" ? o.opt : "FIXE", pris = !aChoix || choisi === o.opt;
+        if (aChoix && choisi && !pris) return;
+        c += `<div class="fp-cap ${aChoix && pris ? "pris" : ""}"><div class="fp-cap-t"><span class="fp-tag ${tag === "FIXE" ? "" : "ab"}">${esc(tag)}</span><b>${esc(o.cap)}</b>
+          ${aChoix && !choisi ? `<button type="button" class="fp-mini acc" data-opt="${r}" data-val="${esc(o.opt)}">Choisir</button>` : ""}${aChoix && pris && choisi ? `<button type="button" class="fp-mini" data-opt="${r}" data-val="">Changer</button>` : ""}</div><p>${esc(o.effet)}</p></div>`;
+      });
+      c += `</div>`;
+    });
+    return c + `</div>`;
+  };
+  h += `<section>${titre("VOIES", `<span class="petit">Cases : <b class="val">${K.v.e + K.v.a + K.v.o} / ${K.total}</b> <span class="fp-muted">(niveau ${K.niv})</span></span>`)}
+    <p class="fp-note" style="margin:0 0 14px">5 rangs par voie. Finir le rang X−1 dans les 3 voies avant le rang X. Rang à choix : A et B visibles jusqu'au choix, puis seule la choisie reste.</p>
+    <div class="fp-voies">${colonne("ÉCOLE", K.E && K.E.nom, K.E ? "Stat " + K.E.stat : "", "e", vE, K.v.e, true)}${colonne("ALLÉGEANCE", K.A && K.A.nom, K.A && P.b && P.b !== "Voie unique" ? "Branche : " + P.b : "", "a", vA, K.v.a, false)}${colonne("ORIGINE", K.O && K.O.nom, K.O ? K.O.comp.join(" · ") : "", "o", vO, K.v.o, false)}</div>
+    ${K.niv >= 9 ? `<p class="fp-note">Voie de prestige : faite sur mesure par le MJ à partir du niveau 9.</p>` : ""}</section>`;
+  // ---- grimoire
   const parNiv = {}; K.dispo.forEach(s => (parNiv[s.niv] = parNiv[s.niv] || []).push(s));
-  R.vue().innerHTML = `<div class="cadre perso">
-    <div class="arm-tete"><div><h1 class="h-section" style="margin:0">Atelier de personnage</h1>
-      <p class="muted" style="margin:6px 0 0">Selon les règles v2 des Arcanes et les données du Codex Arcana. Le lien de la page garde tous vos choix : envoyez-le au MJ.</p></div>
-      <button type="button" class="btn-sec" id="pv-neuf">Recommencer</button></div>
-    <div class="pv-corps">
-      <form class="pv-form" onsubmit="return false">
-        <section class="boite"><h2 class="rubrique">1 · Identité</h2><div class="pv-grille">
-          <label class="at-champ"><span>Nom du personnage</span><input id="pv-n" maxlength="60" value="${esc(P.n)}"></label>
-          <label class="at-champ"><span>Joueur</span><input id="pv-j" maxlength="40" value="${esc(P.j)}"></label>
-          <label class="at-champ"><span>Niveau</span><select id="pv-niv">${Array.from({length: 20}, (x, i) => opt(String(i + 1), "Niveau " + (i + 1), String(K.niv))).join("")}</select></label>
-        </div></section>
-        <section class="boite"><h2 class="rubrique">2 · École et domaine</h2>
-          <label class="at-champ"><span>École (fixe le domaine)</span><select id="pv-e"><option value="">— Choisir —</option>${C.ecoles.map(e => opt(e.nom, `${e.nom} (${e.dom}, ${e.stat})`, P.e)).join("")}</select></label>
-          ${K.E ? `<p class="pv-note"><b>${esc(K.dom)}</b> · mouvement ${K.D.mv} m · ${esc(K.D.bonus)} · ${esc(K.D.malus)}<br>Stat d'école : ${NOMS_STATS[K.E.stat]} · Source : ${esc(K.E.source)}${K.E.regle ? `<br>${esc(K.E.regle)}` : ""}</p>` : ""}
-        </section>
-        <section class="boite"><h2 class="rubrique">3 · Caractéristiques</h2>
-          <p class="pv-note">Répartissez <b>+5</b> en modificateurs (tout part de 0). Descendre une caractéristique sous 0 donne autant de points à mettre ailleurs. <b>+4</b> au plus à la création (règle proposée).</p>
-          <div class="pv-stats">${STATS.map(s => { const [mi, ma] = bornes(s, K.dom); return `<div class="pv-stat"><span class="pv-sn" title="${NOMS_STATS[s]}">${s}</span>
-            <span class="pv-pas"><button type="button" data-st="${s}" data-d="-1" aria-label="Baisser ${NOMS_STATS[s]}">−</button><b>${sgn(Number(P.s[s]) || 0)}</b><button type="button" data-st="${s}" data-d="1" aria-label="Monter ${NOMS_STATS[s]}">+</button></span>
-            <span class="pv-b">${sgn(mi)} à ${sgn(ma)}</span>${K.paliers.length || K.niv >= 19 ? `<span class="pv-fin">final ${sgn(K.mods[s])}</span>` : ""}</div>`; }).join("")}</div>
-          <p class="pv-reste">Points répartis : <b>${STATS.reduce((t, s) => t + (Number(P.s[s]) || 0), 0)}</b> / 5</p>
-          ${K.paliers.length || K.niv >= 19 ? `<div class="pv-grille">${K.paliers.map(p => `<label class="at-champ"><span>Niveau ${p} : +1 à</span>${statSel(p, P.aug[p])}</label>`).join("")}${K.niv >= 19 ? `<label class="at-champ"><span>Niveau 19 : +1 à (proposé)</span>${statSel("19a", P.aug["19a"])}</label><label class="at-champ"><span>Niveau 19 : et +1 à</span>${statSel("19b", P.aug["19b"])}</label>` : ""}</div>` : ""}
-        </section>
-        <section class="boite"><h2 class="rubrique">4 · Allégeance et origine</h2><div class="pv-grille">
-          <label class="at-champ"><span>Allégeance</span><select id="pv-a"><option value="">— Choisir —</option>${allegs.map(a => opt(a.nom, a.nom, P.a)).join("")}</select></label>
-          <label class="at-champ"><span>Branche</span><select id="pv-b" ${K.A ? "" : "disabled"}><option value="">—</option>${(K.A ? K.A.branches : []).map(b => opt(b, b, P.b)).join("")}</select></label>
-          <label class="at-champ"><span>Origine</span><select id="pv-o"><option value="">— Choisir —</option>${C.origines.map(o => opt(o.nom, o.nom, P.o)).join("")}</select></label>
-        </div>
-          ${K.A && K.A.notes ? `<p class="pv-note">${esc(K.A.notes)}</p>` : ""}${K.O ? `<p class="pv-note">${esc(K.O.desc)} <b>Compétences : ${esc(K.O.comp.join(", "))}.</b></p>` : ""}
-        </section>
-        <section class="boite"><h2 class="rubrique">5 · Compétences</h2>
-          <p class="pv-note">L'origine en donne deux, l'allégeance et l'école une chacune, au choix (règle proposée).</p><div class="pv-grille">
-          ${["Allégeance", "École"].map((src, k) => `<label class="at-champ"><span>Compétence de ${src === "École" ? "l'école" : "l'allégeance"}</span><select data-comp="${k}"><option value="">— Choisir —</option>${TOUTES_COMP.map(x => opt(x.c, `${x.c} (${x.s})`, P.c[k], K.O && K.O.comp.includes(x.c))).join("")}</select></label>`).join("")}
-        </div></section>
-        <section class="boite"><h2 class="rubrique">6 · Voies</h2>
-          <p class="pv-note">${K.total} case${K.total > 1 ? "s" : ""} au niveau ${K.niv}. Il faut finir un rang dans les trois voies avant d'en commencer un nouveau. Commencer le rang X ouvre les sorts de niveau X.</p>
-          ${voieHtml("Voie d'école" + (K.E ? " · " + esc(K.E.nom) : ""), "e", vE, K.v.e, true)}
-          ${voieHtml("Voie d'allégeance" + (K.A ? " · " + esc(P.b || K.A.nom) : ""), "a", vA, K.v.a, false)}
-          ${voieHtml("Voie d'origine" + (K.O ? " · " + esc(K.O.nom) : ""), "o", vO, K.v.o, false)}
-          ${K.niv >= 9 ? `<p class="pv-note">Voie de prestige : faite sur mesure par le MJ à partir du niveau 9.</p>` : ""}
-        </section>
-        <section class="boite"><h2 class="rubrique">7 · Sorts</h2>
-          <p class="pv-note">${K.maxSorts} sorts connus au niveau ${K.niv} (3 de niveau I à la création, puis 1 par niveau), parmi les niveaux ouverts : jusqu'au niveau ${ROM[K.nivSort]}. <b>${K.choisis.length} / ${K.maxSorts}</b></p>
-          ${Object.keys(parNiv).sort().map(n => `<h3 class="pv-h3">Niveau ${ROM[n]} · DD ${8 + 2 * n}</h3><div class="pv-sorts">${parNiv[n].map(s => { const on = K.choisis.includes(s.nom), plein = K.choisis.length >= K.maxSorts && !on;
-            return `<label class="pv-sort ${on ? "on" : ""} ${plein ? "plein" : ""}"><input type="checkbox" data-sort="${esc(s.nom)}" ${on ? "checked" : ""} ${plein ? "disabled" : ""}><span><b>${esc(s.nom)}</b> <i>${esc([s.inc, s.portee, s.duree].filter(Boolean).join(" · "))}</i><br>${esc(s.effet)}${s.dg && s.dg !== "—" ? ` <b>${esc(s.dg)}</b>` : ""}</span></label>`; }).join("")}</div>`).join("") || `<p class="muted petit">Choisissez d'abord une école.</p>`}
-        </section>
-        <section class="boite"><h2 class="rubrique">8 · Talents et notes</h2>
-          <p class="pv-note">Les talents s'ajoutent quand le MJ les accorde.</p>
-          <div class="pv-talents">${C.talents.map(t => `<label class="pv-opt"><input type="checkbox" data-talent="${esc(t.nom)}" ${P.t.includes(t.nom) ? "checked" : ""}> <b>${esc(t.nom)}</b> <span>${esc(t.effet)}${t.pre && t.pre !== "—" ? ` (prérequis : ${esc(t.pre)})` : ""}</span></label>`).join("")}</div>
-          <label class="at-champ"><span>Notes (histoire, apparence, objectifs)</span><textarea id="pv-notes" rows="4" maxlength="2000">${esc(P.notes)}</textarea></label>
-        </section>
-      </form>
-      <aside class="pv-fiche" id="pv-fiche">${fiche(K)}</aside>
-    </div></div>`;
+  h += `<section>${titre("GRIMOIRE", `<span class="petit">Sorts : <b class="val">${K.choisis.length} / ${K.maxSorts}</b> <span class="fp-muted">(jusqu'au niveau ${ROM[K.nivSort]})</span></span>`)}
+    ${K.choisis.length ? `<div class="fp-gtable"><div class="fp-gl tete"><span>Sort</span><span>Niv.</span><span>DD</span><span>Effet</span><span>Amplification</span><span></span></div>${K.choisis.map(n => { const s = K.dispo.find(x => x.nom === n);
+      return `<div class="fp-gl"><b>${esc(n)}</b><span>${ROM[s.niv]}</span><span>${esc(s.dd || 8 + 2 * s.niv)}</span><span>${esc(s.effet)}${s.dg && s.dg !== "—" ? ` <b>${esc(s.dg)}</b>` : ""}<small>${esc([s.inc, s.portee, s.duree, s.conc === "Oui" ? "concentration" : ""].filter(Boolean).join(" · "))}</small></span><span class="fp-muted">${esc(s.ampli || "—")}${s.degres ? ` (max ${esc(s.degres)})` : ""}</span><button type="button" class="fp-mini" data-sort="${esc(n)}" data-on="0" aria-label="Retirer ${esc(n)}">×</button></div>`; }).join("")}</div>` : `<p class="fp-note">Aucun sort choisi. À la création : 3 sorts de niveau I.</p>`}
+    ${Object.keys(parNiv).length ? `<details class="fp-choix" ${K.choisis.length < K.maxSorts ? "open" : ""}><summary>Sorts de ${esc(K.E.nom)} disponibles</summary>${Object.keys(parNiv).sort().map(n => `<h3>Niveau ${ROM[n]} · DD ${8 + 2 * n}</h3><div class="fp-dispo">${parNiv[n].filter(s => !K.choisis.includes(s.nom)).map(s => `<div class="fp-cap"><div class="fp-cap-t"><b>${esc(s.nom)}</b><button type="button" class="fp-mini acc" data-sort="${esc(s.nom)}" data-on="1" ${K.choisis.length >= K.maxSorts ? "disabled" : ""}>Choisir</button></div><p>${esc(s.effet)}${s.dg && s.dg !== "—" ? ` <b>${esc(s.dg)}</b>` : ""}</p></div>`).join("")}</div>`).join("")}</details>` : K.E ? `<p class="fp-note">Les sorts de ${esc(K.E.nom)} ne sont pas encore écrits dans le Codex.</p>` : ""}
+    <p class="fp-note">Amplifier : +2 au DD et +1 Saturation par degré. Sorts de niveau II à V : +1 Saturation.</p></section>`;
+  // ---- talents + notes
+  h += `<div class="fp-deux"><section class="fp-talents">${titre("TALENTS", `<span class="petit fp-muted">accordés par le MJ</span>`)}
+      <div class="fp-tliste">${C.talents.map(t => `<label class="fp-cap ${P.t.includes(t.nom) ? "pris" : ""}"><div class="fp-cap-t"><input type="checkbox" data-talent="${esc(t.nom)}" ${P.t.includes(t.nom) ? "checked" : ""}><b>${esc(t.nom)}</b><span class="fp-muted petit">${esc(t.cat || "")}${t.pre && t.pre !== "—" ? " · " + esc(t.pre) : ""}</span></div><p>${esc(t.effet)}</p></label>`).join("")}</div></section>
+    <section class="fp-notes">${titre("NOTES")}<textarea id="pv-notes" rows="10" maxlength="3000" placeholder="Histoire, contacts, quêtes…">${esc(P.notes)}</textarea>
+      ${K.A && K.A.notes ? `<p class="fp-note"><b>${esc(K.A.nom)}</b> : ${esc(K.A.notes)}</p>` : ""}${K.O ? `<p class="fp-note"><b>${esc(K.O.nom)}</b> : ${esc(K.O.desc)}</p>` : ""}${K.E && K.E.regle ? `<p class="fp-note"><b>${esc(K.E.nom)}</b> : ${esc(K.E.regle)}</p>` : ""}</section></div>`;
+  h += `</div></div>`;
+  const y = window.scrollY, foc = document.activeElement && document.activeElement.id;
+  R.vue().innerHTML = h;
+  window.scrollTo(0, y);
+  if (foc && /^pv-(n|j|notes)$/.test(foc)) { const el = document.getElementById(foc); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} } }
   brancher();
   ecrireEtat();
 }
-function fiche(K) {
-  const ligne = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+function texteFiche(K) {
+  const L = [];
+  L.push((P.n || "Personnage sans nom") + (P.j ? " (joué par " + P.j + ")" : "") + " — niveau " + K.niv);
+  L.push([K.E ? K.E.nom + " (" + K.dom + ")" : "", K.A ? K.A.nom + (P.b && P.b !== "Voie unique" ? " · " + P.b : "") : "", K.O ? K.O.nom : ""].filter(Boolean).join(" · "));
+  L.push(STATS.map(s => s + " " + sgn(K.mods[s])).join("  "));
+  L.push(`PV ${K.pv} · DV ${K.nbDv}d${K.dv} · Maîtrise ${sgn(K.pm)} · Init ${sgn(K.init)} · Mvt ${K.D ? K.D.mv + " m" : "—"}${K.jet != null ? " · Jet de sort " + sgn(K.jet) : ""}`);
+  L.push("Compétences maîtrisées : " + K.comp.filter(x => x.m).map(x => x.c + " " + sgn(x.v)).join(", "));
   const caps = [];
-  if (K.E) CODEX.voieEcole(K.E.nom).filter(c => c.rang <= K.v.e && (c.opt === "Fixe" || c.opt === P.opt[c.rang] || !c.opt)).forEach(c => caps.push(["École", c]));
-  if (K.A) CODEX.voieAlleg(K.A.cle, /^acad/i.test(K.A.nom) ? "Académicien" : /^guilde/i.test(K.A.nom) ? "Guildien" : P.b).filter(c => c.rang <= K.v.a).forEach(c => caps.push(["Allégeance", c]));
-  if (K.O) CODEX.voieOrigine(K.O.nom).filter(c => c.rang <= K.v.o).forEach(c => caps.push(["Origine", c]));
-  return `<div class="pv-f-tete"><h2>${esc(P.n || "Personnage sans nom")}</h2><p>${[K.E ? esc(K.E.nom) + " · " + esc(K.dom) : "", "niveau " + K.niv, P.j ? "joué par " + esc(P.j) : ""].filter(Boolean).join(" · ")}</p>
-      <p class="muted">${[K.A ? esc(K.A.nom) + (P.b && P.b !== "Voie unique" ? " (" + esc(P.b) + ")" : "") : "", K.O ? esc(K.O.nom) : ""].filter(Boolean).join(" · ")}</p></div>
-    ${K.err.length ? `<div class="pv-err"><b>À compléter</b><ul>${K.err.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : `<div class="pv-ok">Fiche conforme aux règles v2.</div>`}
-    ${K.info.length ? `<ul class="pv-info">${K.info.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
-    <div class="pv-f-stats">${STATS.map(s => `<div><span>${s}</span><b>${sgn(K.mods[s])}</b></div>`).join("")}</div>
-    <dl class="pv-f-dl">${ligne("Maîtrise", sgn(K.pm))}${ligne("PV", K.pv + ` <small>(d${K.dv}, moyenne)</small>`)}${ligne("Dés de vie", K.nbDv + "d" + K.dv)}
-      ${ligne("Mouvement", K.D ? K.D.mv + " m" : "—")}${ligne("Initiative", sgn(K.init))}${K.jet != null ? ligne("Jet de lancement", sgn(K.jet)) + ligne("DD de sauvegarde", K.dd + " <small>(option)</small>") : ""}
-      ${K.D ? ligne("Domaine", esc(K.D.bonus) + " ; " + esc(K.D.malus)) : ""}</dl>
-    <h3>Sauvegardes</h3><p class="pv-f-liste">${K.sauv.map(x => `${x.s} ${sgn(x.v)}`).join(" · ")}</p>
-    <h3>Compétences</h3><p class="pv-f-liste">${K.comp.map(x => `<span class="${x.m ? "m" : ""}">${esc(x.c)} ${sgn(x.v)}</span>`).join(" · ")}</p>
-    <h3>Capacités</h3>${caps.length ? `<ul class="pv-f-caps">${caps.map(([src, c]) => `<li><b>${esc(c.cap)}</b> <small>${src} ${ROM[c.rang]}</small><br>${esc(c.effet)}</li>`).join("")}</ul>` : `<p class="muted petit">—</p>`}
-    <h3>Sorts (${K.choisis.length})</h3>${K.choisis.length ? `<ul class="pv-f-caps">${K.choisis.map(n => { const s = K.dispo.find(x => x.nom === n); return `<li><b>${esc(n)}</b> <small>${ROM[s.niv]} · DD ${s.dd || 8 + 2 * s.niv}${s.sat && s.sat !== "0" ? " · Sat. +" + esc(s.sat) : ""}</small><br>${esc(s.effet)}${s.dg && s.dg !== "—" ? " " + esc(s.dg) : ""}</li>`; }).join("")}</ul>` : `<p class="muted petit">—</p>`}
-    ${P.t.length ? `<h3>Talents</h3><p class="pv-f-liste">${P.t.map(esc).join(" · ")}</p>` : ""}
-    ${P.notes ? `<h3>Notes</h3><p class="pv-f-notes">${esc(P.notes)}</p>` : ""}
-    <div class="at-boutons pv-actions"><button type="button" class="btn" id="pv-lien">Copier le lien</button><button type="button" class="btn-sec" id="pv-texte">Copier la fiche</button><button type="button" class="btn-sec" id="pv-impr">Imprimer</button></div>`;
+  if (K.E) CODEX.voieEcole(K.E.nom).filter(c => c.rang <= K.v.e && (c.opt === "Fixe" || !c.opt || c.opt === P.opt[c.rang])).forEach(c => caps.push("École " + ROM[c.rang] + " : " + c.cap));
+  if (K.A) CODEX.voieAlleg(K.A.cle, cleVoieAlleg(K.A)).filter(c => c.rang <= K.v.a).forEach(c => caps.push("Allégeance " + ROM[c.rang] + " : " + c.cap));
+  if (K.O) CODEX.voieOrigine(K.O.nom).filter(c => c.rang <= K.v.o).forEach(c => caps.push("Origine " + ROM[c.rang] + " : " + c.cap));
+  if (caps.length) L.push("Capacités : " + caps.join(" ; "));
+  if (K.choisis.length) L.push("Sorts : " + K.choisis.join(", "));
+  if (P.t.length) L.push("Talents : " + P.t.join(", "));
+  if (P.notes) L.push("Notes : " + P.notes);
+  return L.join("\n");
 }
-function majFiche() { const K = calculer(CODEX); $("#pv-fiche").innerHTML = fiche(K); brancherFiche(); ecrireEtat(); return K; }
 function brancher() {
-  const V = window.REG.vue(), redessiner = () => { const y = window.scrollY; dessiner(); window.scrollTo(0, y); };
-  const champ = (id, k, re) => { const el = $("#" + id); if (!el) return; el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { P[k] = el.value; if (k === "niv") P.niv = Number(el.value); re ? redessiner() : majFiche(); }); };
+  const V = window.REG.vue(), R = window.REG;
+  const champ = (id, k, re) => { const el = $("#" + id); if (!el) return; el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { P[k] = k === "niv" ? Number(el.value) : el.value; re ? dessiner() : ecrireEtat(); }); };
   champ("pv-n", "n"); champ("pv-j", "j"); champ("pv-notes", "notes"); champ("pv-niv", "niv", true); champ("pv-o", "o", true); champ("pv-b", "b", true);
   $("#pv-e").addEventListener("change", e => { P.e = e.target.value; const E = CODEX.ecoles.find(x => x.nom === P.e);
-    if (E && E.imposee) { const a = CODEX.alleg.find(x => norm(x.nom).indexOf(norm(E.imposee.split("(")[0])) === 0); if (a) P.a = a.nom; }
-    const A = CODEX.alleg.find(x => x.nom === P.a); if (A && E && !A.permis(E.nom)) { P.a = ""; P.b = ""; } P.so = []; redessiner(); });
-  $("#pv-a").addEventListener("change", e => { P.a = e.target.value; const A = CODEX.alleg.find(x => x.nom === P.a); P.b = A && A.branches.length === 1 ? A.branches[0] : ""; redessiner(); });
-  V.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { P.s[b.dataset.st] = (Number(P.s[b.dataset.st]) || 0) + Number(b.dataset.d); redessiner(); }));
-  V.querySelectorAll("[data-aug]").forEach(s => s.addEventListener("change", () => { P.aug[s.dataset.aug] = s.value; redessiner(); }));
-  V.querySelectorAll("[data-comp]").forEach(s => s.addEventListener("change", () => { P.c[Number(s.dataset.comp)] = s.value; majFiche(); }));
+    if (E && E.imposee) { const a = CODEX.alleg.find(x => norm(x.nom).indexOf(norm(E.imposee.split("(")[0])) === 0); if (a) { P.a = a.nom; P.b = a.branches.length === 1 ? a.branches[0] : ""; } }
+    const A = CODEX.alleg.find(x => x.nom === P.a); if (A && E && !A.permis(E.nom)) { P.a = ""; P.b = ""; } P.so = []; P.opt = {2: "", 3: "", 4: ""}; dessiner(); });
+  $("#pv-a").addEventListener("change", e => { P.a = e.target.value; const A = CODEX.alleg.find(x => x.nom === P.a); P.b = A && A.branches.length === 1 ? A.branches[0] : ""; dessiner(); });
+  V.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { P.s[b.dataset.st] = (Number(P.s[b.dataset.st]) || 0) + Number(b.dataset.d); dessiner(); }));
+  V.querySelectorAll("[data-aug]").forEach(s => s.addEventListener("change", () => { P.aug[s.dataset.aug] = s.value; dessiner(); }));
+  V.querySelectorAll("[data-compt]").forEach(b => b.addEventListener("click", () => {
+    const c = b.dataset.compt, O = CODEX.origines.find(x => x.nom === P.o);
+    if (O && O.comp.includes(c)) { R.toast("Cette compétence vient de l'origine."); return; }
+    const i = P.c.indexOf(c);
+    if (i >= 0) P.c[i] = ""; else if (!P.c[0]) P.c[0] = c; else if (!P.c[1]) P.c[1] = c; else { R.toast("Deux compétences déjà choisies : retirez-en une d'abord."); return; }
+    dessiner();
+  }));
   V.querySelectorAll("[data-voie]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.voie, d = Number(b.dataset.d), autres = ["e", "a", "o"].filter(x => x !== k), v = Object.assign({}, P.v);
     if (d > 0) { if (v[k] >= 5) return; const donneur = autres.filter(x => v[x] > 0).sort((x, y) => v[y] - v[x])[0]; if (!donneur) return; v[k]++; v[donneur]--; }
     else { if (v[k] <= 0) return; const receveur = autres.filter(x => v[x] < 5).sort((x, y) => v[x] - v[y])[0]; if (!receveur) return; v[k]--; v[receveur]++; }
-    P.v = v; redessiner();
+    P.v = v; dessiner();
   }));
-  V.querySelectorAll('input[name^="opt"]').forEach(r => r.addEventListener("change", () => { P.opt[r.name.slice(3)] = r.value; majFiche(); }));
-  V.querySelectorAll("[data-sort]").forEach(c => c.addEventListener("change", () => { const n = c.dataset.sort; P.so = c.checked ? [...new Set([...P.so, n])] : P.so.filter(x => x !== n); redessiner(); }));
-  V.querySelectorAll("[data-talent]").forEach(c => c.addEventListener("change", () => { const n = c.dataset.talent; P.t = c.checked ? [...new Set([...P.t, n])] : P.t.filter(x => x !== n); majFiche(); }));
-  $("#pv-neuf").addEventListener("click", () => { if (!confirm("Effacer ce personnage et recommencer ?")) return; P = VIDE(); redessiner(); });
-  brancherFiche();
-}
-function brancherFiche() {
-  const R = window.REG, copier = (t, m) => navigator.clipboard.writeText(t).then(() => R.toast(m), () => R.toast("Copie impossible : sélectionnez le texte à la main."));
+  V.querySelectorAll("[data-opt]").forEach(b => b.addEventListener("click", () => { P.opt[b.dataset.opt] = b.dataset.val; dessiner(); }));
+  V.querySelectorAll("[data-sort]").forEach(b => b.addEventListener("click", () => { const n = b.dataset.sort; P.so = b.dataset.on === "1" ? [...new Set([...P.so, n])] : P.so.filter(x => x !== n); dessiner(); }));
+  V.querySelectorAll("[data-talent]").forEach(c => c.addEventListener("change", () => { const n = c.dataset.talent; P.t = c.checked ? [...new Set([...P.t, n])] : P.t.filter(x => x !== n); dessiner(); }));
+  $("#pv-neuf").addEventListener("click", () => { if (!confirm("Effacer ce personnage et recommencer ?")) return; P = VIDE(); dessiner(); });
+  const copier = (t, m) => navigator.clipboard.writeText(t).then(() => R.toast(m), () => R.toast("Copie impossible : sélectionnez le texte à la main."));
   $("#pv-lien").addEventListener("click", () => copier(location.href, "Lien copié : envoyez-le au MJ."));
+  $("#pv-texte").addEventListener("click", () => copier(texteFiche(calculer(CODEX)) + "\n\nLien : " + location.href, "Fiche copiée."));
   $("#pv-impr").addEventListener("click", () => { document.body.classList.add("impr-fiche"); window.print(); setTimeout(() => document.body.classList.remove("impr-fiche"), 500); });
-  $("#pv-texte").addEventListener("click", () => {
-    const f = $("#pv-fiche").cloneNode(true); f.querySelectorAll(".pv-actions,.pv-err,.pv-ok,.pv-info").forEach(x => x.remove());
-    f.querySelectorAll("h2,h3,p,li,div.pv-f-stats,dl>div").forEach(x => x.append("\n"));
-    copier(f.innerText.replace(/\n{3,}/g, "\n\n").trim() + "\n\nLien : " + location.href, "Fiche copiée.");
-  });
 }
 window.PERSONNAGE = {page: rendrePersonnage, recharger: () => { CODEX = null; CHARGE = null; try { localStorage.removeItem("codex_v2"); } catch (e) {} }};
 })();
