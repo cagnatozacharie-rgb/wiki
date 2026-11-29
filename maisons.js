@@ -36,14 +36,17 @@ function maisons() {
     const hc = a.palette === "haut-conseil" || (a.cats || []).some(c => norm(c).indexOf("haut conseil") >= 0) || /haut conseil/i.test(a.sous);
     const gouv = info("Gouvernement").split(":")[0].trim();
     return {a, id: a.id, nom: a.titre.replace(/^Maison\s+/i, ""), niv, ecole: ec, ecoleTxt: ECOLE_JOLIE[ec] || ecoleNom(info("École")) || "", dom, hc, gouv,
-      chef: info("Chef de maison"), devise: a.cit || "", desc: (a.blason && a.blason.d) || "", scelle: a.rev !== "connu"};
+      chef: info("Chef de maison"), devise: a.cit || "", desc: (a.blason && a.blason.d) || "", scelle: a.rev !== "connu",
+      arm: (a.blason && a.blason.d && R.lireBlason(a.blason.d)) || null};
   });
 }
 
 /* =====================================================================
    ARMORIAL
    ===================================================================== */
-const F = {q: "", dom: "", ecole: "", hc: false, tri: "nom", min: 0};
+const F = {q: "", dom: "", ecole: "", hc: false, tri: "nom", min: 0, forme: "", champ: "", piece: "", pcoul: "", meuble: "", orn: ""};
+const ELEMENTS = [["forme", "Écu", a => a.forme], ["champ", "Couleur", a => a.champ], ["piece", "Pièce", a => a.partition || "uni"],
+  ["pcoul", "Couleur de la pièce", a => a.pcouleur], ["meuble", "Meuble", a => a.meuble], ["orn", "Ornement", a => a.ornement]];
 function rendreArmorial() {
   const R = window.REG;
   R.menuActif("armorial"); R.titrePage("Armorial des grandes maisons");
@@ -63,6 +66,12 @@ function rendreArmorial() {
         <label class="arm-case"><input type="checkbox" id="arm-hc" ${F.hc ? "checked" : ""}> Haut Conseil seulement</label>
         <label>Trier par <select id="arm-tri"><option value="nom" ${F.tri === "nom" ? "selected" : ""}>Nom</option><option value="niv" ${F.tri === "niv" ? "selected" : ""}>Niveau</option></select></label>
       </div>
+      <div class="arm-ligne arm-armes"><b>Armes</b>${ELEMENTS.map(([k, lab, f]) => {
+        const n = {}; M.forEach(m => { const v = m.arm && f(m.arm); if (v) n[v] = (n[v] || 0) + 1; });
+        const vals = Object.keys(n).sort((x, y) => lib(x).localeCompare(lib(y), "fr"));
+        if (!vals.length) return "";
+        return `<label>${lab} <select data-el="${k}"><option value="">${k === "orn" ? "Tous" : "Toutes"}</option>${vals.map(v => `<option value="${esc(v)}" ${F[k] === v ? "selected" : ""}>${esc(v === "uni" ? "Aucune (écu uni)" : lib(v))} (${n[v]})</option>`).join("")}</select></label>`;
+      }).join("")}<button type="button" class="arm-raz" id="arm-raz">Effacer les filtres</button></div>
     </div>
     <p class="muted arm-compte" id="arm-compte"></p>
     <div class="arm-grille" id="arm-grille"></div></div>`;
@@ -70,8 +79,18 @@ function rendreArmorial() {
   const grille = $("#arm-grille"), compte = $("#arm-compte");
   const dessiner = () => {
     const q = norm(F.q);
-    let L = M.filter(m => (!F.dom || m.dom === F.dom) && (!F.ecole || m.ecole === F.ecole) && (!F.hc || m.hc) && m.niv >= F.min
-      && (!q || norm(m.nom + " " + m.desc + " " + m.devise + " " + m.chef).indexOf(q) >= 0));
+    const ok = (m, sauf) => (!F.dom || m.dom === F.dom) && (!F.ecole || m.ecole === F.ecole) && (!F.hc || m.hc) && m.niv >= F.min
+      && ELEMENTS.every(([k, , f]) => k === sauf || !F[k] || (m.arm && f(m.arm) === F[k]))
+      && (!q || norm(m.nom + " " + m.desc + " " + m.devise + " " + m.chef).indexOf(q) >= 0);
+    let L = M.filter(m => ok(m));
+    // chaque liste d'armes ne propose que ce qui existe avec les autres filtres
+    ELEMENTS.forEach(([k, , f]) => {
+      const el = R.vue().querySelector(`[data-el="${k}"]`); if (!el) return;
+      const n = {}; M.forEach(m => { if (!ok(m, k)) return; const v = m.arm && f(m.arm); if (v) n[v] = (n[v] || 0) + 1; });
+      if (F[k] && !n[F[k]]) n[F[k]] = 0;
+      const vals = Object.keys(n).sort((x, y) => lib(x).localeCompare(lib(y), "fr"));
+      el.innerHTML = `<option value="">${k === "orn" ? "Tous" : "Toutes"}</option>` + vals.map(v => `<option value="${esc(v)}" ${F[k] === v ? "selected" : ""}>${esc(v === "uni" ? "Aucune (écu uni)" : lib(v))} (${n[v]})</option>`).join("");
+    });
     L.sort(F.tri === "niv" ? (x, y) => y.niv - x.niv || x.nom.localeCompare(y.nom) : (x, y) => x.nom.localeCompare(y.nom, "fr"));
     compte.textContent = L.length + (L.length > 1 ? " maisons" : " maison") + (L.length !== M.length ? " sur " + M.length : "");
     grille.innerHTML = L.length ? "" : `<p class="muted">Aucune maison ne correspond.</p>`;
@@ -99,6 +118,8 @@ function rendreArmorial() {
   $("#arm-min").addEventListener("change", e => { F.min = Number(e.target.value); dessiner(); });
   $("#arm-hc").addEventListener("change", e => { F.hc = e.target.checked; dessiner(); });
   $("#arm-tri").addEventListener("change", e => { F.tri = e.target.value; dessiner(); });
+  R.vue().querySelectorAll("[data-el]").forEach(el => el.addEventListener("change", () => { F[el.dataset.el] = el.value; dessiner(); }));
+  $("#arm-raz").addEventListener("click", () => { Object.assign(F, {q: "", dom: "", ecole: "", hc: false, min: 0, forme: "", champ: "", piece: "", pcoul: "", meuble: "", orn: ""}); rendreArmorial(); });
 }
 
 /* =====================================================================
@@ -108,7 +129,7 @@ const GOUVS = ["Archontat élu", "Conseil oligarchique", "Dynastie", "Magocratie
   "Théocratie familiale", "Technocratie", "Corporatisme", "Caste intérieure", "Prêtariat", "Collectif secret"];
 const ECOLES = [["Abjuration", "Aegis"], ["Divination", "Aegis"], ["Enchantement", "Aegis"], ["Rituel", "Arcana"], ["Illusion", "Morphos"],
   ["Transmutation", "Morphos"], ["Conjuration", "Tempus"], ["Chronomancie", "Tempus"], ["Évocation", "Thyraios"], ["Sauvage", "Thyraios"]];
-const DEF = {n: "", d: "", e: "Évocation", g: "Dynastie", f: "classique", c: "bleu marine", p: "fasce", m: "lion", o: "couronne", h: ""};
+const DEF = {n: "", d: "", e: "Évocation", g: "Dynastie", f: "classique", c: "bleu marine", p: "fasce", q: "", m: "lion", o: "couronne", h: ""};
 let A = null;
 
 function options() {
@@ -118,12 +139,17 @@ function options() {
   const vo = new Set(), orn = Object.entries(B.ornements).filter(([k, v]) => !vo.has(v) && vo.add(v)).map(([k]) => k);
   const figs = window.REG.blasonFigs() || {};
   const meubles = Object.keys(figs).filter(k => k.indexOf("orn-") !== 0);
-  return {B, couleurs, orn, meubles, formes: Object.keys(B.shapes), partitions: ["pal", "fasce", "bande", "barre ondee"]};
+  return {B, couleurs, orn, meubles, formes: Object.keys(B.shapes), partitions: ["uni", "pal", "fasce", "bande", "barre ondee"]};
 }
 function description(s) {
   const forme = s.f === "classique" ? "" : "Écu " + s.f + " ";
   const meuble = lib(s.m);
-  return forme + lib(s.c) + " avec " + lib(s.p) + (FEMININ.test(s.m) ? " orné d'une " : " orné d'un ") + meuble + (s.o ? " et " + lib(s.o) : "");
+  let piece = "";
+  if (s.p && s.p !== "uni") {
+    piece = " avec " + lib(s.p);
+    if (s.q) { const c = lib(s.q).toLowerCase(); piece += (/^[aeiouyh]/.test(norm(c)) ? " d'" : " de ") + c; }
+  }
+  return forme + lib(s.c) + piece + (FEMININ.test(s.m) ? " orné d'une " : " orné d'un ") + meuble + (s.o ? " et " + lib(s.o) : "");
 }
 function lireEtat() {
   const h = location.hash, i = h.indexOf("?");
@@ -160,7 +186,8 @@ function rendreAtelier() {
         <h2 class="rubrique">Les armes</h2>
         ${sel("at-f", "Forme de l’écu", O.formes, A.f)}
         <label class="at-champ"><span>Couleur</span><select id="at-c">${O.couleurs.map(x => `<option value="${esc(x.k)}" ${x.k === A.c ? "selected" : ""}>${esc(lib(x.k))}</option>`).join("")}</select></label>
-        ${sel("at-p", "Pièce", O.partitions, A.p)}
+        ${sel("at-p", "Pièce", O.partitions, A.p, x => x === "uni" ? "Aucune (écu uni)" : lib(x))}
+        <label class="at-champ"><span>Couleur de la pièce</span><select id="at-q"><option value="">Selon le fond (or ou sable)</option>${O.couleurs.map(x => `<option value="${esc(x.k)}" ${x.k === A.q ? "selected" : ""}>${esc(lib(x.k))}</option>`).join("")}</select></label>
         ${sel("at-m", "Meuble", O.meubles, A.m)}
         <label class="at-champ"><span>Ornement</span><select id="at-o"><option value="">Aucun</option>${O.orn.map(x => `<option value="${esc(x)}" ${x === A.o ? "selected" : ""}>${esc(lib(x))}</option>`).join("")}</select></label>
         <div class="at-actions"><button type="button" class="btn-sec" id="at-hasard">Armes au hasard</button></div>
@@ -179,16 +206,17 @@ function rendreAtelier() {
         </div>
       </aside>
     </div></div>`;
-  const M = maisons().map(m => ({m, p: m.desc ? O.B.parse(m.desc) : null}));
+  const M = maisons().map(m => ({m, p: m.arm}));
   const maj = () => {
     const desc = description(A), dom = (ECOLES.find(x => x[0] === A.e) || [])[1] || "";
     const nom = A.n.trim() ? (/^maison\s/i.test(A.n.trim()) ? A.n.trim() : "Maison " + A.n.trim()) : "Maison sans nom";
-    $("#at-blason").innerHTML = O.B.svg(desc, {size: 150, standalone: true});
+    $("#at-blason").innerHTML = R.blasonSvg(desc, 150, true);
+    $("#at-q").disabled = A.p === "uni";
     $("#at-titre").textContent = nom;
     $("#at-cit").textContent = A.d.trim() ? "« " + A.d.trim().replace(/^«\s*|\s*»$/g, "") + " »" : "";
     $("#at-dl").innerHTML = `<dt>École</dt><dd>${esc(A.e)} (${esc(dom)})</dd><dt>Gouvernement</dt><dd>${esc(A.g)}</dd><dt>Blason</dt><dd>${esc(desc)}</dd>`;
     $("#at-desc").textContent = A.h.trim();
-    const p = O.B.parse(desc);
+    const p = R.lireBlason(desc);
     const meme = M.filter(x => x.p && x.p.champ === p.champ && x.p.meuble === p.meuble && x.p.partition === p.partition);
     const proches = M.filter(x => x.p && x.p.champ === p.champ && x.p.meuble === p.meuble && x.p.partition !== p.partition);
     const lien = x => `<a href="#/a/${encodeURIComponent(x.m.id)}">${esc(x.m.a.titre)}</a>`;
@@ -197,11 +225,13 @@ function rendreAtelier() {
     ecrireEtat();
   };
   const lier = (id, k) => { const el = $("#" + id); el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { A[k] = el.value; maj(); }); };
-  [["at-n", "n"], ["at-d", "d"], ["at-e", "e"], ["at-g", "g"], ["at-h", "h"], ["at-f", "f"], ["at-c", "c"], ["at-p", "p"], ["at-m", "m"], ["at-o", "o"]].forEach(([i, k]) => lier(i, k));
+  [["at-n", "n"], ["at-d", "d"], ["at-e", "e"], ["at-g", "g"], ["at-h", "h"], ["at-f", "f"], ["at-c", "c"], ["at-p", "p"], ["at-q", "q"], ["at-m", "m"], ["at-o", "o"]].forEach(([i, k]) => lier(i, k));
   const au = l => l[Math.floor(Math.random() * l.length)];
   $("#at-hasard").addEventListener("click", () => {
-    A.f = au(O.formes); A.c = au(O.couleurs).k; A.p = au(O.partitions); A.m = au(O.meubles); A.o = Math.random() < .15 ? "" : au(O.orn);
-    [["at-f", "f"], ["at-c", "c"], ["at-p", "p"], ["at-m", "m"], ["at-o", "o"]].forEach(([i, k]) => $("#" + i).value = A[k]); maj();
+    A.f = au(O.formes); A.c = au(O.couleurs).k; A.p = Math.random() < .12 ? "uni" : au(O.partitions.slice(1));
+    do { A.q = Math.random() < .5 ? "" : au(O.couleurs).k; } while (A.q && A.q === A.c);
+    A.m = au(O.meubles); A.o = Math.random() < .15 ? "" : au(O.orn);
+    [["at-f", "f"], ["at-c", "c"], ["at-p", "p"], ["at-q", "q"], ["at-m", "m"], ["at-o", "o"]].forEach(([i, k]) => $("#" + i).value = A[k]); maj();
   });
   const copier = (t, msg) => navigator.clipboard.writeText(t).then(() => R.toast(msg), () => R.toast("Copie impossible : sélectionnez le texte à la main."));
   $("#at-lien").addEventListener("click", () => copier(location.href, "Lien copié : envoyez-le au MJ."));
@@ -212,9 +242,9 @@ function rendreAtelier() {
   });
   const nomFichier = () => "blason-" + (norm(A.n).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "maison");
   const telecharger = (blob, nom) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-  $("#at-svg").addEventListener("click", () => telecharger(new Blob([O.B.svg(description(A), {size: 512, standalone: true})], {type: "image/svg+xml"}), nomFichier() + ".svg"));
+  $("#at-svg").addEventListener("click", () => telecharger(new Blob([R.blasonSvg(description(A), 512, true)], {type: "image/svg+xml"}), nomFichier() + ".svg"));
   $("#at-png").addEventListener("click", () => {
-    const svg = O.B.svg(description(A), {size: 800, standalone: true}), img = new Image();
+    const svg = R.blasonSvg(description(A), 800, true), img = new Image();
     img.onload = () => { const c = document.createElement("canvas"); c.width = 800; c.height = 984; c.getContext("2d").drawImage(img, 0, 0, 800, 984); c.toBlob(b => telecharger(b, nomFichier() + ".png"), "image/png"); };
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });

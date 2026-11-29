@@ -331,7 +331,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29h";
+const VERSION_SITE = "2026-11-29i";
 let BLASON_EXT = null, BLASON_LIB = null, BLASON_FIGS_LIB = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -380,6 +380,35 @@ function blasonDecrit(a, w) {
   if (/lierre|laurier|feuill/.test(orn)) derriere += `<path d="M6 100Q-4 60 10 20M94 100Q104 60 90 20" stroke="#3f7a4a" stroke-width="5" fill="none" stroke-dasharray="6 4"/>`;
   return `<svg width="${w}" height="${h}" viewBox="-6 -14 112 150" aria-hidden="true"><defs><clipPath id="${id}"><path d="${forme}"/></clipPath></defs>${derriere}<g clip-path="url(#${id})"><rect x="0" y="0" width="100" height="120" fill="${champ}"/>${fond}<g transform="translate(0,2)" style="paint-order:stroke" stroke="${champ}" stroke-width="0">${meuble}</g></g><path d="${forme}" fill="none" stroke="#3a352e" stroke-width="2.5"/>${haut}${bas}</svg>`;
 }
+/* Description étendue, en plus du format de RegistreBlasons :
+   - écu uni : « Écu rond Pourpre orné d'un Lion et Couronne » (sans « avec … ») ;
+   - couleur de la pièce : « … avec Fasce d'or orné d'un … », « … avec Pal de bleu marine orné d'un … ». */
+const PIECES = ["pal", "fasce", "bande", "barre ondee"];
+const normB = s => sansAccent(String(s || "")).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+function lireBlason(desc) {
+  let t = normB(desc), forme = "classique", m;
+  if (!t) return null;
+  if ((m = t.match(/^ecu (rond|arrondi|ogival)\s+/))) { forme = m[1]; t = t.slice(m[0].length); }
+  let champ, piece = "", meuble, orn = "";
+  if ((m = t.match(/^(.+?)\s+avec\s+(.+?)\s+orne d'une?\s+(.+?)(?:\s+et\s+(.+))?$/))) { champ = m[1]; piece = m[2]; meuble = m[3]; orn = m[4] || ""; }
+  else if ((m = t.match(/^(.+?)\s+orne d'une?\s+(.+?)(?:\s+et\s+(.+))?$/))) { champ = m[1].replace(/\s+uni$/, ""); meuble = m[2]; orn = m[3] || ""; }
+  else return null;
+  let pc = "";
+  if (piece) {
+    const q = piece.match(/^(pal|fasce|bande|barre ondee)(?:\s+(?:de |d'|d’)(.+))?$/);
+    if (q) { piece = q[1]; pc = q[2] || ""; }
+  }
+  return {forme, champ, partition: piece, pcouleur: pc, meuble, ornement: orn};
+}
+function blasonLibSvg(desc, taille, autonome) {
+  if (!BLASON_LIB) return "";
+  const b = lireBlason(desc); if (!b) return "";
+  let svg = "";
+  try { svg = BLASON_LIB.svg({forme: b.forme, champ: b.champ, partition: b.partition, meuble: b.meuble, ornement: b.ornement}, {size: taille, standalone: !!autonome}); } catch (e) { return ""; }
+  const hex = b.pcouleur && BLASON_LIB.colors[b.pcouleur];
+  if (hex) svg = svg.replace(/(<g clip-path="url\(#[^)]+\)">)([\s\S]*?)(<\/g>)/, (x, a, mid, c) => a + mid.replace(/(fill|stroke)="#(?:d4af37|23232b)"/g, '$1="' + hex + '"') + c);
+  return svg;
+}
 async function chargerBlasons() {
   try {
     const rep = await fetch("blasons.js", {cache: "no-cache"}); if (!rep.ok) return;
@@ -403,6 +432,7 @@ async function chargerBlasons() {
 function blason(a, w) {
   w = w || 110;
   const b = a.blason || {};
+  if (b.d && BLASON_LIB) { const s = blasonLibSvg(b.d, w); if (s) return s; }
   if (BLASON_EXT) { try { const s = String(BLASON_EXT(b, w) || ""); if (/<svg[\s>]/i.test(s)) return s; } catch (e) { console.warn("regBlasonSvg :", e); } }
   if (b.d) { const s = blasonDecrit(a, w); if (s) return s; }
   const h = Math.round(w * 118 / 100), c = /^#[0-9a-f]{3,6}$/i.test(b.c) ? b.c : "#6b655c";
@@ -1035,7 +1065,7 @@ async function demarrer() {
 }
 window.REGISTRE_TEST = {csv, objets, modele, filtrer};
 window.REG = {menuActif, titrePage, toast, estMj: () => estMj, vue, blason, visible: a => visible(a),
-  articles: () => (D ? D.articles : []), blasonLib: () => BLASON_LIB, blasonFigs: () => BLASON_FIGS_LIB};   // utilisé par les tests
+  articles: () => (D ? D.articles : []), blasonLib: () => BLASON_LIB, blasonFigs: () => BLASON_FIGS_LIB, lireBlason, blasonSvg: blasonLibSvg};   // utilisé par les tests
 /* Diagnostic : taper registreDiag() dans la console (F12). */
 window.registreDiag = function () {
   const arts = D ? D.articles : [];

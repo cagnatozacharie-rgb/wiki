@@ -475,3 +475,8 @@ body.bloque{overflow:hidden}
 .at-proche{margin:0;font-size:14px;color:var(--doux);border-left:3px solid var(--filet);padding-left:10px}
 .at-boutons{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:700px){.at-form{grid-template-columns:minmax(0,1fr)}.at-apercu{position:static;max-width:none}}
+.arm-armes{border-top:1px solid var(--filet2);padding-top:12px}
+.arm-armes b{font-weight:600;color:var(--encre)}
+.arm-armes select{max-width:220px}
+.arm-raz{border:0;background:none;color:var(--rouge);cursor:pointer;font-size:14px;padding:6px 0}
+.at-champ select:disabled{opacity:.5}
