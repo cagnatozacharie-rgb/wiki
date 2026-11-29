@@ -21,19 +21,35 @@ kbd{font-family:var(--serif);font-size:12px;border:1px solid var(--filet);border
 
 /* ---------- en-tête ---------- */
 .entete{background:var(--clair);border-bottom:1px solid var(--filet)}
-.entete-in{max-width:1280px;margin:0 auto;padding:14px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:20px 24px}
-.marque{display:flex;align-items:center;gap:12px;color:var(--encre)}
+.entete-haut{max-width:1280px;margin:0 auto;padding:12px 32px;display:flex;align-items:center;gap:24px}
+.marque{display:flex;align-items:center;gap:12px;color:var(--encre);flex:none}
 .marque:hover{text-decoration:none;color:var(--encre)}
-.marque-t{display:flex;flex-direction:column;line-height:1.15}
-.m1{font-family:var(--titre);font-size:17px;letter-spacing:.06em}
-.m2{font-size:12px;color:var(--gris)}
-.barre-recherche{flex:1 1 320px;display:flex;align-items:center;gap:10px;background:var(--page);border:1px solid var(--filet);border-radius:8px;padding:10px 14px;color:var(--gris);font-size:15px;cursor:pointer;text-align:left}
+.marque:hover .rose{transform:rotate(22.5deg)}
+.rose{width:44px;height:44px;display:block;transition:transform .5s ease;filter:drop-shadow(0 1px 1px rgba(60,40,10,.25))}
+.marque-t{display:flex;flex-direction:column;line-height:1.1}
+.m1{font-family:var(--titre);font-size:19px;letter-spacing:.14em;text-transform:uppercase}
+.m2{font-size:12.5px;color:var(--gris);font-style:italic;letter-spacing:.02em}
+.barre-recherche{flex:1 1 auto;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--page);border:1px solid var(--filet);border-radius:99px;padding:9px 16px;color:var(--gris);font-size:15px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
 .barre-recherche:hover{border-color:var(--gris)}
-.br-t{flex:1}
-.menu{display:flex;flex-wrap:wrap;gap:2px;font-size:15px}
-.menu a{padding:8px 12px;color:var(--encre);border-bottom:2px solid transparent}
-.menu a:hover{text-decoration:none;border-bottom-color:var(--filet)}
-.menu a.on{border-bottom-color:var(--rouge)}
+.br-t{flex:1;overflow:hidden;text-overflow:ellipsis}
+.menu{border-top:1px solid var(--filet2)}
+.menu-in{max-width:1280px;margin:0 auto;padding:0 20px;display:flex;justify-content:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.menu-in::-webkit-scrollbar{display:none}
+.menu a{padding:10px 14px 9px;color:var(--doux);border-bottom:2px solid transparent;white-space:nowrap;font-family:var(--titre);font-size:13.5px;letter-spacing:.08em;text-transform:uppercase}
+.menu a:hover{text-decoration:none;color:var(--encre);border-bottom-color:var(--filet)}
+.menu a.on{color:var(--encre);border-bottom-color:var(--rouge)}
+.rose-charge{width:96px;height:96px;display:block;margin:0 auto 18px;animation:rose-tourne 6s linear infinite}
+@keyframes rose-tourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rose-charge{animation:none}.marque:hover .rose{transform:none}}
+@media (max-width:760px){
+  .entete-haut{flex-wrap:wrap;padding:10px 16px;gap:10px 14px}
+  .marque{flex:1}
+  .theme-btn{order:2}
+  .barre-recherche{order:3;flex:1 1 100%;max-width:none}
+  .barre-recherche kbd{display:none}
+  .menu-in{justify-content:flex-start;padding:0 8px}
+  .menu a{padding:9px 10px 8px;font-size:12.5px}
+}
 
 /* ---------- bandeau MJ ---------- */
 .bandeau-mj{background:#efe8f7;border-bottom:1px solid #d8c9ec;color:#3d2a5c;font-size:14px}
@@ -274,8 +290,7 @@ body.bloque{overflow:hidden}
 /* ---------- écrans étroits ---------- */
 @media (max-width:760px){
   body{font-size:16px}
-  .entete-in,.cadre,.art-cadre,.liens-cadre{padding-left:16px;padding-right:16px}
-  .m2{display:none}
+  .cadre,.art-cadre,.liens-cadre{padding-left:16px;padding-right:16px}
   .sommaire{display:none}
   .article{padding:24px 20px 32px}
   .article h1{font-size:32px}
@@ -410,6 +425,7 @@ body.bloque{overflow:hidden}
   --rouge:#e0907b; --rouge2:#f4b3a0; --bouton:#d8cdb9; --mj:#b996ea; --papier:#211e18; --barre1:#5b5244; --barre2:#71675a;
 }
 :root[data-theme="sombre"] .sceau{color:#fbf1e2}
+:root[data-theme="sombre"] .rose{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 :root[data-theme="sombre"] .sceau,:root[data-theme="sombre"] .repere{background:#9a3a2f}
 :root[data-theme="sombre"] .btn:hover{background:#f1e8d6;color:#15130f}
 :root[data-theme="sombre"] .bandeau-mj{background:#2a2236;border-bottom-color:#463a5c;color:#dccdf2}
