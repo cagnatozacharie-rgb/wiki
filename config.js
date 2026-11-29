@@ -36,6 +36,7 @@ window.REGISTRE_CONFIG = {
     parametres: "Registre · Paramètres",
     images: "Registre · Images",
     frise: "Registre · Frise",
+    frises: "Registre · Frises",
     plans: "Registre · Plans",
     reperes: "Registre · Repères",
     personnages: "Personnages",

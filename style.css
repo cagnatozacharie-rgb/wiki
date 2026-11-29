@@ -232,6 +232,23 @@ sup.ref a{font-size:12px}
 .fr-evts{position:relative;margin-top:4px}
 .fr-evts a{position:absolute;top:0;font-size:12px;line-height:1.3;color:var(--encre);max-width:130px}
 .fr-evts a .tr{display:block;width:1px;background:var(--rouge);margin-bottom:4px}
+.fr-onglets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px;border-bottom:1px solid var(--filet)}
+.fr-onglets a{padding:8px 14px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;color:var(--gris);font-size:15px;margin-bottom:-1px}
+.fr-onglets a.on{background:var(--page);border-color:var(--filet);color:var(--encre);font-weight:600}
+.fr-outils{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fr-outils .btn[disabled]{opacity:.4;cursor:default}
+.fr-zone{position:absolute;top:-10px;bottom:-6px;background:rgba(160,40,30,.06);border-left:1px dashed rgba(160,40,30,.45);pointer-events:none}
+.fr-periodes{position:relative;margin-top:4px}
+.fr-periodes button{position:absolute;height:30px;border:0;border-radius:3px;cursor:pointer;padding:0 8px;font:inherit;font-size:12px;color:var(--encre);text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fr-periodes button span{display:block;overflow:hidden;text-overflow:ellipsis}
+.fr-periodes button:hover{filter:brightness(.92)}
+.fr-ech{position:relative;height:30px;margin-top:2px}
+.fr-ech a{position:absolute;top:16px;height:10px;border-radius:2px;opacity:.9}
+.fr-ech a:hover{filter:brightness(.85)}
+.fr-ech-t{position:absolute;top:0;right:0;font-size:11px;color:var(--gris);letter-spacing:.04em;white-space:nowrap}
+.fr-evts .fr-ev{position:absolute;background:none;border:0;padding:0;text-align:left;font:inherit;font-size:12px;line-height:1.3;color:var(--encre);width:140px;cursor:pointer}
+.fr-evts .fr-ev .tr{display:block;width:1px;background:var(--rouge);margin-bottom:4px}
+.fr-evts .fr-ev.on{color:var(--rouge);font-weight:600}
 .fr-fiche{margin-top:24px;display:flex;flex-wrap:wrap;gap:24px;background:var(--page);border:1px solid var(--filet);border-radius:10px;overflow:hidden}
 .fr-fiche .img{flex:none;width:240px;min-height:300px;background:var(--clair);display:flex;align-items:center;justify-content:center}
 .fr-fiche .img img{width:100%;height:100%;object-fit:cover;display:block}

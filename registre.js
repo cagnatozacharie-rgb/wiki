@@ -60,6 +60,7 @@ function image(v) {
   return "";
 }
 const grand = src => /lh3\.googleusercontent\.com/.test(src) ? src.replace(/=w\d+$/, "=w2000") : src;
+const an = v => { const n = Number(String(v || "").replace(/[\s\u00a0\u202f]/g, "").replace(/^[–—−]/, "-").replace(",", ".")); return isFinite(n) ? n : 0; };
 const num = v => { const n = Number(String(v || "").replace(",", ".")); return isFinite(n) ? n : 0; };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 4200); }
 function stocker(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -90,8 +91,9 @@ function objets(lignes, colonneCle) {
   return lignes.slice(1).map(l => { const o = {}; tete.forEach((h, i) => { if (h) o[h] = l[i] == null ? "" : String(l[i]); }); return o; });
 }
 const CLES = {articles: "Id", sections: "Article", cartouche: "Clé", liens: "Cible", sources: "Article", historique: "Séance",
-  palettes: "Palette", accueil: "Rubrique", parametres: "Paramètre", images: "Image", frise: "Début", plans: "Plan", reperes: "X", personnages: "Clé", cartes: "Fichier"};
+  palettes: "Palette", accueil: "Rubrique", parametres: "Paramètre", images: "Image", frise: "Début", plans: "Plan", reperes: "X", personnages: "Clé", cartes: "Fichier", frises: "Échelle"};
 if (!ONG.cartes) ONG.cartes = "Registre · Cartes";
+if (!ONG.frises) ONG.frises = "Registre · Frises";
 
 async function lireFeuille() {
   const id = CONF.feuille;
@@ -179,15 +181,24 @@ function modele(F) {
   });
   const params = {};
   F.parametres.forEach(r => { if (r["Paramètre"]) params[String(r["Paramètre"]).trim()] = String(r["Valeur"] || "").trim(); });
-  const frise = F.frise.map(r => ({debut: num(r["Début"]), fin: String(r["Fin"] || "").trim() === "" ? null : num(r["Fin"]), titre: String(r["Titre"] || ""),
-    art: String(r["Article"] || "").trim(), type: slug(r["Type"] || "").indexOf("regne") === 0 ? "regne" : "evenement", src: image(r["Image"]), rev: etat(r["État"])}))
-    .filter(x => x.titre || x.art).sort((a, b) => a.debut - b.debut);
+  const frise = F.frise.map(r => {
+    const ty = slug(r["Type"] || "");
+    return {debut: an(r["Début"]), fin: String(r["Fin"] || "").trim() === "" ? null : an(r["Fin"]), titre: String(r["Titre"] || ""),
+      art: String(r["Article"] || "").trim(), type: ty.indexOf("regne") === 0 ? "regne" : /^(periode|epoque|age|ere)/.test(ty) ? "periode" : "evenement",
+      src: image(r["Image"]), rev: etat(r["État"]), frise: slug(r["Frise"] || "") || "couronnes"};
+  }).filter(x => x.titre || x.art).sort((a, b) => a.debut - b.debut);
+  const frises = (F.frises || []).map(r => ({id: slug(r["Frise"] || ""), titre: String(r["Titre"] || ""), sous: String(r["Sous-titre"] || ""),
+    echelle: slug(r["Échelle"] || ""), art: String(r["Article"] || "").trim(), ordre: num(r["Ordre"]), rev: etat(r["État"])})).filter(f => f.id);
+  [...new Set(frise.map(x => x.frise))].forEach(id => { if (!frises.some(f => f.id === id))
+    frises.push(id === "couronnes" ? {id, titre: "Frise des Couronnes", sous: "De la fondation de l’Empire à l’Empereur des vivants. Cliquez un règne.", echelle: "", art: "", ordre: 0, rev: "connu"}
+      : {id, titre: id, sous: "", echelle: "", art: "", ordre: 99, rev: "connu"}); });
+  frises.sort((a, b) => a.ordre - b.ordre);
   const persos = (F.personnages || []).filter(r => r["Clé"] && r["Nom"]).map(r => ({nom: String(r["Nom"]), cle: String(r["Clé"]).trim()}));
   let cartes = (F.cartes || []).map(r => ({id: slug(r["Carte"] || r["Titre"] || ""), titre: String(r["Titre"] || ""), sous: String(r["Sous-titre"] || ""),
     fichier: String(r["Fichier"] || "").trim().replace(/^\/+/, ""), art: String(r["Article"] || "").trim(), img: image(r["Image"]), ordre: num(r["Ordre"]), rev: etat(r["État"])}))
     .filter(c => c.id && c.fichier).sort((a, b) => a.ordre - b.ordre);
   if (!cartes.length) cartes = CARTES_DEFAUT;
-  return {articles: ordre.map(id => arts[id]), palettes, accueil: acc, params, frise, plans, persos, cartes};
+  return {articles: ordre.map(id => arts[id]), palettes, accueil: acc, params, frise, frises, plans, persos, cartes};
 }
 
 /* ---------- tri pour les joueurs (même règle que l'ancien serveur) ---------- */
@@ -239,9 +250,12 @@ function filtrer(T) {
     saviez: T.accueil.saviez.filter(x => !x.art || lisibleId(x.art)).map(x => ({art: x.art, txt: liens(x.txt)})),
     actu: T.accueil.actu.filter(x => !x.art || vis[x.art]).map(x => ({art: vis[x.art] ? x.art : "", txt: liens(x.txt)}))
   };
-  const frise = T.frise.filter(x => x.rev === "connu" && (!x.art || vis[x.art])).map(x => ({...x, art: lisibleId(x.art) ? x.art : ""}));
+  const frises = T.frises.filter(f => f.rev === "connu").map(f => ({...f, art: lisibleId(f.art) ? f.art : ""}));
+  const friseVis = new Set(frises.map(f => f.id));
+  frises.forEach(f => { if (!friseVis.has(f.echelle)) f.echelle = ""; });
+  const frise = T.frise.filter(x => x.rev === "connu" && friseVis.has(x.frise) && (!x.art || vis[x.art])).map(x => ({...x, art: lisibleId(x.art) ? x.art : ""}));
   const cartes = T.cartes.filter(c => c.rev === "connu").map(c => ({...c, art: lisibleId(c.art) ? c.art : ""}));
-  return {articles, palettes, accueil, params: T.params, frise, plans: plansVis, persos: [], cartes};
+  return {articles, palettes, accueil, params: T.params, frise, frises, plans: plansVis, persos: [], cartes};
 }
 
 /* ---------- état de la page ---------- */
@@ -331,7 +345,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29k";
+const VERSION_SITE = "2026-11-29l";
 let BLASON_EXT = null, BLASON_LIB = null, BLASON_FIGS_LIB = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -462,7 +476,8 @@ const vue = () => $("#vue");
 function menuActif(k) { document.querySelectorAll("#menu a").forEach(a => a.classList.toggle("on", a.dataset.nav === k)); }
 function titrePage(t) { document.title = t ? t + " — Registre des Archives" : "Registre des Archives impériales"; }
 
-function regnes() { return D.frise.filter(x => x.type === "regne"); }
+function regnes() { return D.frise.filter(x => x.frise === "couronnes" && x.type === "regne"); }
+function fAn(a) { return a < 0 ? "–" + Math.abs(a).toLocaleString("fr-FR") : a.toLocaleString("fr-FR").replace(/\s/g, "") + " AR"; }
 function imageFrise(x) { return x.src || (byId[x.art] && byId[x.art].portrait) || ""; }
 
 function rendreAccueil() {
@@ -636,21 +651,49 @@ function rendreInscriptions() {
   vue().innerHTML = h + `</ul></div></div>`; window.scrollTo(0, 0);
 }
 
-/* ---------- frise ---------- */
-let FRISE_SEL = null, FRISE_EV = true;
+/* ---------- frises ---------- */
+let FRISE_ID = "couronnes", FRISE_SEL = null, FRISE_EV = true;
+const FRISE_ZOOM = {};
+function frisesVisibles() { return (D.frises || []).filter(f => D.frise.some(x => x.frise === f.id)); }
+function routeFrise(arg) {
+  const [a, b] = String(arg || "").split("/");
+  if (a === "") { FRISE_ID = "couronnes"; FRISE_SEL = null; }
+  else if (/^\d+$/.test(a)) { FRISE_ID = "couronnes"; FRISE_SEL = Number(a); }
+  else { if (FRISE_ID !== slug(a)) FRISE_SEL = null; FRISE_ID = slug(a); if (b != null && /^\d+$/.test(b)) FRISE_SEL = Number(b); }
+  rendreFrise();
+}
+function ongletsFrises(F) {
+  if (F.length < 2) return "";
+  return `<div class="fr-onglets">${F.map(f => `<a href="#/frise/${esc(f.id)}" class="${f.id === FRISE_ID ? "on" : ""}">${esc(f.titre)}${mjActif() && f.rev !== "connu" ? ` <span class="etat ${f.rev}">${ETAT_LIB[f.rev]}</span>` : ""}</a>`).join("")}</div>`;
+}
 function rendreFrise(i) {
-  menuActif("frise"); titrePage("Frise des Couronnes");
-  const R = regnes(), E = D.frise.filter(x => x.type === "evenement");
-  if (!R.length && !E.length) {
-    vue().innerHTML = `<div class="cadre"><div class="boite"><h1 class="h-section">Frise des Couronnes</h1><p class="muted">L’onglet « ${esc(ONG.frise)} » de la feuille est vide ou absent.</p></div></div>`; return;
+  menuActif("frise");
+  const F = frisesVisibles();
+  if (!F.length) {
+    titrePage("Frise");
+    vue().innerHTML = `<div class="cadre"><div class="boite"><h1 class="h-section">Frise</h1><p class="muted">L’onglet « ${esc(ONG.frise)} » de la feuille est vide ou absent.</p></div></div>`; return;
   }
-  if (i != null && R[i]) FRISE_SEL = i;
+  let f = F.find(x => x.id === FRISE_ID);
+  if (!f) { f = F[0]; FRISE_ID = f.id; FRISE_SEL = null; }
+  if (i != null) FRISE_SEL = i;
+  titrePage(f.titre);
+  const lignes = D.frise.filter(x => x.frise === f.id);
+  if (lignes.some(x => x.type === "regne")) rendreFriseRegnes(f, F, lignes);
+  else rendreFrisePeriodes(f, F, lignes);
+}
+function teteFrise(f, F, droite) {
+  return `<div class="cadre">${ongletsFrises(F)}<div class="entre"><div><h1 class="h-section" style="font-size:36px;font-weight:600;margin:0">${esc(f.titre)}</h1>${f.sous ? `<p class="muted" style="margin:6px 0 0">${inline(f.sous)}</p>` : ""}${f.art && byId[f.art] && visible(byId[f.art]) ? `<p style="margin:6px 0 0"><a href="${hrefArt(f.art)}" data-id="${esc(f.art)}">Lire l’article : ${esc(byId[f.art].titre)} →</a></p>` : ""}</div>
+    <div class="fr-outils">${droite}</div></div>`;
+}
+
+/* frise à portraits (les Couronnes) */
+function rendreFriseRegnes(f, F, lignes) {
+  const R = lignes.filter(x => x.type === "regne"), E = lignes.filter(x => x.type !== "regne");
   if (FRISE_SEL == null || !R[FRISE_SEL]) FRISE_SEL = R.length - 1;
-  const debut = Math.min(...D.frise.map(x => x.debut)), finMax = Math.max(...D.frise.map(x => x.fin == null ? x.debut : x.fin));
+  const debut = Math.min(...lignes.map(x => x.debut)), finMax = Math.max(...lignes.map(x => x.fin == null ? x.debut : x.fin));
   const FIN = Math.ceil((finMax + Math.max(20, (finMax - debut) * .02)) / 10) * 10, L = FIN - debut;
   const pc = a => ((a - debut) / L * 100).toFixed(3) + "%";
-  let h = `<div class="cadre"><div class="entre"><div><h1 class="h-section" style="font-size:36px;font-weight:600;margin:0">Frise des Couronnes</h1><p class="muted" style="margin:6px 0 0">De la fondation de l’Empire à l’Empereur des vivants. Cliquez un règne.</p></div>
-    ${E.length ? `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>` : ""}</div>
+  let h = teteFrise(f, F, E.length ? `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>` : "") + `
     <div class="frise-boite"><div class="frise-in"><div class="fr-portraits">`;
   R.forEach((x, k) => {
     const src = imageFrise(x), on = k === FRISE_SEL, mid = (x.debut + (x.fin == null ? FIN : x.fin)) / 2, w = on ? 58 : 42, hh = on ? 78 : 56;
@@ -658,18 +701,18 @@ function rendreFrise(i) {
   });
   h += `</div><div class="fr-barres">`;
   R.forEach((x, k) => {
-    const f = x.fin == null ? FIN : x.fin, on = k === FRISE_SEL;
-    h += `<button type="button" data-frise="${k}" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" style="left:${pc(x.debut)};width:calc(${pc(f - x.debut + debut)} - 2px);background:${on ? "var(--rouge)" : k % 2 ? "var(--barre1)" : "var(--barre2)"}${x.fin == null ? ";background-image:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.5) 6px 8px)" : ""}"></button>`;
+    const fin = x.fin == null ? FIN : x.fin, on = k === FRISE_SEL;
+    h += `<button type="button" data-frise="${k}" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" style="left:${pc(x.debut)};width:calc(${pc(fin - x.debut + debut)} - 2px);background:${on ? "var(--rouge)" : k % 2 ? "var(--barre1)" : "var(--barre2)"}${x.fin == null ? ";background-image:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.5) 6px 8px)" : ""}"></button>`;
   });
   h += `</div><div class="fr-grad">`;
   const pas = L > 1500 ? 200 : L > 600 ? 100 : 50;
   for (let a = Math.ceil(debut / pas) * pas; a <= FIN; a += pas) if (a - debut > L * .02) h += `<span style="left:${pc(a)}">${a}</span>`;
-  h += `<span style="left:${pc(debut)};transform:none">${debut} AR</span></div>`;
+  h += `<span style="left:${pc(debut)};transform:none">${fAn(debut)}</span></div>`;
   if (FRISE_EV && E.length) {
     let hauteur = 0; const rangs = [];
     const ev = E.map(x => { const p = (x.debut - debut) / L; let r = 0; while (rangs[r] != null && p - rangs[r] < .1) r++; rangs[r] = p; hauteur = Math.max(hauteur, r); return {x, r}; });
     h += `<div class="fr-evts" style="height:${(hauteur + 1) * 54 + 10}px">`;
-    ev.forEach(({x, r}) => { const lien = x.art && byId[x.art] && visible(byId[x.art]); h += `<${lien ? `a href="${hrefArt(x.art)}" data-id="${esc(x.art)}"` : "span"} style="left:${pc(x.debut)};top:${r * 54}px;position:absolute;font-size:12px;line-height:1.3;max-width:130px"><span class="tr" style="height:${14}px"></span>${esc(x.titre)}<br><span class="muted">${x.debut} AR</span></${lien ? "a" : "span"}>`; });
+    ev.forEach(({x, r}) => { const lien = x.art && byId[x.art] && visible(byId[x.art]); h += `<${lien ? `a href="${hrefArt(x.art)}" data-id="${esc(x.art)}"` : "span"} style="left:${pc(x.debut)};top:${r * 54}px;position:absolute;font-size:12px;line-height:1.3;max-width:130px"><span class="tr" style="height:${14}px"></span>${esc(x.titre)}${etatMini(x)}<br><span class="muted">${fAn(x.debut)}</span></${lien ? "a" : "span"}>`; });
     h += `</div>`;
   }
   h += `</div></div>`;
@@ -677,12 +720,88 @@ function rendreFrise(i) {
   if (x) {
     const a = byId[x.art], src = imageFrise(x), rang = ["Première", "Deuxième", "Troisième", "Quatrième", "Cinquième", "Sixième", "Septième", "Huitième", "Neuvième", "Dixième", "Onzième", "Douzième", "Treizième", "Quatorzième", "Quinzième", "Seizième", "Dix-septième", "Dix-huitième", "Dix-neuvième", "Vingtième", "Vingt et unième", "Vingt-deuxième"][FRISE_SEL] || (FRISE_SEL + 1) + "e";
     h += `<section class="fr-fiche"><div class="img">${src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : a ? blason(a, 150) : ""}</div><div class="t">
-      <span class="rubrique" style="margin:0">${rang} Couronne</span><h2>${esc(x.titre)}</h2>
-      <p class="muted" style="margin:0">${x.fin == null ? "depuis " + x.debut + " AR · règne en cours" : x.debut + "–" + x.fin + " AR · " + (x.fin - x.debut) + " ans de règne"}</p>
+      <span class="rubrique" style="margin:0">${f.id === "couronnes" ? rang + " Couronne" : "Règne"}</span><h2>${esc(x.titre)}</h2>
+      <p class="muted" style="margin:0">${x.fin == null ? "depuis " + fAn(x.debut) + " · règne en cours" : fAn(x.debut) + " – " + fAn(x.fin) + " · " + (x.fin - x.debut) + " ans de règne"}</p>
       ${a && lisible(a) ? `<div style="font-size:17px;line-height:1.65;max-width:680px">${bloc(a.chapo, a)}</div>` : ""}
       <div class="actions">${a && visible(a) ? `<a class="btn" href="${hrefArt(a.id)}">Lire l’article</a>` : ""}<button type="button" class="btn leger" data-frise="${(FRISE_SEL + R.length - 1) % R.length}">← Précédent</button><button type="button" class="btn leger" data-frise="${(FRISE_SEL + 1) % R.length}">Suivant →</button></div></div></section>`;
   }
   vue().innerHTML = h + `</div>`;
+}
+function etatMini(x) { return mjActif() && x.rev !== "connu" ? ` <span class="etat ${x.rev}">${ETAT_LIB[x.rev]}</span>` : ""; }
+
+/* frise à périodes et événements (Élythéa, les arts…), avec une autre frise en dessous pour l'échelle */
+function rendreFrisePeriodes(f, F, lignes) {
+  const P = lignes.filter(x => x.type !== "evenement"), E = lignes.filter(x => x.type === "evenement");
+  const items = [...P, ...E].sort((a, b) => a.debut - b.debut || (a.type === "evenement") - (b.type === "evenement"));
+  const ech = f.echelle && f.echelle !== f.id ? D.frise.filter(x => x.frise === f.echelle && x.type !== "evenement") : [];
+  const fEch = ech.length ? (D.frises || []).find(z => z.id === f.echelle) : null;
+  const tous = [...lignes, ...ech];
+  const finDe = x => x.fin == null ? Math.max(...tous.map(y => y.fin == null ? y.debut : y.fin), x.debut) : x.fin;
+  const debut0 = Math.min(...tous.map(x => x.debut)), fin0 = Math.max(...tous.map(x => x.fin == null ? x.debut : x.fin));
+  const marge = Math.max(10, (fin0 - debut0) * .015);
+  const debut = Math.floor((debut0 - marge) / 10) * 10, FIN = Math.ceil((fin0 + marge) / 10) * 10, L = FIN - debut;
+  const z = FRISE_ZOOM[f.id] || 1, W = Math.round(Math.max(860, Math.min(vue().clientWidth || 1000, 1500) - 150) * z);
+  const pc = a => ((a - debut) / L * 100).toFixed(4) + "%", px = a => (a - debut) / L * W;
+  if (FRISE_SEL == null || !items[FRISE_SEL]) FRISE_SEL = -1;
+  const outils = `<span class="muted petit">Échelle</span><button type="button" class="btn leger" data-fzoom="0.5" ${z <= 1 ? "disabled" : ""} aria-label="Dézoomer">−</button><span class="petit" style="min-width:34px;text-align:center">×${z}</span><button type="button" class="btn leger" data-fzoom="2" ${z >= 32 ? "disabled" : ""} aria-label="Zoomer">+</button>`
+    + (E.length ? `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>` : "");
+  let h = teteFrise(f, F, outils) + `<div class="frise-boite" id="frise-defil"><div class="frise-in" style="min-width:${W}px;width:${W}px">`;
+  // bande de l'échelle (ex. l'Empire des Arcanes) sur toute la hauteur
+  if (ech.length && (Math.max(...ech.map(finDe)) - Math.min(...ech.map(x => x.debut))) < L * .8) {
+    const e0 = Math.min(...ech.map(x => x.debut)), e1 = Math.max(...ech.map(finDe));
+    h += `<div class="fr-zone" style="left:${pc(e0)};width:${pc(e1 - e0 + debut)}" title="${esc(fEch ? fEch.titre : "")}"></div>`;
+  }
+  // périodes, rangées sur plusieurs lignes si elles se chevauchent
+  const fins = [];
+  const rangees = P.map(x => { const a = px(x.debut), b = px(finDe(x)); let r = 0; while (fins[r] != null && a < fins[r] + 2) r++; fins[r] = b; return r; });
+  const nbR = Math.max(0, ...rangees) + 1;
+  if (P.length) {
+    h += `<div class="fr-periodes" style="height:${nbR * 34}px">`;
+    P.forEach((x, k) => {
+      const idx = items.indexOf(x), on = idx === FRISE_SEL, w = Math.max(px(finDe(x)) - px(x.debut), 3);
+      h += `<button type="button" data-frise="${idx}" title="${esc(x.titre)} · ${fAn(x.debut)} – ${x.fin == null ? "aujourd’hui" : fAn(x.fin)}" style="left:${pc(x.debut)};width:${w - 2}px;top:${rangees[k] * 34}px;background:${on ? "var(--rouge)" : k % 2 ? "var(--barre1)" : "var(--barre2)"}${on ? ";color:#fff" : ""}${x.rev !== "connu" && mjActif() ? ";outline:2px dashed var(--mj);outline-offset:-2px" : ""}">${w > 60 ? `<span>${esc(x.titre)}</span>` : ""}</button>`;
+    });
+    h += `</div>`;
+  }
+  // graduation
+  h += `<div class="fr-grad">`;
+  const cible = L / (W / 110), pas = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(p => p >= cible) || 10000;
+  for (let a = Math.ceil(debut / pas) * pas; a <= FIN; a += pas) h += `<span style="left:${pc(a)}">${a < 0 ? "–" + Math.abs(a).toLocaleString("fr-FR") : a === 0 ? "1 AR" : a.toLocaleString("fr-FR")}</span>`;
+  h += `</div>`;
+  // échelle : l'autre frise en fines barres
+  if (ech.length) {
+    h += `<div class="fr-ech"><span class="fr-ech-t">${esc(fEch ? fEch.titre : "")}</span>`;
+    ech.forEach((x, k) => { h += `<a href="#/frise/${esc(f.echelle)}/${D.frise.filter(y => y.frise === f.echelle && y.type === "regne").indexOf(x)}" title="${esc(x.titre)} · ${fAn(x.debut)} – ${x.fin == null ? "aujourd’hui" : fAn(x.fin)}" style="left:${pc(x.debut)};width:${Math.max(px(finDe(x)) - px(x.debut) - 1, 1)}px;background:${k % 2 ? "var(--barre1)" : "var(--barre2)"}"></a>`; });
+    h += `</div>`;
+  }
+  // événements
+  if (FRISE_EV && E.length) {
+    let hauteur = 0; const der = [];
+    const ev = E.map(x => { const a = px(x.debut); let r = 0; while (der[r] != null && a - der[r] < 150) r++; der[r] = a; hauteur = Math.max(hauteur, r); return {x, r}; });
+    h += `<div class="fr-evts" style="height:${(hauteur + 1) * 70 + 10}px">`;
+    ev.forEach(({x, r}) => { const idx = items.indexOf(x), on = idx === FRISE_SEL;
+      h += `<button type="button" class="fr-ev${on ? " on" : ""}" data-frise="${idx}" style="left:${pc(x.debut)};top:${r * 70}px${px(x.debut) > W - 140 ? ";transform:translateX(-100%);text-align:right" : ""}"><span class="tr" style="height:14px${px(x.debut) > W - 140 ? ";margin-left:auto" : ""}"></span>${esc(x.titre)}${etatMini(x)}<br><span class="muted">${x.fin == null ? fAn(x.debut) : fAn(x.debut) + " – " + fAn(x.fin)}</span></button>`; });
+    h += `</div>`;
+  }
+  h += `</div></div>`;
+  const x = items[FRISE_SEL];
+  if (x) {
+    const a = byId[x.art], src = imageFrise(x);
+    h += `<section class="fr-fiche">${src || a ? `<div class="img">${src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : blason(a, 150)}</div>` : ""}<div class="t"${src || a ? "" : ` style="padding-left:30px"`}>
+      <span class="rubrique" style="margin:0">${x.type === "evenement" ? "Événement" : "Période"}${etatMini(x)}</span><h2>${esc(x.titre)}</h2>
+      <p class="muted" style="margin:0">${x.type === "evenement" && x.fin == null ? fAn(x.debut) : fAn(x.debut) + " – " + (x.fin == null ? "aujourd’hui" : fAn(x.fin) + " · " + (x.fin - x.debut).toLocaleString("fr-FR") + " ans")}</p>
+      ${a && lisible(a) ? `<div style="font-size:17px;line-height:1.65;max-width:680px">${bloc(a.chapo, a)}</div>` : ""}
+      <div class="actions">${a && visible(a) ? `<a class="btn" href="${hrefArt(a.id)}">Lire l’article</a>` : ""}<button type="button" class="btn leger" data-frise="${(FRISE_SEL + items.length - 1) % items.length}">← Précédent</button><button type="button" class="btn leger" data-frise="${(FRISE_SEL + 1) % items.length}">Suivant →</button></div></div></section>`;
+  } else h += `<p class="muted" style="margin-top:16px">Cliquez une période ou un événement. Le bouton + resserre l’échelle ; faites défiler la frise de côté.</p>`;
+  const avant = $("#frise-defil"), ratio = avant && avant.scrollWidth ? (avant.scrollLeft + avant.clientWidth / 2) / avant.scrollWidth : null;
+  vue().innerHTML = h + `</div>`;
+  const boite = $("#frise-defil");
+  if (boite) {
+    const cw = boite.clientWidth;
+    let c = ratio == null ? boite.scrollWidth : ratio * boite.scrollWidth - cw / 2;
+    if (x) { const xp = px(x.debut) + 28; if (xp < c || xp > c + cw - 60) c = xp - cw / 2; }
+    boite.scrollLeft = c;
+  }
 }
 
 /* ---------- carte des liens ---------- */
@@ -973,7 +1092,7 @@ function route() {
   if (!p) rendreAccueil();
   else if (p === "a") rendreArticle(arg);
   else if (p === "hist") rendreArticle(arg, "hist");
-  else if (p === "frise") rendreFrise(arg === "" ? null : Number(arg));
+  else if (p === "frise") routeFrise(arg);
   else if (p === "liens") rendreLiens(arg);
   else if (p === "b" && window.BIB) window.BIB.route(arg);
   else if (p === "carte") rendreCarte(arg);
@@ -1003,6 +1122,7 @@ document.addEventListener("click", e => {
   const item = t.closest(".pr-item"); if (item) { if (item.dataset.i == null) { fermerRecherche(); return; } e.preventDefault(); const x = RECH.res[Number(item.dataset.i)]; if (x) choisir(x); return; }
   const f = t.closest("[data-f]"); if (f) { RECH.f = f.dataset.f; RECH.sel = 0; document.querySelectorAll("#pr-f button").forEach(b => b.classList.toggle("on", b === f)); majRecherche(true); $("#pr-q").focus(); return; }
   const fr = t.closest("[data-frise]"); if (fr) { FRISE_SEL = Number(fr.dataset.frise); rendreFrise(); return; }
+  const fz = t.closest("[data-fzoom]"); if (fz) { FRISE_ZOOM[FRISE_ID] = Math.max(1, Math.min(32, (FRISE_ZOOM[FRISE_ID] || 1) * Number(fz.dataset.fzoom))); rendreFrise(); return; }
   const g = t.closest("[data-groupe]"); if (g) { LIENS_OFF[g.dataset.groupe] = !LIENS_OFF[g.dataset.groupe]; route(); return; }
   const n = t.closest("[data-note]"); if (n) { e.preventDefault(); const el = document.getElementById("note-" + n.dataset.note); if (el) el.scrollIntoView({behavior: "smooth", block: "center"}); return; }
   const s = t.closest(".sommaire a, a[href^='#s-'], a[href='#haut'], a[href='#images'], a[href='#sources'], a[href='#liens'], a[href='#plans']");
