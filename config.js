@@ -20,6 +20,10 @@ window.REGISTRE_CONFIG = {
   // qui finit par /exec). Vide = la Bibliothèque n'est pas reliée.
   bibliotheque: "https://script.google.com/macros/s/AKfycbzNmNfCNQWaHSQA7RATHNl76qOFS4ZiO7e8GmwmX40QNCEAeUfwhIhuwpR1IOfbfXr3xg/exec",
 
+  // Codex Arcana V2 (règles, écoles, voies, sorts) pour l'atelier de personnage.
+  // Il doit être partagé « Tous les utilisateurs disposant du lien ».
+  codex: "1FlvOi2eEkCDeOMOqZ-LfDpxrC7yNySreptoCaKu6msc",
+
   // Rafraîchissement automatique des données, en secondes (0 = jamais).
   rafraichir: 300,
 
