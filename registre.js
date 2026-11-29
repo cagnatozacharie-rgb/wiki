@@ -331,8 +331,8 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29g";
-let BLASON_EXT = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
+const VERSION_SITE = "2026-11-29h";
+let BLASON_EXT = null, BLASON_LIB = null, BLASON_FIGS_LIB = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
   ["vert fonce", "#2e5236"], ["vert foret", "#2f4a2e"], ["vert olive", "#6b7034"], ["vert", "#3f7a4a"], ["sinople", "#3f7a4a"], ["champagne", "#e8d9a8"], ["jaune dore", "#d4a93a"], ["jaune", "#dcbf4a"],
@@ -389,7 +389,7 @@ async function chargerBlasons() {
     if (blocs.length) code = blocs.join("\n");
     code = code.replace(/<\?[\s\S]*?\?>/g, "");   // balises de modèle Apps Script <?= ?>
     if (!/function\s+regBlasonSvg|regBlasonSvg\s*=/.test(code)) return;
-    const r = new Function("esc", "MEUBLES", "clair", code + "\n;return {f: typeof regBlasonSvg === 'function' ? regBlasonSvg : null, B: typeof BLASON !== 'undefined' ? BLASON : null};")(esc, MEUBLES, clair);
+    const r = new Function("esc", "MEUBLES", "clair", code + "\n;return {f: typeof regBlasonSvg === 'function' ? regBlasonSvg : null, B: typeof BLASON !== 'undefined' ? BLASON : null, G: typeof BLASON_FIGS !== 'undefined' ? BLASON_FIGS : null};")(esc, MEUBLES, clair);
     if (!r || !r.f) return;
     // Les figures sont des <use href="#blf-…"> : il faut le « sprite » (les tracés) une fois dans la page.
     if (r.B && typeof r.B.sprite === "function" && !document.getElementById("spriteBlasons")) {
@@ -397,7 +397,7 @@ async function chargerBlasons() {
       div.setAttribute("aria-hidden", "true"); div.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
       div.innerHTML = r.B.sprite(); document.body.appendChild(div);
     }
-    BLASON_EXT = r.f; if (D) route();
+    BLASON_EXT = r.f; BLASON_LIB = r.B; BLASON_FIGS_LIB = r.G; if (D) route();
   } catch (e) { console.warn("blasons.js ignoré (les blasons sont dessinés d'après la description) :", e); }
 }
 function blason(a, w) {
@@ -946,6 +946,8 @@ function route() {
   else if (p === "b" && window.BIB) window.BIB.route(arg);
   else if (p === "carte") rendreCarte(arg);
   else if (p === "cartes") rendreCartes(arg);
+  else if (p === "armorial" && window.MAISONS) window.MAISONS.armorial();
+  else if (p.split("?")[0] === "atelier" && window.MAISONS) window.MAISONS.atelier();
   else if (p === "r") { const a = trouverParNom(arg); if (a) location.replace(hrefArt(a.id)); else rendreIntrouvable(arg); }
   else if (p === "index") rendreIndex();
   else if (p === "type") rendreType(arg);
@@ -1032,7 +1034,8 @@ async function demarrer() {
   if (CONF.rafraichir > 0) setInterval(() => { if (document.visibilityState === "visible") charger(false); }, CONF.rafraichir * 1000);
 }
 window.REGISTRE_TEST = {csv, objets, modele, filtrer};
-window.REG = {menuActif, titrePage, toast, estMj: () => estMj};   // utilisé par les tests
+window.REG = {menuActif, titrePage, toast, estMj: () => estMj, vue, blason, visible: a => visible(a),
+  articles: () => (D ? D.articles : []), blasonLib: () => BLASON_LIB, blasonFigs: () => BLASON_FIGS_LIB};   // utilisé par les tests
 /* Diagnostic : taper registreDiag() dans la console (F12). */
 window.registreDiag = function () {
   const arts = D ? D.articles : [];

@@ -438,3 +438,40 @@ body.bloque{overflow:hidden}
 .theme-btn{border:1px solid var(--filet);background:var(--page);color:var(--encre);border-radius:99px;width:38px;height:38px;cursor:pointer;font-size:17px;line-height:1;flex:none}
 .theme-btn:hover{border-color:var(--gris)}
 .theme-btn:focus-visible{outline:2px solid var(--rouge);outline-offset:2px}
+
+/* ---------- armorial et atelier de maison ---------- */
+.arm-tete{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:18px}
+.arm-filtres{display:grid;gap:12px;padding:16px 18px;margin-bottom:10px}
+.arm-filtres input[type=search],.at-champ input,.at-champ select,.at-champ textarea,.arm-ligne select{font:inherit;font-size:15px;color:var(--encre);background:var(--page);border:1px solid var(--filet);border-radius:6px;padding:8px 10px;min-height:40px}
+.arm-filtres input[type=search]{width:100%}
+.arm-puces{display:flex;flex-wrap:wrap;gap:6px}
+.arm-puces button{border:1px solid var(--filet);background:var(--clair);border-radius:99px;padding:6px 14px;font-size:14px;cursor:pointer;min-height:36px}
+.arm-puces button.on{background:var(--bouton);color:var(--page);border-color:var(--bouton)}
+.arm-ligne{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:14px;color:var(--doux)}
+.arm-ligne label{display:flex;align-items:center;gap:8px}
+.arm-case input{width:18px;height:18px;accent-color:var(--rouge)}
+.arm-compte{margin:4px 0 12px;font-size:14px}
+.arm-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.arm-carte{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px 12px;background:var(--page);border:1px solid var(--filet);border-radius:8px;color:var(--encre);text-align:center;position:relative}
+.arm-carte:hover{text-decoration:none;border-color:var(--rouge);color:var(--encre)}
+.arm-carte svg{margin-bottom:6px}
+.arm-nom{font-family:var(--titre);font-size:15px;line-height:1.2}
+.arm-info{font-size:12.5px;color:var(--gris)}
+.arm-hc{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--rouge)}
+.at-corps{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.at-form{flex:999 1 420px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.at-form .rubrique{grid-column:1/-1;margin:6px 0 0}
+.at-champ{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--doux)}
+.at-champ.at-large{grid-column:1/-1}
+.at-champ textarea{resize:vertical}
+.at-actions{grid-column:1/-1}
+.btn-sec{display:inline-block;background:var(--page);color:var(--encre);border:1px solid var(--filet);border-radius:6px;padding:10px 16px;font-size:15px;cursor:pointer}
+.btn-sec:hover{border-color:var(--gris)}
+.at-apercu{flex:1 1 300px;max-width:360px;position:sticky;top:16px;display:grid;gap:12px}
+.at-fiche{max-width:none;order:0}
+.at-fiche .ib-img{display:flex;justify-content:center;padding:18px 0 8px}
+.at-titre{font-family:var(--titre);font-size:21px;margin:0 0 4px;text-align:center}
+.at-desc{margin:0;font-size:15px;line-height:1.55;white-space:pre-line}
+.at-proche{margin:0;font-size:14px;color:var(--doux);border-left:3px solid var(--filet);padding-left:10px}
+.at-boutons{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:700px){.at-form{grid-template-columns:minmax(0,1fr)}.at-apercu{position:static;max-width:none}}
