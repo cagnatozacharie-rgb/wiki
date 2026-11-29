@@ -38,6 +38,7 @@ window.REGISTRE_CONFIG = {
     frise: "Registre · Frise",
     plans: "Registre · Plans",
     reperes: "Registre · Repères",
-    personnages: "Personnages"
+    personnages: "Personnages",
+    cartes: "Registre · Cartes"
   }
 };

@@ -90,7 +90,8 @@ function objets(lignes, colonneCle) {
   return lignes.slice(1).map(l => { const o = {}; tete.forEach((h, i) => { if (h) o[h] = l[i] == null ? "" : String(l[i]); }); return o; });
 }
 const CLES = {articles: "Id", sections: "Article", cartouche: "Clé", liens: "Cible", sources: "Article", historique: "Séance",
-  palettes: "Palette", accueil: "Rubrique", parametres: "Paramètre", images: "Image", frise: "Début", plans: "Plan", reperes: "X", personnages: "Clé"};
+  palettes: "Palette", accueil: "Rubrique", parametres: "Paramètre", images: "Image", frise: "Début", plans: "Plan", reperes: "X", personnages: "Clé", cartes: "Fichier"};
+if (!ONG.cartes) ONG.cartes = "Registre · Cartes";
 
 async function lireFeuille() {
   const id = CONF.feuille;
@@ -182,7 +183,11 @@ function modele(F) {
     art: String(r["Article"] || "").trim(), type: slug(r["Type"] || "").indexOf("regne") === 0 ? "regne" : "evenement", src: image(r["Image"]), rev: etat(r["État"])}))
     .filter(x => x.titre || x.art).sort((a, b) => a.debut - b.debut);
   const persos = (F.personnages || []).filter(r => r["Clé"] && r["Nom"]).map(r => ({nom: String(r["Nom"]), cle: String(r["Clé"]).trim()}));
-  return {articles: ordre.map(id => arts[id]), palettes, accueil: acc, params, frise, plans, persos};
+  let cartes = (F.cartes || []).map(r => ({id: slug(r["Carte"] || r["Titre"] || ""), titre: String(r["Titre"] || ""), sous: String(r["Sous-titre"] || ""),
+    fichier: String(r["Fichier"] || "").trim().replace(/^\/+/, ""), art: String(r["Article"] || "").trim(), img: image(r["Image"]), ordre: num(r["Ordre"]), rev: etat(r["État"])}))
+    .filter(c => c.id && c.fichier).sort((a, b) => a.ordre - b.ordre);
+  if (!cartes.length) cartes = CARTES_DEFAUT;
+  return {articles: ordre.map(id => arts[id]), palettes, accueil: acc, params, frise, plans, persos, cartes};
 }
 
 /* ---------- tri pour les joueurs (même règle que l'ancien serveur) ---------- */
@@ -235,7 +240,8 @@ function filtrer(T) {
     actu: T.accueil.actu.filter(x => !x.art || vis[x.art]).map(x => ({art: vis[x.art] ? x.art : "", txt: liens(x.txt)}))
   };
   const frise = T.frise.filter(x => x.rev === "connu" && (!x.art || vis[x.art])).map(x => ({...x, art: lisibleId(x.art) ? x.art : ""}));
-  return {articles, palettes, accueil, params: T.params, frise, plans: plansVis, persos: []};
+  const cartes = T.cartes.filter(c => c.rev === "connu").map(c => ({...c, art: lisibleId(c.art) ? c.art : ""}));
+  return {articles, palettes, accueil, params: T.params, frise, plans: plansVis, persos: [], cartes};
 }
 
 /* ---------- état de la page ---------- */
@@ -325,7 +331,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29e";
+const VERSION_SITE = "2026-11-29f";
 let BLASON_EXT = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -466,7 +472,7 @@ function rendreAccueil() {
   Object.keys(TYPES).filter(k => comptes[k]).forEach(k => h += `<a class="portail" href="#/type/${k}"><span class="pn">${TYPES[k].pl}</span><span class="pd">${DESC_TYPE[k]}</span><span class="pc">${comptes[k]} article${comptes[k] > 1 ? "s" : ""}</span></a>`);
   h += `</div></section><section class="section-acc deux">`;
   if (D.accueil.actu.length) h += `<div class="boite claire"><h2 class="rubrique">Actualité de l’Empire</h2>${D.accueil.actu.map(x => `<p style="margin:0 0 8px;font-size:15px;line-height:1.55">${inline(x.txt)}</p>`).join("")}</div>`;
-  h += `<div class="boite claire"><h2 class="rubrique">Sur la carte</h2><p style="margin:0 0 12px;font-size:15px;line-height:1.55">Les maisons, les lieux et les ordres du Registre s’ouvrent sur la carte de l’île, centrée sur eux.</p><a href="#/carte">Ouvrir la carte des Arcanes →</a></div>`;
+  h += `<div class="boite claire"><h2 class="rubrique">Cartes et plans</h2><ul class="cartes-acc">${D.cartes.map(c => `<li><a href="#/cartes/${encodeURIComponent(c.id)}">${esc(c.titre)}</a>${c.sous ? `<span class="muted"> · ${esc(c.sous)}</span>` : ""}</li>`).join("")}</ul><a href="#/cartes">Toutes les cartes →</a></div>`;
   h += `</section></div>`;
   vue().innerHTML = h;
   if (window.BIB) window.BIB.blocAccueil(document.getElementById("bib-accueil"));
@@ -523,6 +529,7 @@ function rendreArticle(id, onglet) {
   const info = a.info.filter(r => m || r.rev !== "cache");
   ib += `<dl class="ib-dl"><dt>Type</dt><dd>${esc(T.nom)}</dd>${info.map(r => `<dt class="${r.rev !== "connu" && m ? "mj" : ""}">${esc(r.k)}</dt><dd>${r.rev === "scelle" && !m ? `<i class="muted">scellé</i>` : inline(r.v, a)}${m && r.rev !== "connu" ? pastille(r.rev) : ""}</dd>`).join("")}</dl>`;
   if (carte) ib += `<a class="btn" href="${esc(carte)}">Voir sur la carte de l’île</a>`;
+  D.cartes.filter(c => c.art === a.id).forEach(c => ib += `<a class="btn" href="#/cartes/${encodeURIComponent(c.id)}">Ouvrir le plan : ${esc(c.titre)}</a>`);
   ib += `</div></aside>`;
   // texte
   let tx = `<div class="texte"><div class="chapo">${bloc(a.chapo, a)}</div>`;
@@ -688,6 +695,25 @@ function rendreLiens(id) {
   vue().innerHTML = h; window.scrollTo(0, 0);
 }
 
+/* ---------- cartes et plans ---------- */
+const CARTES_DEFAUT = [{id: "ile", titre: "Carte des Arcanes", sous: "L’île, ses quartiers et ses grandes maisons", fichier: "carte/index.html", art: "", img: "", ordre: 1, rev: "connu"}];
+function rendreCartes(id) {
+  const l = D.cartes;
+  if (!id && l.length === 1) id = l[0].id;
+  if (!id) {
+    menuActif("carte"); titrePage("Cartes et plans");
+    vue().innerHTML = `<div class="cadre"><h1 class="h-section">Cartes et plans</h1><p class="muted" style="margin:0 0 18px">Les relevés conservés par les Archives. Chaque plan est daté : les lieux changent.</p><div class="cartes-liste">${l.map(c => `<a class="carte-carte" href="#/cartes/${encodeURIComponent(c.id)}">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="cc-vide">${esc(c.titre.charAt(0))}</span>`}<span class="cc-t">${esc(c.titre)}</span>${c.sous ? `<span class="cc-s">${esc(c.sous)}</span>` : ""}${c.art && byId[c.art] ? `<span class="cc-a">Article : ${esc(byId[c.art].titre)}</span>` : ""}</a>`).join("")}</div></div>`;
+    return;
+  }
+  const c = l.find(x => x.id === id);
+  if (!c) return rendreIntrouvable("cartes/" + id);
+  if (c.fichier === "carte/index.html") return rendreCarte("");
+  menuActif("carte"); titrePage(c.titre);
+  const src = c.fichier + (estMj && !vueJoueur ? (c.fichier.indexOf("?") < 0 ? "?" : "&") + "mj" : "");
+  vue().innerHTML = `<div class="carte-page"><div class="carte-barre"><a href="#/cartes">← Cartes et plans</a>${c.art && byId[c.art] ? `<a href="${hrefArt(c.art)}">Lire l’article : ${esc(byId[c.art].titre)} →</a>` : ""}</div><iframe id="plan-cadre" class="plan-cadre" title="${esc(c.titre)}" src="${esc(src)}"></iframe></div>`;
+  const f = $("#plan-cadre"); f.style.height = Math.max(600, window.innerHeight - 120) + "px";
+}
+
 /* ---------- carte de l'île ---------- */
 let CARTE_PRETE = false, CARTE_ATTENTE = null;
 function rendreCarte(nom) {
@@ -705,6 +731,7 @@ function ajusterCarte() { const f = $("#carte-cadre"); if (f) f.style.height = M
 window.addEventListener("resize", ajusterCarte);
 window.addEventListener("message", e => {
   const d = e.data || {};
+  if (d.carte === "hauteur") { const f = $("#plan-cadre"); if (f && e.source === f.contentWindow && d.h > 200) f.style.height = Math.ceil(d.h) + "px"; return; }
   if (d.carte === "prete") { CARTE_PRETE = true; envoyerCarte(); }
   else if (d.carte === "introuvable") toast("« " + d.nom + " » n’est pas sur la carte.");
   else if (d.carte === "registre") {
@@ -918,6 +945,7 @@ function route() {
   else if (p === "liens") rendreLiens(arg);
   else if (p === "b" && window.BIB) window.BIB.route(arg);
   else if (p === "carte") rendreCarte(arg);
+  else if (p === "cartes") rendreCartes(arg);
   else if (p === "r") { const a = trouverParNom(arg); if (a) location.replace(hrefArt(a.id)); else rendreIntrouvable(arg); }
   else if (p === "index") rendreIndex();
   else if (p === "type") rendreType(arg);

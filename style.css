@@ -387,3 +387,16 @@ body.bloque{overflow:hidden}
 /* carte de l'île */
 .carte-page{line-height:0}
 .carte-page iframe{display:block;width:100%;border:0;background:#e9e6df}
+
+/* cartes et plans */
+.carte-barre{line-height:1.5;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px max(4vw,16px);background:var(--page,#fbfaf8);border-bottom:1px solid #d6d2ca;font-size:15px}
+.plan-cadre{display:block;width:100%;border:0;background:#e7e4de}
+.cartes-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.carte-carte{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #d6d2ca;border-radius:3px;background:#fbfaf8;color:inherit;text-decoration:none}
+.carte-carte:hover{border-color:#8a2a22}
+.carte-carte img,.carte-carte .cc-vide{width:100%;aspect-ratio:4/3;object-fit:cover;background:#efece5;border-radius:2px;margin-bottom:6px}
+.carte-carte .cc-vide{display:flex;align-items:center;justify-content:center;font:700 44px Cinzel,serif;color:#b9b2a5}
+.cc-t{font:600 18px/1.25 Cinzel,serif}
+.cc-s{font-size:14px;color:#7a746a}
+.cc-a{font-size:13px;color:#8a2a22}
+.cartes-acc{margin:0 0 12px;padding-left:18px;font-size:15px;line-height:1.6}

@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan des Archives impériales</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Pinyon+Script&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday reference plate for a game master: ceremonial, precise, calm
+   IDEA an engraved survey plan of an imperial capital, 18th-century style: parchment, sepia ink, plan-masse of every courtyard
+   PICTURE the plate itself: hatched wings and courtyards, towered wall, galleries, engraved forest, city blocks, cartouche, rose
+   COLOUR parchment and sepia ink for the plate; page chrome in the Archives charter (pale grey, near-white, dark red accent)
+   TYPE IM Fell English for the plate lettering, Cinzel for titles, Source Serif 4 for text
+   LAYOUT laptop: plate 2/3 left, layers, details and key right; phone: title, plate, layers, details */
+:root{color-scheme:light;--bg:#e7e4de;--page:#fbfaf8;--side:#f6f5f2;--rule:#d6d2ca;--ink:#2e2a24;--mute:#7a746a;--red:#8a2a22;--btn:#3a352e;--parch:#f6f3ec;--parch2:#ece7dc;--sepia:#1d1a16;--wash-h:#d9b46a;--wash-a:#cdbf9c;--wash-f:#a9b07c;--gold:#9a6b12}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,46px)/1.05 Cinzel,serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 24px/1.15 Cinzel,serif;margin:0 0 12px}
+h3{font:600 17px/1.25 "Source Serif 4",serif;margin:0 0 6px}
+.lede{color:var(--mute);margin:0;max-width:72ch}
+.first{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
+.fig{position:relative;aspect-ratio:1/1;background:var(--parch);box-shadow:0 1px 0 var(--rule),0 0 0 1px var(--rule)}
+.fig{overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#map{overflow:visible;transform-origin:0 0;will-change:transform}
+#ui{pointer-events:none;z-index:1}
+.zoom{z-index:2}
+.fig.drag{cursor:grabbing}
+.zoom{position:absolute;right:22px;bottom:22px;display:flex;gap:6px}
+.zoom button{min-width:44px;height:44px;padding:0 12px;border:1px solid var(--sepia);background:var(--parch);color:var(--sepia);font:600 18px/1 "Source Serif 4",serif;border-radius:3px;cursor:pointer}
+.zoom button#zre{font-size:14px}
+.zoom button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.zoom .sm{display:none}
+@media(max-width:600px){.zoom{right:12px;bottom:12px;gap:4px}.zoom button{min-width:40px;height:40px;padding:0 8px;font-size:16px}.zoom .lg{display:none}.zoom .sm{display:inline}}
+.elev{margin:28px 0 0;background:var(--parch);box-shadow:0 0 0 1px var(--rule);padding:14px}
+.efig{position:relative;aspect-ratio:6/1;min-height:120px}
+.efig>svg{position:absolute;inset:0;width:100%;height:100%}
+.elev figcaption{font:italic 15px/1.4 "IM Fell English",serif;color:var(--ink);text-align:center;margin-top:6px}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+#map text{paint-order:stroke;stroke:var(--parch);stroke-width:3.5px;stroke-linejoin:round;fill:var(--sepia);font-family:"IM Fell English",Georgia,serif}
+.side{display:grid;gap:14px}
+.box{background:var(--page);border:1px solid var(--rule);border-radius:3px;padding:14px 16px}
+.layers{display:flex;flex-wrap:wrap;gap:6px}
+.layers label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:22px;cursor:pointer;background:var(--side);font-size:15px}
+.layers input{width:18px;height:18px;accent-color:var(--btn)}
+.layers label:focus-within{outline:2px solid var(--red);outline-offset:2px}
+#info{min-height:110px}
+#info p{margin:4px 0 0;font-size:15px}
+#info .k{color:var(--mute);font-size:14px;margin:0}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.figs dt{color:var(--mute);font-size:14px}
+.figs dd{margin:0;font:700 21px/1.1 Cinzel,serif;white-space:nowrap}
+.key{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
+.key li{display:flex;gap:10px;align-items:center}
+.key svg{flex:none}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.cols ul{margin:0;padding-left:18px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:#f1e3e1;color:var(--red);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--page)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--side)}
+tr.sel td{background:#f1e3e1}
+.note{color:var(--mute);font-size:14px;margin-top:10px}
+#map .ns *{vector-effect:non-scaling-stroke}
+.hit{cursor:pointer}
+body:not(.mode-mj) .mj{display:none}body.mode-mj .joueur{display:none}
+body.integre header.band{padding-top:12px}
+.hit:focus{outline:none}
+.hit:focus .ring,.hit:hover .ring{stroke:var(--red);stroke-opacity:1}
+@media(max-width:900px){.first{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <div class="wrap">
+    <h1>Plan des Archives impériales</h1>
+    <p class="lede joueur">Relevé des scribes des Archives, levé peu après 2153 AR, sous Vanys. Les salles se déplacent lentement : ce plan est daté, et seules les galeries des portes sont des repères sûrs. Cliquez sur une porte, un secteur ou un lieu pour le détailler.</p>
+    <p class="lede mj">Plan de référence du MJ, sous Vanys (depuis 2153 AR). Un anneau bâti d'environ 3 km d'épaisseur, élevé par campagnes successives au fil des siècles, la forêt du jardin d'Isirth au centre, la tour sans entrée au cœur. Cliquez sur une porte, un secteur ou un lieu pour le détailler. Secteurs et lieux sont des propositions.</p>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section class="first">
+      <div><div class="fig" id="fig"><svg id="map" role="img" aria-label="Plan gravé des Archives impériales"></svg><svg id="ui" aria-hidden="true"></svg><div class="zoom"><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button><button id="zre" aria-label="Recentrer"><span class="lg">Recentrer</span><span class="sm">↺</span></button></div></div><p class="hint">Molette ou pincement pour zoomer jusqu'au détail des cours, glisser pour se déplacer.</p></div>
+      <aside class="side">
+        <div class="box">
+          <h3>Calques</h3>
+          <div class="layers" id="layers">
+            <label><input type="checkbox" id="l-zones" checked> Lavis des zones</label>
+            <label><input type="checkbox" id="l-sect" checked> Secteurs</label>
+            <label><input type="checkbox" id="l-place" checked> Lieux</label>
+            <label><input type="checkbox" id="l-names" checked> Noms</label>
+            <label><input type="checkbox" id="l-lions" checked> Léonarques</label>
+            <label><input type="checkbox" id="l-city" checked> Ville</label>
+          </div>
+        </div>
+        <div class="box" id="info" aria-live="polite">
+          <p class="k" id="info-k"></p>
+          <h3 id="info-t"></h3>
+          <p id="info-p"></p>
+        </div>
+        <div class="box">
+          <dl class="figs" id="figs"></dl>
+        </div>
+        <div class="box">
+          <ul class="key" id="key"></ul>
+        </div>
+      </aside>
+    </section>
+    <figure class="elev"><div class="efig" id="efig"><svg id="elev" role="img" aria-label="Élévation de la porte de la Citadelle"></svg></div><figcaption>Élévation de la porte de la Citadelle, côté Grande Route (proposition)</figcaption></figure>
+  </div>
+</main>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Les douze secteurs</h2>
+    <p class="lede" style="margin-bottom:12px">Chaque secteur a un caractère dominant, mais le rangement reste chaotique : on trouve de tout partout, et les salles se déplacent lentement d'un secteur à l'autre.</p>
+    <div class="scroll">
+      <table class="stack" id="sects">
+        <thead><tr><th>N°</th><th>Secteur</th><th>Entre</th><th>Caractère</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Lieux nommés</h2>
+    <div class="scroll">
+      <table class="stack" id="places">
+        <thead><tr><th>N°</th><th>Lieu</th><th>Secteur</th><th>Accès</th><th>Description</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Les douze portes</h2>
+    <div class="scroll">
+      <table class="stack" id="gates">
+        <thead><tr><th>N°</th><th>Nom</th><th>Orientation</th><th>Taille</th><th>Note</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note mj">Seule la porte de la Citadelle est décidée. Les onze autres noms sont provisoires, à remplacer.</p>
+  </div>
+</section>
+
+<section class="band" style="background:var(--page);border-top:1px solid var(--rule)">
+  <div class="wrap cols">
+    <div>
+      <h2>Ce qui bouge</h2>
+      <p>Le mur ne bouge plus : la croissance en surface est terminée. À l'intérieur, les salles se déplacent lentement, sur des mois ou des années ; le dessin des cours est donc un état, pas une vérité. Les galeries depuis les portes sont les seuls repères fiables. Il n'y a pas de galerie circulaire : changer de secteur oblige à traverser le dédale.</p>
+    </div>
+    <div>
+      <h2>Qui est où</h2>
+      <ul>
+        <li>Humains : bande extérieure, abords des portes (salles de lecture, écoles, cercles de scribes, logements).</li>
+        <li>Archivistes : tout l'anneau, seuls vers la forêt. Isirth gouverne en les possédant et ne paraît presque jamais.</li>
+        <li>Léonarques : aux portes, sur les toits, en patrouille (ils sentent les mauvaises intentions) ; les plus grands dans la forêt.</li>
+      </ul>
+    </div>
+    <div class="mj">
+      <h2>À confirmer</h2>
+      <p><span class="tag">hypothèse</span> Fragments du noyau de 263 épars dans l'anneau, non placés : seul Isirth sait où.</p>
+      <p>La zone de la mégastructure sur la carte v2 doit passer à environ 23 km de large.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+const MJ=new URLSearchParams(location.search).has("mj"),INTEGRE=window.parent!==window;
+document.body.classList.toggle("mode-mj",MJ);document.body.classList.toggle("integre",INTEGRE);
+/* Intégré au Registre : on donne la hauteur de la page au site, qui ajuste le cadre. */
+if(INTEGRE){const h=()=>parent.postMessage({carte:"hauteur",h:document.documentElement.scrollHeight},"*");new ResizeObserver(h).observe(document.body);addEventListener("load",h);}
+{
+const D=Math.PI/180, SPAN=16;
+const rnd=seed=>{let s=seed;return()=>(s=s*16807%2147483647)/2147483647};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
+const nrm=a=>((a%360)+360)%360;
+const adiff=(a,b)=>Math.abs(((a-b+540)%360)-180);
+
+const G=[
+ [0,"Porte de la Citadelle",3,"Porte principale. Ouvre sur la Grande Route des Archives, qui monte jusqu'à la Citadelle. La plus gardée."],
+ [27,"Porte des Vélins",1,"Petite porte de service, livraisons de parchemin."],
+ [61,"Porte des Copistes",2,"Fréquentée par les étudiants et les cercles de scribes."],
+ [88,"Porte du Levant",2,"Grande porte de l'est."],
+ [122,"Porte des Portulans",1,"Héritée d'une rue absorbée ; on y dépose les cartes."],
+ [148,"Porte des Tablettes",2,"Large, pour les charges lourdes de pierre."],
+ [171,"Porte des Sceaux",1,"Discrète ; les porteurs de sceau d'Isirth l'empruntent souvent."],
+ [203,"Porte des Rouleaux",2,"Grande porte du sud-ouest."],
+ [236,"Porte de l'Encre",1,"Ateliers d'encre et de reliure à ses abords."],
+ [262,"Porte du Couchant",2,"Grande porte de l'ouest."],
+ [297,"Porte des Lions",2,"Gardée par plusieurs Léonarques de grande taille."],
+ [326,"Porte des Registres",1,"Les maisons y déposent leurs registres."]
+];
+const S=[
+ ["Le Parvis","Porte principale, le plus fréquenté. Accueil, admission des lecteurs, grande salle de lecture publique. On y croise des envoyés de toutes les maisons."],
+ ["Les Scriptoria","Ateliers de copie et de reliure, magasins de vélin et d'encre. Odeur de colle et de cire, bruit des plumes."],
+ ["Les Cercles","Écoles des cercles de scribes, du 1er au 5e. Logements d'étudiants sous les combles, qui travaillent aux Archives en échange du gîte."],
+ ["Les Cartes","Cartes, portulans, cadastres et plans de l'île. Longues galeries à grandes tables, éclairées par le haut."],
+ ["Les Pierres","Tablettes de pierre et stèles. Halles basses aux sols renforcés, ascenseurs magiques pour les charges lourdes."],
+ ["Les Sceaux","Actes impériaux scellés, traités, décrets des empereurs. Secteur restreint : 6e cercle ou sceau d'Isirth."],
+ ["Les Rouleaux","Rouleaux anciens dans des salles sans fenêtres, à l'air sec. Très peu d'humains ; les Archivistes y vont par deux."],
+ ["Les Silences","Le secteur le plus calme et le plus instable : les salles y bougent plus vite qu'ailleurs."],
+ ["Le Lazaret","Salles de restauration et de nettoyage. Quarantaine des ouvrages abîmés, maudits ou suspects (les faux d'Erkigar'h y sont passés)."],
+ ["Le Reliquaire","Reliques historiques et artefacts. Le plus gardé par les Léonarques après le Parvis."],
+ ["Les Maisons","Archives des grandes maisons : registres, généalogies, Serments de Vélin. Chaque maison y envoie ses propres scribes."],
+ ["Les Annales","Chroniques de l'Empire, comptes du Trésor, débats du Sénat. Fréquenté par les juristes et les envoyés de la Citadelle."]
+];
+const AC=["ouvert aux lecteurs","Archivistes, humains accompagnés","restreint"];
+const L=[
+ [5,.86,"Grand Vestibule",0,"Hall sous coupole juste derrière la porte de la Citadelle. Deux Léonarques couchés de part et d'autre ; les Archivistes y attendent les visiteurs."],
+ [14,.84,"Grande Salle de lecture",0,"La plus vaste salle publique : des milliers de pupitres sous une voûte peinte. Les ouvrages y sont apportés par les Archivistes."],
+ [21,.55,"Greffe des Cercles",0,"On y vérifie les accréditations, on y délivre les cartes de lecteur et on y enregistre les demandes d'accès."],
+ [36,.84,"Hôtellerie des Lecteurs",0,"Chambres pour les chercheurs venus de loin, payées par leur maison ou par les cercles."],
+ [44,.5,"Grand Scriptorium",0,"Des centaines de copistes humains et d'Archivistes côte à côte ; les copies officielles pour les maisons."],
+ [53,.84,"Ateliers des Relieurs",0,"Reliure, dorure, fabrication des boîtes et étuis. Ouverts aux apprentis."],
+ [70,.84,"École des Cercles",0,"Enseignement des cinq premiers cercles : écritures anciennes, classement, conservation, langues mortes."],
+ [80,.84,"Les Combles",0,"Chambres d'étudiants logés sous les toits, comme Thael autrefois."],
+ [104,.5,"Réserve des Portulans",0,"Cartes marines et portulans anciens, dans des meubles à tiroirs plats."],
+ [118,.05,"Grande Volière",1,"Sur la lisière, face à la forêt : des milliers d'oiseaux. Certains deviendront des Archivistes."],
+ [132,.5,"Halle des Stèles",1,"Stèles dressées en rangs, inscriptions de royaumes disparus. Sol de pierre, plafond très haut."],
+ [160,.18,"Cabinet des Sceaux",2,"Actes impériaux originaux. On n'y entre qu'avec un sceau d'Isirth ou le 6e cercle."],
+ [188,.5,"Salles Sèches",1,"Enfilade de salles sans fenêtres pour les rouleaux les plus anciens. Une lampe par Archiviste, jamais de flamme nue."],
+ [249,.5,"Lazaret des Livres",1,"Quarantaine des ouvrages abîmés, maudits ou suspects. Les faux d'Erkigar'h y ont été démasqués."],
+ [272,.5,"Salle des Reliques",2,"Reliques historiques et artefacts. Visite possible pour les cercles supérieurs, toujours sous l'œil d'un Léonarque."],
+ [306,.84,"Galerie des Maisons",0,"Une travée par grande maison, où ses scribes consultent et déposent ses registres."],
+ [318,.5,"Salle des Serments",1,"Les registres tenus depuis les Serments de Vélin (1379 AR). On y vérifie qu'une maison tient bien ses archives."],
+ [340,.5,"Salle des Annales",0,"Chroniques de l'Empire, comptes du Trésor, procès-verbaux du Sénat."],
+ [352,.84,"Salle des Envoyés",0,"Où les envoyés de la Citadelle et du Sénat attendent leurs réponses ; la plus proche de la Grande Route."]
+];
+const DIRS=["nord","nord-nord-est","nord-est","est-nord-est","est","est-sud-est","sud-est","sud-sud-est","sud","sud-sud-ouest","sud-ouest","ouest-sud-ouest","ouest","ouest-nord-ouest","nord-ouest","nord-nord-ouest"];
+const dir=a=>DIRS[Math.round(a/22.5)%16];
+const SIZE=["","petite","moyenne","monumentale"];
+const ROM=["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+const secOf=a=>{for(let i=11;i>=0;i--)if(a>=G[i][0])return i;return 0};
+const nearGate=(a,d)=>G.some(g=>adiff(a,g[0])<d);
+
+// ---------- organic geometry (km, degrees clockwise from north) ----------
+const sm1=a=>.55*Math.sin(2*a*D+1.1)+.3*Math.sin(3*a*D+.4)+.18*Math.sin(5*a*D+2.2)+.1*Math.sin(7*a*D+.9);
+const sm2=a=>.6*Math.sin(3*a*D+.3)+.4*Math.sin(4*a*D+2)+.25*Math.sin(6*a*D+1.3);
+const RW=rnd(5), VS=[];
+const baseR=a=>11.45+.75*sm1(a);
+{const ha=G.map(([g],i)=>(i===0?1.0:.62)/baseR(g)/D);
+ G.forEach(([g],i)=>{const R=baseR(g);VS.push({a:nrm(g-ha[i]),r:R,gate:i});VS.push({a:nrm(g+ha[i]),r:R,gate:-1});
+  const a0=g+ha[i],a1=(i<11?G[i+1][0]:360)-ha[(i+1)%12],span=a1-a0,n=Math.max(1,Math.round(span*D*11.45/1.35));
+  for(let k=1;k<n;k++){const a=a0+span*k/n+(RW()-.5)*.25*span/n;VS.push({a:nrm(a),r:baseR(a)+(RW()-.5)*.32,gate:-1});}});
+ VS.sort((x,y)=>x.a-y.a);}
+const WV=VS.map(v=>[v.a,v.r]);
+const Rout=a=>{a=nrm(a);const n=VS.length;for(let i=0;i<n;i++){const A=VS[i],B=VS[(i+1)%n];let A1=A.a,A2=B.a;if(A2<=A1)A2+=360;let x=a;if(x<A1)x+=360;if(x>=A1&&x<A2){const r1=A.r,r2=B.r;return r1*r2*Math.sin((A2-A1)*D)/(r1*Math.sin((x-A1)*D)+r2*Math.sin((A2-x)*D));}}return VS[0].r;};
+const WT=.16, Rw=a=>Rout(a)-WT;
+const Rin=a=>baseR(a)-3+.45*sm2(a);
+const rr=(a,u)=>Rin(a)+u*(Rw(a)-Rin(a));
+const UH=.66, WG=.03;
+const CB=[-9,31,90,139,186,233,281,331], campOf=a=>{a=nrm(a+9);let c=0;CB.forEach((b,i)=>{if(a>=nrm(b+9))c=i;});return c;};
+const xy=(a,r)=>[r*Math.sin(a*D),-r*Math.cos(a*D)];
+const sideOf=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+const clipHP=(poly,a,b,ins)=>{const sI=Math.sign(sideOf(a,b,ins)),out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],sp=sideOf(a,b,P)*sI,sq=sideOf(a,b,Q)*sI;if(sp>=0)out.push(P);if((sp>=0)!==(sq>=0)){const k=sp/(sp-sq);out.push([P[0]+k*(Q[0]-P[0]),P[1]+k*(Q[1]-P[1])]);}}return out;};
+const polyArea=p=>Math.abs(p.reduce((s,q,i)=>{const r=p[(i+1)%p.length];return s+q[0]*r[1]-r[0]*q[1];},0))/2;
+const offLine=(a,b,ins,d)=>{let nx=-(b[1]-a[1]),ny=b[0]-a[0];const l=Math.hypot(nx,ny);nx/=l;ny/=l;if((ins[0]-a[0])*nx+(ins[1]-a[1])*ny<0){nx=-nx;ny=-ny;}const ex=(b[0]-a[0]),ey=(b[1]-a[1]);return[[a[0]+nx*d-ex*2,a[1]+ny*d-ey*2],[b[0]+nx*d+ex*2,b[1]+ny*d+ey*2]];};
+// pans: one orthogonal palace per wall pan
+const PANS=[];
+{const RP=rnd(17),n=VS.length;
+ for(let i=0;i<n;i++){const A=VS[i],B=VS[(i+1)%n];let a2=B.a;if(a2<=A.a)a2+=360;
+  const pA=[(A.r-WT)*Math.sin(A.a*D),-(A.r-WT)*Math.cos(A.a*D)],pB=[(B.r-WT)*Math.sin(a2*D),-(B.r-WT)*Math.cos(a2*D)];
+  const Lp=Math.hypot(pB[0]-pA[0],pB[1]-pA[1]),t=[(pB[0]-pA[0])/Lp,(pB[1]-pA[1])/Lp],O=[(pA[0]+pB[0])/2,(pA[1]+pB[1])/2];
+  let nn=[-t[1],t[0]];if(nn[0]*-O[0]+nn[1]*-O[1]<0)nn=[t[1],-t[0]];
+  let Dm=0;for(let k=0;k<=8;k++){const a=A.a+(a2-A.a)*k/8,r=Rin(a),p=[r*Math.sin(a*D),-r*Math.cos(a*D)];Dm=Math.max(Dm,(p[0]-O[0])*nn[0]+(p[1]-O[1])*nn[1]);}
+  const gate=A.gate,pan={a1:A.a,a2,O,t,n:nn,Lp,Dm:Dm+.05,gate,camp:campOf((A.a+a2)/2),cells:[],pav:[],jpav:[],rows:[]};
+  // rows in depth
+  const rows=[];let v=.02;const zH=.86,zM=2.0;
+  if(gate===0){rows.push({v1:v,v2:.62,z:"H",hon:true});v=.62+WG;}
+  while(v<zH-.18){const d=.2+RP()*.16;rows.push({v1:v,v2:Math.min(v+d,zH),z:"H"});v+=d+WG;}if(rows.length)rows[rows.length-1].v2=zH;v=zH+.07;pan.zw=[zH];
+  while(v<zM-.2){const d=.28+RP()*.14;rows.push({v1:v,v2:Math.min(v+d,zM),z:"M"});v+=d+WG;}if(rows.length&&rows[rows.length-1].z==="M")rows[rows.length-1].v2=zM;v=zM+.07;pan.zw.push(zM);
+  while(v<pan.Dm){const d=.28+RP()*.2;rows.push({v1:v,v2:v+d,z:"A"});v+=d+WG;}
+  pan.rows=rows;
+  // column grids per zone
+  const ext=Lp/2+.4,aw=gate>=0?(gate===0?.06:.035):0;
+  const cols={};["H","M","A"].forEach(z=>{const [lo,hi]=z==="H"?[.26,.46]:z==="M"?[.34,.56]:[.32,.62];const c=[];
+   if(gate>=0){let u=aw+WG/2;const half=[];while(u<ext){const w=lo+RP()*(hi-lo);half.push([u,u+w]);u+=w+WG;}half.forEach(([a,b])=>{c.push([a,b]);c.push([-b,-a]);});}
+   else{let u=-ext+RP()*.2;while(u<ext){const w=lo+RP()*(hi-lo);c.push([u,u+w]);u+=w+WG;}}
+   cols[z]=c;});
+  pan.cols=cols;pan.aw=aw;
+  const loc=p=>[(p[0]-O[0])*t[0]+(p[1]-O[1])*t[1],(p[0]-O[0])*nn[0]+(p[1]-O[1])*nn[1]];
+  const IP=[0,.45],A2=loc(xy(A.a,Rin(A.a))),B2=loc(xy(a2,Rin(a2)));
+  const LA=offLine([-Lp/2,0],A2,IP,WG/2),LB=offLine([Lp/2,0],B2,IP,WG/2),LI=offLine(loc(xy(A.a,Rin(A.a)+.065)),loc(xy(a2,Rin(a2)+.065)),IP,WG/2);
+  pan.lines=[LA,LB,LI];
+  const clip=poly=>clipHP(clipHP(clipHP(poly,LA[0],LA[1],IP),LB[0],LB[1],IP),LI[0],LI[1],IP);
+  const inPan=(u,v)=>[LA,LB,LI].every(([a,b])=>sideOf(a,b,[u,v])*sideOf(a,b,IP)>0);
+  const add=(u1,u2,v1,v2,ty)=>{const rect=[[u1,v1],[u2,v1],[u2,v2],[u1,v2]],poly=clip(rect);if(poly.length<3)return;const ar=polyArea(poly),full=ar>(u2-u1)*(v2-v1)*.995;if(ar<.012)return;
+   if(!full&&ar<(u2-u1)*(v2-v1)*.45&&(ty==="hall"||ty==="rotunda"||ty==="mag"||ty==="atelier"||ty==="logis"))ty="court";
+   pan.cells.push({u1,u2,v1,v2,t:ty,full,poly,d:"M"+poly.map(([x,y])=>x.toFixed(4)+","+y.toFixed(4)).join("L")+"Z",r:[RP(),RP(),RP()]});};
+  rows.forEach(row=>{
+   if(row.hon){add(-.5,.5,row.v1,row.v2,"honneur");cols.H.forEach(([u1,u2])=>{if(Math.abs(u1)>.5&&Math.abs(u2)>.5)add(u1,u2,row.v1,row.v2,"court");});return;}
+   cols[row.z].forEach(([u1,u2])=>{const q=RP();let ty;
+    if(row.z==="H")ty=q<.28?"court":q<.5?"hall":q<.6?"rotunda":q<.85?"logis":"garden";
+    else if(row.z==="M")ty=q<.72?"mag":q<.88?"atelier":"court";
+    else ty=q<.3?"cloister":q<.5?"garden":q<.75?"depot":"court";
+    add(u1,u2,row.v1,row.v2,ty);});});
+  pan.zw.forEach(vz=>cols.H.concat(cols.M).forEach(([u1])=>{if(RP()<.45&&inPan(u1-WG/2,vz+.035))pan.pav.push([u1-WG/2,vz+.035,RP()<.25]);}));
+  // pavilions where the transverse galleries meet the joint wings
+  pan.zw.forEach(vz=>[LA,LB].forEach(([a,b])=>{const tt=(vz+.035-a[1])/(b[1]-a[1]);pan.jpav.push([a[0]+tt*(b[0]-a[0]),vz+.035]);}));
+  PANS.push(pan);}}
+const R3=rnd(23), TREES=[];for(let i=0;i<1300;i++){const a=R3()*360,rmax=Rin(a)-.25,r=Math.sqrt(R3())*rmax;if(r<.85)continue;TREES.push([a,r,.12+R3()*.14]);}
+const R5=rnd(41), PATHS=[0,88,203,297].map(a0=>{const p=[];const re=Rin(a0)-.05;for(let k=0;k<=9;k++){const r=re-(re-.85)*k/9;p.push([a0+(k?(R5()-.5)*14:0)+k*2,r]);}return p;});
+const PONDS=[[60,3.6,.5,.28],[245,4.4,.38,.22],[300,2.6,.3,.2]];
+
+// ---------- organic city ----------
+const RCI=rnd(31);
+const sm3=a=>.6*Math.sin(2*a*D+2.4)+.4*Math.sin(5*a*D+.7);
+const sm4=a=>.5*Math.sin(3*a*D+1.7)+.5*Math.sin(4*a*D+.2);
+const ringR=(j,a)=>j===0?Rout(a)+.35:j===1?Rout(a)+2.3+.8*sm3(a):j===2?Rout(a)+5.4+1.2*sm4(a):30;
+const ROADS=[];
+const mkRoad=(a0,band,w,straight)=>{const pts=[];let d=0,r=ringR(band,a0);while(r<30){pts.push([r,a0+d/r/D]);if(!straight)d=Math.max(-1.3,Math.min(1.3,d+(RCI()-.5)*.45));r+=.6;}pts.push([30,a0+d/30/D]);return{a0,band,w,pts};};
+G.forEach(([a,,sz],i)=>ROADS.push(mkRoad(a,0,i===0?.4:sz>1?.16:.12,i===0)));
+G.forEach(([a],i)=>{const b=G[(i+1)%12][0]+(i===11?360:0);ROADS.push(mkRoad(a+(b-a)*(.35+RCI()*.3),1,.1,false));});
+for(let i=0;i<14;i++)ROADS.push(mkRoad(RCI()*360,2,.08,false));
+const roadA=(rd,r)=>{const p=rd.pts;if(r<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(p[i][0]>=r){const t=(r-p[i-1][0])/(p[i][0]-p[i-1][0]);return p[i-1][1]+t*(p[i][1]-p[i-1][1]);}return p[p.length-1][1];};
+const near=(a,ref)=>{while(a<ref-180)a+=360;while(a>ref+180)a-=360;return a;};
+const QUART=[];
+for(let j=0;j<3;j++){const rs=ROADS.filter(r=>r.band<=j).sort((x,y)=>nrm(x.a0)-nrm(y.a0));
+ rs.forEach((p,i)=>{const q=rs[(i+1)%rs.length];let A1=roadA(p,ringR(j,p.a0)),A2=near(roadA(q,ringR(j,q.a0)),A1);if(rs.length===1)A2=A1+360;
+  let B1=near(roadA(p,ringR(j+1,p.a0)),A1),B2=near(roadA(q,ringR(j+1,q.a0)),A2);if(A2-A1<.3||B2-B1<.3)return;
+  const pts=[];for(let a=A1;a<A2;a+=1.2)pts.push(xy(a,ringR(j,a)));pts.push(xy(A2,ringR(j,A2)));
+  const r0q=ringR(j,A2),r1q=ringR(j+1,B2);q.pts.forEach(([r,a])=>{if(r>r0q&&r<r1q)pts.push(xy(a,r));});
+  for(let a=B2;a>B1;a-=1.2)pts.push(xy(a,ringR(j+1,a)));pts.push(xy(B1,ringR(j+1,B1)));
+  const r0p=ringR(j,A1),r1p=ringR(j+1,B1);[...p.pts].reverse().forEach(([r,a])=>{if(r>r0p&&r<r1p)pts.push(xy(a,r));});
+  QUART.push({pts,j,mid:(A1+A2)/2});});}
+const inPoly=(x,y,P)=>{let c=false;for(let i=0,k=P.length-1;i<P.length;k=i++){const[xi,yi]=P[i],[xk,yk]=P[k];if((yi>y)!==(yk>y)&&x<(xk-xi)*(y-yi)/(yk-yi)+xi)c=!c;}return c;};
+const BLOCKS=[];
+QUART.forEach((q,qi)=>{const th=(q.mid+(RCI()<.5?0:90)+(RCI()-.5)*50)*D,co=Math.cos(th),si=Math.sin(th);
+ const loc=q.pts.map(([x,y])=>[x*co+y*si,-x*si+y*co]);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;loc.forEach(([u,v])=>{u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);});
+ const Lb=.45+RCI()*.45,Wb=.2+RCI()*.18,st=.055;
+ for(let v=v0;v<v1;v+=Wb+st){let u=u0-RCI()*Lb;const wr=Wb*(.8+RCI()*.4);while(u<u1){const l=Lb*(.55+RCI()*.9);const cu=u+l/2,cv=v+wr/2;const x=cu*co-cv*si,y=cu*si+cv*co;
+  if(Math.abs(x)<SPAN+1&&Math.abs(y)<SPAN+1&&inPoly(x,y,q.pts)){const t=RCI();BLOCKS.push([x,y,th,l,wr,t<.05?0:t<.08?2:1,qi]);}u+=l+st;}}});
+
+// ---------- measures ----------
+let AREA_RING=0,AREA_FOREST=0,PERIM=0,TMIN=9,TMAX=0,DIAM=0;
+for(let a=0;a<360;a+=.5){const ro=Rout(a),ri=Rin(a);AREA_RING+=.5*(ro*ro-ri*ri)*.5*D;AREA_FOREST+=.5*ri*ri*.5*D;TMIN=Math.min(TMIN,ro-ri);TMAX=Math.max(TMAX,ro-ri);DIAM=Math.max(DIAM,ro+Rout(a+180));}
+WV.forEach(([a,r],i)=>{const[x1,y1]=xy(a,r),[x2,y2]=xy(...WV[(i+1)%WV.length]);PERIM+=Math.hypot(x2-x1,y2-y1);});
+
+// ---------- view ----------
+let Z=1,OX=0,OY=0,sel=["g",0];
+const svg=document.getElementById("map"),ui=document.getElementById("ui"),fig=document.getElementById("fig");
+const on=id=>document.getElementById(id).checked;
+let raf=0,world=null,RV=null,settle=0;const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();});};
+const live=()=>{if(!RV){req();return;}const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,s=(Math.min(W,H)-2*M)/(2*SPAN)*Z,k=s/RV.s,cx=W/2-OX*s,cy=H/2-OY*s;
+ svg.style.transform=`translate(${(cx-k*RV.cx).toFixed(2)}px,${(cy-k*RV.cy).toFixed(2)}px) scale(${k.toFixed(4)})`;clearTimeout(settle);settle=setTimeout(req,220);};
+
+function draw(){
+ const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,small=W<560,fs=small?12:14;
+ const base=(Math.min(W,H)-2*M)/(2*SPAN),s=base*Z,cx=W/2-OX*s,cy=H/2-OY*s;
+ const DET=s>40,DET2=s>80;
+ const K=(x,y)=>[cx+x*s,cy+y*s],P=(a,r)=>K(r*Math.sin(a*D),-r*Math.cos(a*D));
+ const f=v=>v.toFixed(1),pt=(a,r)=>P(a,r).map(f).join(",");
+ const VM=Math.max(W,H)*.5,vis=(x,y,m=40)=>x>-m-VM&&x<W+m+VM&&y>-m-VM&&y<H+m+VM;
+ const ringPath=(fn,step=1)=>{let d="";for(let a=0;a<360;a+=step)d+=(a?"L":"M")+pt(a,fn(a));return d+"Z";};
+ const band=(f1,f2,a1,a2,step=.8)=>{let d="",n=Math.max(2,Math.ceil((a2-a1)/step));for(let k=0;k<=n;k++){const a=a1+(a2-a1)*k/n;d+=(k?"L":"M")+pt(a,f2(a));}for(let k=n;k>=0;k--){const a=a1+(a2-a1)*k/n;d+="L"+pt(a,f1(a));}return d+"Z";};
+ const lw=.7,f3=v=>v.toFixed(3),k3=v=>(+v).toFixed(4);
+ let o=`<defs>${[45,25,65,-35].map((r,i)=>`<pattern id="h${i}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(${r})"><line x1="0" y1="0" x2="0" y2="4" stroke="#4a3520" stroke-width=".9" stroke-opacity=".55"/></pattern>`).join("")}
+ <pattern id="hatchL" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><line x1="0" y1="0" x2="0" y2="4" stroke="#6d675e" stroke-width=".6" stroke-opacity=".35"/></pattern>
+ <pattern id="hatchX" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0,0L5,5M5,0L0,5" stroke="#4a3520" stroke-width=".7" stroke-opacity=".5"/></pattern>
+ <pattern id="water" width="6" height="3" patternUnits="userSpaceOnUse"><path d="M0,1.5q1.5,-1.2 3,0t3,0" fill="none" stroke="#4a3520" stroke-width=".5" stroke-opacity=".6"/></pattern>
+ <radialGradient id="age" cx="50%" cy="50%" r="72%"><stop offset="70%" stop-color="#f6f3ec" stop-opacity="0"/><stop offset="100%" stop-color="#cfc6b2" stop-opacity=".25"/></radialGradient>
+ <pattern id="kmag" width=".013" height=".07" patternUnits="userSpaceOnUse"><rect width=".013" height=".052" fill="#d6c59a"/><line x1=".0005" y1="0" x2=".0005" y2=".052" stroke="#4a3520" stroke-width=".0016" stroke-opacity=".55"/><line x1="0" y1=".052" x2=".013" y2=".052" stroke="#4a3520" stroke-width=".002" stroke-opacity=".7"/></pattern>
+ <pattern id="kdesks" width=".018" height=".016" patternUnits="userSpaceOnUse"><rect width=".018" height=".016" fill="#e6d7b2"/><rect x=".003" y=".005" width=".012" height=".004" fill="#4a3520" fill-opacity=".45"/></pattern>
+ <pattern id="ksheds" width=".026" height=".03" patternUnits="userSpaceOnUse"><rect width=".026" height=".03" fill="#d6c59a"/><path d="M0,.03L.026,0" stroke="#4a3520" stroke-width=".002" stroke-opacity=".6"/></pattern>
+ <pattern id="kparterre" width=".02" height=".02" patternUnits="userSpaceOnUse"><rect width=".02" height=".02" fill="#e8e4da"/><path d="M0,.01q.005,-.008 .01,0t.01,0" fill="none" stroke="#4a3520" stroke-width=".0012" stroke-opacity=".55"/></pattern>
+ <pattern id="kwater" width=".012" height=".006" patternUnits="userSpaceOnUse"><rect width=".012" height=".006" fill="#eeeae1"/><path d="M0,.003q.003,-.0024 .006,0t.006,0" fill="none" stroke="#4a3520" stroke-width=".0009" stroke-opacity=".6"/></pattern>
+ <pattern id="kmass" width=".012" height=".012" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".012" height=".012" fill="#e2d3ab"/><line x1="0" y1="0" x2="0" y2=".012" stroke="#4a3520" stroke-width=".0025" stroke-opacity=".45"/></pattern>
+ <pattern id="kpav" width=".01" height=".01" patternUnits="userSpaceOnUse"><rect width=".01" height=".01" fill="#d9c9a0"/><path d="M0,0L.01,.01M.01,0L0,.01" stroke="#4a3520" stroke-width=".0012" stroke-opacity=".6"/></pattern>
+ <pattern id="kcourt" width=".02" height=".0045" patternUnits="userSpaceOnUse"><rect width=".02" height=".0045" fill="#f2efe7"/><line x1="0" y1=".002" x2=".02" y2=".002" stroke="#6d675e" stroke-width=".0011" stroke-opacity=".55"/></pattern>
+ <pattern id="kgrass" width=".02" height=".003" patternUnits="userSpaceOnUse"><rect width=".02" height=".003" fill="#e6e2d8"/><line x1="0" y1=".0015" x2=".02" y2=".0015" stroke="#5f5a52" stroke-width=".0011" stroke-opacity=".7"/></pattern>
+ <clipPath id="frame"><rect x="${M}" y="${M}" width="${W-2*M}" height="${H-2*M}"/></clipPath>`;
+ // quarter clips
+ const qvis=QUART.map(q=>q.pts.some(([x,y])=>{const[px,py]=K(x,y);return vis(px,py,200);})||(()=>{const[px,py]=K(0,0);return false})());
+ if(on("l-city"))QUART.forEach((q,i)=>{o+=`<clipPath id="q${i}"><path d="M${q.pts.map(([x,y])=>K(x,y).map(f).join(",")).join("L")}Z"/></clipPath>`;});
+ o+=`</defs><rect x="${-W}" y="${-H}" width="${3*W}" height="${3*H}" fill="var(--parch)"/><g id="world">`;
+ // ----- city -----
+ if(on("l-city")){
+  const byQ={};BLOCKS.forEach(b=>{const[px,py]=K(b[0],b[1]);if(!vis(px,py,30))return;(byQ[b[6]]=byQ[b[6]]||[]).push(b);});
+  Object.keys(byQ).forEach(qi=>{o+=`<g clip-path="url(#q${qi})" stroke="#6d675e" stroke-width="${f(Math.min(1,lw))}" stroke-opacity=".55">`;
+   let dh="",dl="";byQ[qi].forEach(([x,y,th,l,w,t])=>{if(t===0)return;const co=Math.cos(th),si=Math.sin(th),c=[[-l/2,-w/2],[l/2,-w/2],[l/2,w/2],[-l/2,w/2]].map(([u,v])=>K(x+u*co-v*si,y+u*si+v*co).map(f).join(","));
+    if(t===2)dl+=`M${c.join("L")}Z`;else dh+=`M${c.join("L")}Z`;
+    if(t===2&&DET){const[px,py]=K(x,y);o+=`<rect x="${f(px-l*s*.25)}" y="${f(py-w*s*.25)}" width="${f(l*s*.5)}" height="${f(w*s*.5)}" fill="none" stroke-dasharray="1 2" transform="rotate(${f(th/D)} ${f(px)} ${f(py)})"/>`;}
+    if(t===1&&DET2&&l>.5){const n=Math.floor(l/.12);let d="";for(let k=1;k<n;k++){const u=-l/2+k*l/n;const[p1x,p1y]=K(x+u*co-(-w/2)*si,y+u*si+(-w/2)*co),[p2x,p2y]=K(x+u*co-(w/2)*si,y+u*si+(w/2)*co);d+=`M${f(p1x)},${f(p1y)}L${f(p2x)},${f(p2y)}`;}o+=`<path d="${d}" stroke-opacity=".35"/>`;}
+   });o+=`<path d="${dh}" fill="url(#hatchL)"/><path d="${dl}" fill="#ebe6da"/></g>`;});
+  // ring roads and streets
+  [1,2].forEach(j=>{const w=Math.max(2,(j===1?.12:.1)*s);const d=ringPath(a=>ringR(j,a),1.5);o+=`<path d="${d}" fill="none" stroke="#6d675e" stroke-width="${f(w+1.4)}" stroke-opacity=".6"/><path d="${d}" fill="none" stroke="var(--parch)" stroke-width="${f(w)}"/>`;});
+  ROADS.forEach((rd,i)=>{if(i===0)return;const w=Math.max(1.8,rd.w*s);const d="M"+rd.pts.map(([r,a])=>pt(a,r)).join("L");o+=`<path d="${d}" fill="none" stroke="#6d675e" stroke-width="${f(w+1.4)}" stroke-opacity=".6" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--parch)" stroke-width="${f(w)}" stroke-linejoin="round"/>`;});
+ }
+ // grande route
+ {const rd=ROADS[0],w=Math.max(8,rd.w*s),d="M"+rd.pts.map(([r,a])=>pt(a,r)).join("L");o+=`<path d="${d}" fill="none" stroke="var(--sepia)" stroke-width="${f(w+2)}"/><path d="${d}" fill="none" stroke="var(--parch2)" stroke-width="${f(w)}"/>`;
+  if(DET){const ox=w/2-3;const[x0,y0]=P(0,Rout(0)),[x1,y1]=P(0,30);o+=`<path d="M${f(x0-ox)},${f(y0)}L${f(x1-ox)},${f(y1)}M${f(x0+ox)},${f(y0)}L${f(x1+ox)},${f(y1)}" stroke="var(--sepia)" stroke-width=".6" stroke-dasharray="1 4"/>`;}}
+ // esplanade + plazas
+ o+=`<path fill-rule="evenodd" fill="var(--parch)" d="${ringPath(a=>ringR(0,a),1)}${ringPath(Rout,1)}"/><path d="${ringPath(a=>ringR(0,a),1)}" fill="none" stroke="var(--sepia)" stroke-width=".8" stroke-dasharray="3 3"/>`;
+ o+=G.map(([a,,sz])=>{const hw=[0,.22,.3,.5][sz],da=hw/Rout(a)/D;return`<path d="${band(x=>Rout(x)+.02,x=>Rout(x)+.3+hw*.4,a-da,a+da,.5)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width=".8"/>`;}).join("");
+ // ----- built ring: paper, walls in poché -----
+ const panVis=PANS.map(pn=>{const[x1,y1]=K(pn.O[0],pn.O[1]),[x2,y2]=K(pn.O[0]+pn.n[0]*pn.Dm,pn.O[1]+pn.n[1]*pn.Dm);const m=pn.Lp*s+100;return vis(x1,y1,m)||vis(x2,y2,m)||vis((x1+x2)/2,(y1+y2)/2,m);});
+ const wedge=(pn,inset)=>{const A=pn.a1,B=pn.a2,di=inset/11/D;
+  const tA=[pn.O[0]+pn.t[0]*(-pn.Lp/2+inset),pn.O[1]+pn.t[1]*(-pn.Lp/2+inset)],tB=[pn.O[0]+pn.t[0]*(pn.Lp/2-inset),pn.O[1]+pn.t[1]*(pn.Lp/2-inset)];
+  let d="M"+K(...tA).map(f).join(",")+"L"+K(...tB).map(f).join(",");const n=8;for(let k=0;k<=n;k++){const a=(B-di*1.6)-((B-A)-2*di*1.6)*k/n;d+="L"+pt(a,Rin(a)+(inset?.065:0));}return d+"Z";};
+ o+=`<path fill-rule="evenodd" fill="var(--parch)" d="${ringPath(Rout,1)}${ringPath(Rin,1)}"/>`;
+ if(on("l-zones"))o+=`<path d="${band(a=>rr(a,UH),Rw,0,360,1)}" fill="rgba(214,182,120,.16)"/><path d="${band(Rin,a=>rr(a,UH),0,360,1)}" fill="rgba(160,150,130,.10)"/>`;
+ const WP=DET2?1.9:DET?1.2:.55;
+ PANS.forEach((pn,i)=>{if(!panVis[i])return;
+  o+=`<g class="ns" transform="matrix(${f3(s*pn.t[0])},${f3(s*pn.t[1])},${f3(s*pn.n[0])},${f3(s*pn.n[1])},${f(cx+s*pn.O[0])},${f(cy+s*pn.O[1])})" stroke="var(--sepia)" stroke-width="${WP}" fill="none">`;
+  const wall=DET2?' stroke-dasharray="7 2.4"':"",thin=` stroke-width="${f(WP*.45)}"`;
+  const R=(x,y,ww,hh,fill,extra="")=>`<rect x="${k3(x)}" y="${k3(y)}" width="${k3(ww)}" height="${k3(hh)}" fill="${fill}"${extra}/>`;
+  const ci=(x,y,r,fill,extra="")=>`<circle cx="${k3(x)}" cy="${k3(y)}" r="${k3(r)}" fill="${fill}"${extra}/>`;
+  pn.cells.forEach((c,j)=>{const w=c.u2-c.u1,h=c.v2-c.v1,mx=(c.u1+c.u2)/2,my=(c.v1+c.v2)/2;
+   const open=c.t==="court"||c.t==="honneur"||c.t==="rotunda"||c.t==="garden";
+   o+=`<path d="${c.d}" fill="${open?"url(#kcourt)":"var(--parch)"}"${wall}/>`;
+   if(DET2){let d="";const sp=.013,hw=WG/2,P=c.poly;for(let k=0;k<P.length;k++){const[a,b]=[P[k],P[(k+1)%P.length]],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<sp)continue;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;let nx=-uy,ny=ux;if((mx-a[0])*nx+(my-a[1])*ny>0){nx=-nx;ny=-ny;}for(let q=sp;q<L-sp/2;q+=sp){const x=a[0]+ux*q,y=a[1]+uy*q;d+=`M${k3(x)},${k3(y)}l${k3(nx*hw)},${k3(ny*hw)}`;}}o+=`<path d="${d}"${thin}/>`;}
+   if(!c.full&&!DET)return;
+   let det="";
+   switch(c.t){
+   case"court":if(w>.3&&h>.24)[[0,0],[1,0],[0,1],[1,1]].forEach(([a,b])=>{const pw=(w-.11)/2,ph=(h-.11)/2;det+=R(c.u1+.04+a*(pw+.03),c.v1+.04+b*(ph+.03),pw,ph,"url(#kgrass)",thin);});else if(DET)det+=ci(mx,my,.016,"var(--parch)",thin);break;
+   case"honneur":[[-1,0],[1,0],[-1,1],[1,1]].forEach(([a,b])=>det+=R(a>0?.12:-.4,b?my+.07:c.v1+.07,.28,b?c.v2-my-.14:my-c.v1-.14,"url(#kgrass)",thin));det+=ci(0,my,.05,"var(--parch)",thin)+ci(0,my,.035,"url(#kcourt)",thin);break;
+   case"hall":if(DET){let d="";for(let x=c.u1+.025;x<c.u2-.015;x+=.025)for(let y=c.v1+.03;y<c.v2-.02;y+=.04)d+=`M${k3(x-.003)},${k3(y)}h.006`;det+=`<path d="${d}" stroke-width="${f(WP*1.6)}"/>`;if(DET2){let t2="";for(let y=c.v1+.05;y<c.v2-.03;y+=.04)t2+=`M${k3(c.u1+.03)},${k3(y)}H${k3(c.u2-.03)}`;det+=`<path d="${t2}"${thin} stroke-opacity=".5"/>`;}}else det+=R(c.u1+.03,c.v1+.03,w-.06,h-.06,"#ebe7dd","");break;
+   case"rotunda":{const rad=Math.min(w,h)*.42;det+=ci(mx,my,rad,"var(--parch)",` stroke-width="${f(WP*1.8)}"`+(DET2?' stroke-dasharray="5 2"':""));if(DET){let d="";for(let k=0;k<24;k++){const a=k*Math.PI/12;d+=`M${k3(mx+Math.cos(a)*rad*.4)},${k3(my+Math.sin(a)*rad*.4)}L${k3(mx+Math.cos(a)*rad*.85)},${k3(my+Math.sin(a)*rad*.85)}`;}det+=`<path d="${d}"${thin}/>`+ci(mx,my,rad*.25,"none",thin);}break;}
+   case"logis":{const gw=(w-WG)/2,gh=(h-WG)/2;[[0,0],[1,0],[0,1],[1,1]].forEach(([a,b])=>det+=R(c.u1+a*(gw+WG)+.01,c.v1+b*(gh+WG)+.01,gw-.02,gh-.02,"url(#kcourt)",wall));break;}
+   case"garden":{const bw=(w-.09)/2,bh=(h-.09)/2;[[0,0],[1,0],[0,1],[1,1]].forEach(([a,b])=>det+=R(c.u1+.03+a*(bw+.03),c.v1+.03+b*(bh+.03),bw,bh,"url(#kparterre)",thin));det+=ci(mx,my,.02,"var(--parch)",thin);if(DET){let d="";for(let x=c.u1+.02;x<c.u2-.01;x+=.025)d+=`M${k3(x)},${k3(c.v1+.014)}h.001M${k3(x)},${k3(c.v2-.014)}h.001`;det+=`<path d="${d}" stroke-width="${f(WP*3)}" stroke-linecap="round"/>`;}}break;
+   case"mag":{const n=Math.max(2,Math.floor(h/.07)),sh=h/n;let d="";for(let k=1;k<n;k++)d+=`M${k3(c.u1)},${k3(c.v1+k*sh)}H${k3(c.u2)}`;det+=`<path d="${d}" stroke-width="${f(WP*.9)}"/>`;
+    for(let k=0;k<n;k++)det+=R(c.u1+.02,c.v1+k*sh+sh*.38,w-.04,sh*.24,"url(#kcourt)",thin);
+    if(DET){let s2="";for(let k=0;k<n;k++){const y1=c.v1+k*sh+.006,y2=c.v1+k*sh+sh*.36,y3=c.v1+k*sh+sh*.64,y4=c.v1+(k+1)*sh-.006;for(let x=c.u1+.012;x<c.u2-.006;x+=.011)s2+=`M${k3(x)},${k3(y1)}V${k3(y2)}M${k3(x)},${k3(y3)}V${k3(y4)}`;}det+=`<path d="${s2}"${thin} stroke-opacity=".7"/>`;}break;}
+   case"atelier":if(DET){let d="";for(let x=c.u1+.04;x<c.u2-.02;x+=.04)for(let y=c.v1+.04;y<c.v2-.02;y+=.04)d+=`M${k3(x-.004)},${k3(y)}h.008`;det+=`<path d="${d}" stroke-width="${f(WP*2.2)}"/>`+R(c.u1+.02,c.v2-.05,.022,.022,"var(--sepia)")+R(c.u2-.045,c.v2-.05,.022,.022,"var(--sepia)");}break;
+   case"cloister":det+=R(c.u1+.03,c.v1+.03,w-.06,h-.06,"url(#kgrass)",thin);if(DET){let d="";const ins=.022;for(let x=c.u1+ins;x<=c.u2-ins+.001;x+=.016)d+=`M${k3(x-.002)},${k3(c.v1+ins)}h.004M${k3(x-.002)},${k3(c.v2-ins)}h.004`;for(let y=c.v1+ins;y<=c.v2-ins+.001;y+=.016)d+=`M${k3(c.u1+ins-.002)},${k3(y)}h.004M${k3(c.u2-ins-.002)},${k3(y)}h.004`;det+=`<path d="${d}" stroke-width="${f(WP*2)}"/>`+ci(mx,my,.012,"var(--parch)",thin);}break;
+   case"depot":if(DET){let d="";for(let u=c.u1+.025;u<c.u2-.01;u+=.025)d+=`M${k3(u)},${k3(c.v1)}V${k3(c.v2)}`;d+=`M${k3(c.u1)},${k3(my)}H${k3(c.u2)}`;det+=`<path d="${d}"${thin}/>`;for(let k=0;k<3;k++){const x=c.u1+w*(.2+.3*k);det+=R(x-.01,my-.03,.02,.02,"url(#kcourt)",thin);}}else det+=R(c.u1,c.v1,w,h,"#ebe7dd","");break;
+   }
+   if(!det)return;
+   if(c.full)o+=det;else{const id=`cc${i}_${j}`;o+=`<clipPath id="${id}"><path d="${c.d}"/></clipPath><g clip-path="url(#${id})">${det}</g>`;}
+  });
+  if(DET){const[LA,LB]=pn.lines,ux=(L,v)=>{const[a,b]=L;return a[0]+(v-a[1])/(b[1]-a[1])*(b[0]-a[0]);};let d="";pn.zw.forEach(vz=>[vz+.014,vz+.056].forEach(v=>{d+=`M${k3(ux(LA,v))},${k3(v)}L${k3(ux(LB,v))},${k3(v)}`;}));o+=`<path d="${d}" stroke-width="${f(WP*1.9)}" stroke-dasharray="${f(WP*1.9)} ${f(Math.max(3,.011*s))}"/>`;}
+  if(DET){pn.pav.forEach(([u,v,dome])=>{o+=`<rect x="${k3(u-.04)}" y="${k3(v-.04)}" width=".08" height=".08" fill="var(--parch)" stroke-width="${f(WP*1.6)}"/>`+(dome?`<circle cx="${k3(u)}" cy="${k3(v)}" r=".026" fill="none" stroke-width="${f(WP)}"/>`:`<path d="M${k3(u-.04)},${k3(v-.04)}l.08,.08M${k3(u+.04)},${k3(v-.04)}l-.08,.08" stroke-width="${f(WP*.4)}"/>`);});
+   pn.jpav.forEach(([u,v])=>{o+=`<circle cx="${k3(u)}" cy="${k3(v)}" r=".045" fill="var(--parch)" stroke-width="${f(WP*1.8)}"/><circle cx="${k3(u)}" cy="${k3(v)}" r=".028" fill="none" stroke-width="${f(WP*.5)}" stroke-dasharray="1.5 1.5"/>`;});}
+  o+=`</g>`;});
+ // lisière façade
+ o+=`<path d="${ringPath(a=>Rin(a)+.065,1)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP)}"/><path d="${ringPath(Rin,1)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP*1.6)}"/>`;
+ if(DET){let d="";for(let a=0;a<360;a+=.02/Rin(a)/D){const[x1,y1]=P(a,Rin(a)),[x2,y2]=P(a,Rin(a)-.012);if(vis(x1,y1))d+=`M${f(x1)},${f(y1)}L${f(x2)},${f(y2)}`;}o+=`<path d="${d}" stroke="var(--sepia)" stroke-width="${f(WP*1.4)}"/>`;}
+ // galleries from the gates
+ o+=G.map(([a,,sz],i)=>{const w=sz===3?Math.max(6,.1*s):Math.max(3.5,.06*s),r0=Rw(a)+(i===0?-.62:0),r1=Rin(a)+.03,[x0,y0]=P(a,r0),[x1,y1]=P(a,r1);
+  let out=`<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="var(--sepia)" stroke-width="${f(w+WP*2)}"/><line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="var(--parch)" stroke-width="${f(w)}"/>`;
+  if(DET){const nx=Math.cos(a*D),ny=Math.sin(a*D),off=w*.28;out+=`<line x1="${f(x0+nx*off)}" y1="${f(y0+ny*off)}" x2="${f(x1+nx*off)}" y2="${f(y1+ny*off)}" stroke="var(--sepia)" stroke-width="${f(WP*1.8)}" stroke-dasharray="${f(WP*1.8)} ${f(Math.max(4,.012*s))}"/><line x1="${f(x0-nx*off)}" y1="${f(y0-ny*off)}" x2="${f(x1-nx*off)}" y2="${f(y1-ny*off)}" stroke="var(--sepia)" stroke-width="${f(WP*1.8)}" stroke-dasharray="${f(WP*1.8)} ${f(Math.max(4,.012*s))}"/>`;}
+  [.86,2.0].forEach((dz,k)=>{const r=Rw(a)-dz-.02;if(r<=r1)return;const[x,y]=P(a,r),z=Math.max(4.5,.08*s);out+=k?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(z)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="${f(WP*2.2)}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(z*.55)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP*.6)}" stroke-dasharray="1.5 1.5"/>`:`<rect x="${f(x-z)}" y="${f(y-z)}" width="${f(2*z)}" height="${f(2*z)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="${f(WP*2.2)}" transform="rotate(${a} ${f(x)} ${f(y)})"/>`;});
+  const[ex,ey]=P(a,Rin(a)+.02);out+=`<circle cx="${f(ex)}" cy="${f(ey)}" r="${f(Math.max(4.5,.1*s))}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="${f(WP*2.2)}"/>`;return out;}).join("");
+ // wall
+ {const outer="M"+WV.map(([a,r])=>pt(a,r)).join("L")+"Z",inner="M"+WV.map(([a,r])=>pt(a,r-WT)).join("L")+"Z";o+=`<path fill-rule="evenodd" fill="var(--sepia)" d="${outer}${inner}"/>`;
+  WV.forEach(([a,r],i)=>{if(nearGate(a,1.6))return;const[x,y]=P(a,r-WT/2),z=Math.max(3,.11*s);o+=i%2?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(z)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.1"/>`:`<path d="M${f(x)},${f(y-z*1.5)}L${f(x+z*1.2)},${f(y)}L${f(x)},${f(y+z*1.1)}L${f(x-z*1.2)},${f(y)}Z" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.1" transform="rotate(${f(a)} ${f(x)} ${f(y)})"/>`;});}
+ o+=G.map(([a,n,sz],i)=>{const R=Rout(a),half=[0,.09,.15,.26][sz],da=half/R/D,[x,y]=P(a,R-WT/2),tw=Math.max(4,.17*s);const towers=[-1,1].map(sg=>{const ta=a+sg*(da+.1/R/D);const[tx,ty]=P(ta,Rout(ta)-WT/2);return`<rect x="${f(tx-tw/2)}" y="${f(ty-tw/2)}" width="${f(tw)}" height="${f(tw)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.2" transform="rotate(${a} ${f(tx)} ${f(ty)})"/>`}).join("");
+  const isS=sel[0]==="g"&&sel[1]===i;return`<g class="hit" tabindex="0" role="button" data-k="g" data-i="${i}" aria-label="${esc(n)}"><path d="${band(x=>Rout(x)-WT-.04,x=>Rout(x)+.04,a-da,a+da,.3)}" fill="var(--parch2)"/>${towers}<circle class="ring" cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(12,tw*1.6))}" fill="transparent" stroke="var(--red)" stroke-width="2" stroke-opacity="${isS?1:0}"/></g>`}).join("");
+ // ----- forest -----
+ const fpath=ringPath(Rin,1);
+ o+=`<path d="${fpath}" fill="${on("l-zones")?"#eeece2":"var(--parch)"}" stroke="var(--sepia)" stroke-width="1.2"/>`;
+ o+=PONDS.map(([a,r,rx,ry])=>{const[x,y]=P(a,r);return`<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx*s)}" ry="${f(ry*s)}" fill="url(#water)" stroke="var(--sepia)" stroke-width=".9" transform="rotate(${a+20} ${f(x)} ${f(y)})"/>`;}).join("");
+ {let sh="",tr="";const pc=PONDS.map(([pa,pr,rx])=>[...P(pa,pr),rx*s]);TREES.forEach(([a,r,t])=>{const[x,y]=P(a,r),R=t*s;if(!vis(x,y,R+4))return;if(pc.some(([qx,qy,q])=>Math.hypot(qx-x,qy-y)<q+R))return;const c=(X,Y)=>`M${f(X+R)},${f(Y)}a${f(R)},${f(R)} 0 1,0 ${f(-2*R)},0a${f(R)},${f(R)} 0 1,0 ${f(2*R)},0`;sh+=c(x+R*.35,y+R*.35);tr+=c(x,y);});
+  o+=`<path d="${sh}" fill="#6d675e" fill-opacity=".28"/><path d="${tr}" fill="#f4f1e9" stroke="#4d4840" stroke-width=".6"/>`;}
+ o+=PATHS.map(p=>{const d=p.map(([a,r])=>pt(a,r)).join(" ");return`<polyline points="${d}" fill="none" stroke="var(--parch)" stroke-width="3"/><polyline points="${d}" fill="none" stroke="var(--sepia)" stroke-width=".8" stroke-dasharray="3 3"/>`}).join("");
+ {const[x,y]=P(0,0);o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(.85*s)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width=".8" stroke-dasharray="2 3"/>`;
+  const tr=Math.max(7,.2*s);let cren="";for(let k=0;k<16;k++){const t=k*Math.PI/8;cren+=`M${f(x+Math.cos(t)*tr)},${f(y+Math.sin(t)*tr)}l${f(Math.cos(t)*Math.max(3,tr*.25))},${f(Math.sin(t)*Math.max(3,tr*.25))}`;}
+  o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(tr)}" fill="url(#hatchX)" stroke="var(--sepia)" stroke-width="1.6"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(tr*.55)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1"/><path d="${cren}" stroke="var(--sepia)" stroke-width="2.2"/>`;}
+ // ----- lions -----
+ if(on("l-lions")){const lion=(x,y,r)=>`<path d="M${f(x)},${f(y-r)}L${f(x+r)},${f(y)}L${f(x)},${f(y+r)}L${f(x-r)},${f(y)}Z" fill="var(--gold)" stroke="var(--parch)" stroke-width="1"/>`;
+  o+=G.map(([a])=>{const[x1,y1]=P(a-2.2,rr(a-2.2,.85)),[x2,y2]=P(a+2.2,rr(a+2.2,.85));return lion(x1,y1,4)+lion(x2,y2,4)}).join("");
+  const[lx,ly]=P(150,2.4);o+=`<circle cx="${f(lx)}" cy="${f(ly)}" r="${f(.55*s)}" fill="none" stroke="var(--gold)" stroke-width="1.6" stroke-dasharray="3 3"/>`+lion(lx,ly,6);
+  if(on("l-names")&&!small)o+=`<text x="${f(lx-Math.max(14,.75*s))}" y="${f(ly+5)}" font-size="${fs}" font-style="italic" text-anchor="end">Repaire des grands Léonarques</text>`;}
+ // ----- places -----
+ if(on("l-place"))o+=L.map(([a,u,n,ac],i)=>{const[x,y]=P(a,rr(a,u));if(!vis(x,y))return"";const rad=Math.max(5,.17*s),isS=sel[0]==="p"&&sel[1]===i,col=ac===2?"var(--red)":"var(--sepia)";let ribs="";for(let k=0;k<8;k++){const t=k*Math.PI/4;ribs+=`M${f(x)},${f(y)}l${f(Math.cos(t)*rad)},${f(Math.sin(t)*rad)}`;}
+  const lab=s>70?`${i+1}. ${n}`:String(i+1);const tx=x+rad+3;
+  return`<g class="hit" tabindex="0" role="button" data-k="p" data-i="${i}" aria-label="${esc(n)}"><circle cx="${f(x)}" cy="${f(y)}" r="${f(rad)}" fill="${ac===2?"#e9cfc6":"var(--parch2)"}" stroke="${col}" stroke-width="1.4"/><path d="${ribs}" stroke="${col}" stroke-width=".7"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(rad*.35)}" fill="${col}"/><text x="${f(tx)}" y="${f(y-rad*.4)}" font-size="${small?11:13}" font-weight="700" style="fill:var(--red)">${esc(lab)}</text><circle class="ring" cx="${f(x)}" cy="${f(y)}" r="${f(rad+5)}" fill="transparent" stroke="var(--red)" stroke-width="2" stroke-opacity="${isS?1:0}"/></g>`}).join("");
+ // ----- sectors -----
+ if(on("l-sect")){o+=S.map((x,i)=>{const a1=G[i][0]-7,a2=(i<11?G[i+1][0]:360)+7,m=(a1+a2)/2,bot=m>90&&m<270,off=(bot?11:23)/s;let d="";const n=24;for(let k=0;k<=n;k++){const a=bot?a2-(a2-a1)*k/n:a1+(a2-a1)*k/n;d+=(k?"L":"M")+pt(a,Rin(a)-off);}return`<path id="sa${i}" fill="none" d="${d}"/>`}).join("");
+  o+=S.map(([n],i)=>{const isS=sel[0]==="s"&&sel[1]===i;return`<text class="hit" data-k="s" data-i="${i}" tabindex="0" role="button" font-size="${small?12:14}" style="font-family:'IM Fell English SC',serif;fill:${isS?"var(--red)":"var(--sepia)"}"><textPath href="#sa${i}" startOffset="50%" text-anchor="middle">${esc(small&&Z<2?ROM[i]:n)}</textPath></text>`}).join("");}
+ // ----- names -----
+ if(on("l-names")){
+  o+=G.map(([a,n],i)=>{const R=Rout(a);let[x,y]=P(a,R);const off=small?16:22;x+=Math.sin(a*D)*off;y-=Math.cos(a*D)*off;const lab=small&&Z<2?String(i+1):n.replace("Porte ","");const sn=Math.sin(a*D);let ta=Math.abs(sn)<.3?"middle":sn>0?"start":"end";if(i===0){[x,y]=P(0,R);x-=Math.max(12,.3*s);y-=14;ta="end";}return`<text x="${f(x)}" y="${f(y+5)}" font-size="${fs+(i===0?1:0)}" font-style="italic" text-anchor="${ta}">${esc(lab)}</text>`}).join("");
+  {const[jx,jy]=P(0,Rin(0)-3.1);o+=`<text x="${f(jx)}" y="${f(jy)}" font-size="${small?20:32}" text-anchor="middle" style="font-family:'Pinyon Script',cursive">Jardin d'Isirth</text>`;if(!small)o+=`<text x="${f(jx)}" y="${f(jy+18)}" font-size="13" font-style="italic" text-anchor="middle">où nul n'entre sans y être appelé</text>`;}
+  {const[tx,ty]=P(0,0);o+=`<text x="${f(tx+Math.max(12,.3*s))}" y="${f(ty+5)}" font-size="${fs}" font-style="italic">${small&&Z<2?"Tour":"Tour sans entrée"}</text>`;}
+  if(DET)o+=PONDS.map(([a,r],i)=>{const[x,y]=P(a,r);return`<text x="${f(x)}" y="${f(y+4)}" font-size="12" font-style="italic" text-anchor="middle">${["étang","mare","source"][i]}</text>`}).join("");
+  {const[rx,ry]=P(0,Rout(0)+1.2);const w=Math.max(8,.4*s);if(vis(rx,ry))o+=`<text x="${f(rx+w/2+8)}" y="${f(Math.max(M+24,Math.min(ry,H-M)-(H/2-cy>0?0:0)))}" font-size="${fs}" font-style="italic">${small&&Z<2?"vers la Citadelle":"Grande Route des Archives, vers la Citadelle"}</text>`;}
+  if(on("l-city")&&!small)[[45,"Ville"],[225,"Ville"],[135,"Ville"]].forEach(([a,t])=>{const[x,y]=P(a,Rout(a)+3.8);o+=`<text x="${f(x)}" y="${f(y)}" font-size="15" text-anchor="middle" style="font-family:'IM Fell English SC',serif;letter-spacing:.3em">${t}</text>`});
+ }
+ o+=`</g>`;svg.innerHTML=o;svg.style.transform="";o=`<defs><radialGradient id="age" cx="50%" cy="50%" r="72%"><stop offset="70%" stop-color="#f6f3ec" stop-opacity="0"/><stop offset="100%" stop-color="#cfc6b2" stop-opacity=".25"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#age)"/><path fill-rule="evenodd" fill="var(--parch)" d="M0,0H${W}V${H}H0ZM${M},${M}V${H-M}H${W-M}V${M}Z"/>`;
+ // frame + graduations
+ o+=`<rect x="${M}" y="${M}" width="${W-2*M}" height="${H-2*M}" fill="none" stroke="var(--sepia)" stroke-width="1.6"/><rect x="${M-4}" y="${M-4}" width="${W-2*M+8}" height="${H-2*M+8}" fill="none" stroke="var(--sepia)" stroke-width=".6"/>`;
+ {let tk="";const k0=Math.ceil((M-cx)/s),k1=Math.floor((W-M-cx)/s),j0=Math.ceil((M-cy)/s),j1=Math.floor((H-M-cy)/s);for(let k=k0;k<=k1;k++){const l=k%5===0?7:3.5,x=cx+k*s;tk+=`M${f(x)},${M}v${l}M${f(x)},${H-M}v${-l}`;}for(let k=j0;k<=j1;k++){const l=k%5===0?7:3.5,y=cy+k*s;tk+=`M${M},${f(y)}h${l}M${W-M},${f(y)}h${-l}`;}o+=`<path d="${tk}" stroke="var(--sepia)" stroke-width=".8"/>`;}
+ // rose
+ {const R=small?20:34,x=W-M-R-12,y=M+R+16;let p="";for(let k=0;k<8;k++){const t=k*Math.PI/4-Math.PI/2,r2=k%2?R*.45:R,t1=t-Math.PI/8,t2=t+Math.PI/8;p+=`<path d="M${f(x)},${f(y)}L${f(x+Math.cos(t1)*R*.18)},${f(y+Math.sin(t1)*R*.18)}L${f(x+Math.cos(t)*r2)},${f(y+Math.sin(t)*r2)}Z" fill="var(--sepia)"/><path d="M${f(x)},${f(y)}L${f(x+Math.cos(t2)*R*.18)},${f(y+Math.sin(t2)*R*.18)}L${f(x+Math.cos(t)*r2)},${f(y+Math.sin(t)*r2)}Z" fill="var(--parch)" stroke="var(--sepia)" stroke-width=".7"/>`;}
+  o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(R*.62)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width=".7"/>${p}<text x="${f(x)}" y="${f(y-R-5)}" font-size="${small?12:15}" text-anchor="middle" style="font-family:'IM Fell English SC',serif">N</text>`;}
+ // cartouche + scale
+ {const nice=[.25,.5,1,2,5].find(k=>k*s>=70)||5,len=nice*s,lab=nice<1?`${nice*1000} m`:`${nice} km`,word=nice<1?`${nice*1000} mètres`:nice===1?"un kilomètre":nice===2?"deux kilomètres":"cinq kilomètres";
+  if(!small){const bw=Math.max(250,len+40),bh=118,bx=M+14,by=H-M-bh-14;o+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="1.4"/><rect x="${bx+4}" y="${by+4}" width="${bw-8}" height="${bh-8}" fill="none" stroke="var(--sepia)" stroke-width=".6"/><text x="${bx+bw/2}" y="${by+30}" font-size="27" text-anchor="middle" style="font-family:'Pinyon Script',cursive">Archives impériales</text><text x="${bx+bw/2}" y="${by+50}" font-size="13" text-anchor="middle" font-style="italic">Plan au rez-de-chaussée, levé sous Vanys</text>`;
+   const sx=bx+(bw-len)/2,sy=by+86;for(let k=0;k<5;k++)o+=`<rect x="${f(sx+k*len/5)}" y="${sy}" width="${f(len/5)}" height="5" fill="${k%2?"var(--parch)":"var(--sepia)"}" stroke="var(--sepia)" stroke-width=".8"/>`;
+   o+=`<text x="${f(sx)}" y="${sy-5}" font-size="12" text-anchor="middle">0</text><text x="${f(sx+len)}" y="${sy-5}" font-size="12" text-anchor="middle">${lab}</text><text x="${bx+bw/2}" y="${sy+20}" font-size="12" text-anchor="middle" font-style="italic">Échelle de ${word}</text>`;}
+  else{const sx=M+10,sy=H-M-14;for(let k=0;k<5;k++)o+=`<rect x="${f(sx+k*len/5)}" y="${sy}" width="${f(len/5)}" height="4" fill="${k%2?"var(--parch)":"var(--sepia)"}" stroke="var(--sepia)" stroke-width=".7"/>`;o+=`<text x="${f(sx+len)}" y="${sy-4}" font-size="11" text-anchor="middle">${lab}</text>`;}}
+ ui.innerHTML=o;RV={s,cx,cy};
+}
+
+// ---------- interaction ----------
+function show(k,i){
+ sel=[k,i];let kk,t,p;
+ if(k==="g"){const[a,n,sz,tx]=G[i];kk="Porte";t=n;p=`Porte ${SIZE[sz]}, côté ${dir(a)}. ${tx}${i===0||!MJ?"":" (nom provisoire)"}`;}
+ else if(k==="s"){kk=`Secteur ${ROM[i]}`;t=S[i][0];p=`Entre la ${G[i][1].toLowerCase()} et la ${G[(i+1)%12][1].toLowerCase()}. ${S[i][1]}`;}
+ else{const[a,,n,ac,tx]=L[i];kk=`Lieu ${i+1} · ${S[secOf(a)][0]} · ${AC[ac]}`;t=n;p=tx;}
+ document.getElementById("info-k").textContent=kk;document.getElementById("info-t").textContent=t;document.getElementById("info-p").textContent=p;
+ [["gates","g"],["sects","s"],["places","p"]].forEach(([id,kd])=>document.querySelectorAll(`#${id} tbody tr`).forEach((r,j)=>r.classList.toggle("sel",kd===k&&j===i)));
+ req();
+}
+const clampV=()=>{Z=Math.max(1,Math.min(12,Z));const m=SPAN*(1-1/Z)+.5*(Z>1);OX=Math.max(-m,Math.min(m,OX));OY=Math.max(-m,Math.min(m,OY));if(Z===1){OX=0;OY=0;}};
+const zoomAt=(px,py,fac)=>{const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,base=(Math.min(W,H)-2*M)/(2*SPAN);const s0=base*Z,kx=OX+(px-W/2)/s0,ky=OY+(py-H/2)/s0;Z*=fac;clampV();const s1=base*Z;OX=kx-(px-W/2)/s1;OY=ky-(py-H/2)/s1;clampV();live();};
+fig.addEventListener("wheel",e=>{e.preventDefault();const r=fig.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.2:1/1.2);},{passive:false});
+const ptrs=new Map();let moved=0,pinch0=0;
+fig.addEventListener("pointerdown",e=>{if(e.target.closest(".zoom"))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);}fig.setPointerCapture(e.pointerId);});
+fig.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const[x0,y0]=ptrs.get(e.pointerId),dx=e.clientX-x0,dy=e.clientY-y0;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,s=(Math.min(W,H)-2*M)/(2*SPAN)*Z;
+ if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch0){const r=fig.getBoundingClientRect();zoomAt((a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top,d/pinch0);}pinch0=d;moved+=99;return;}
+ moved+=Math.abs(dx)+Math.abs(dy);if(moved>4&&Z>1){fig.classList.add("drag");OX-=dx/s;OY-=dy/s;clampV();live();}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;if(!ptrs.size)fig.classList.remove("drag");};
+fig.addEventListener("pointerup",up);fig.addEventListener("pointercancel",up);
+svg.addEventListener("click",e=>{if(moved>4)return;const g=e.target.closest(".hit");if(g)show(g.dataset.k,+g.dataset.i);});
+svg.addEventListener("keydown",e=>{const g=e.target.closest(".hit");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(g.dataset.k,+g.dataset.i);}});
+document.getElementById("zin").addEventListener("click",()=>zoomAt(fig.clientWidth/2,fig.clientHeight/2,1.5));
+document.getElementById("zout").addEventListener("click",()=>zoomAt(fig.clientWidth/2,fig.clientHeight/2,1/1.5));
+document.getElementById("zre").addEventListener("click",()=>{Z=1;OX=0;OY=0;req();});
+const focusOn=(a,r)=>{const[x,y]=xy(a,r);Z=Math.max(Z,3);OX=x;OY=y;clampV();req();};
+
+document.querySelector("#sects tbody").innerHTML=S.map(([n,t],i)=>`<tr data-k="s" data-i="${i}"><td class="n" data-l="N°">${ROM[i]}</td><td data-l="Secteur">${esc(n)}</td><td data-l="Entre">${esc(G[i][1].replace("Porte ",""))} / ${esc(G[(i+1)%12][1].replace("Porte ",""))}</td><td data-l="Caractère">${esc(t)}</td></tr>`).join("");
+document.querySelector("#places tbody").innerHTML=L.map(([a,,n,ac,t],i)=>`<tr data-k="p" data-i="${i}"><td class="n" data-l="N°">${i+1}</td><td data-l="Lieu">${esc(n)}</td><td data-l="Secteur">${esc(S[secOf(a)][0])}</td><td data-l="Accès">${AC[ac]}</td><td data-l="Description">${esc(t)}</td></tr>`).join("");
+document.querySelector("#gates tbody").innerHTML=G.map(([a,n,sz,t],i)=>`<tr data-k="g" data-i="${i}"><td class="n" data-l="N°">${i+1}</td><td data-l="Nom">${esc(n)}</td><td data-l="Orientation">${dir(a)}</td><td data-l="Taille">${SIZE[sz]}</td><td data-l="Note">${esc(t)}</td></tr>`).join("");
+document.querySelectorAll("tbody").forEach(tb=>tb.addEventListener("click",e=>{const r=e.target.closest("tr");if(!r)return;const k=r.dataset.k,i=+r.dataset.i;
+ if(k==="p")focusOn(L[i][0],rr(L[i][0],L[i][1]));else if(k==="g")focusOn(G[i][0],Rout(G[i][0]));else{const a=(G[i][0]+(i<11?G[i+1][0]:360))/2;Z=Math.max(Z,2);const[x,y]=xy(a,rr(a,.5));OX=x;OY=y;clampV();}
+ show(k,i);fig.scrollIntoView({behavior:"smooth",block:"center"});}));
+document.getElementById("figs").innerHTML=[["Diamètre",`~${fmt(DIAM)} km`],["Anneau bâti",`~${Math.round(AREA_RING/5)*5} km²`],["Épaisseur",`${fmt(TMIN)} à ${fmt(TMAX)} km`],["Forêt",`~${Math.round(AREA_FOREST/5)*5} km²`],["Pourtour du mur",`~${Math.round(PERIM)} km`],["Pans de mur",`${WV.length}`]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+const sw=inner=>`<svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">${inner}</svg>`;
+document.getElementById("key").innerHTML=[
+ [sw('<rect x="1" y="1" width="24" height="16" fill="#d9b46a" stroke="#4a3520"/><rect x="5" y="4" width="7" height="10" fill="#efe4c8" stroke="#4a3520"/><rect x="14" y="4" width="7" height="10" fill="#e3d4ad" stroke="#4a3520"/>'),"Côté mur, domaine humain : salles de lecture, rotondes, logis, écoles"],
+ [sw('<rect x="1" y="1" width="24" height="16" fill="#efe4c8" stroke="#4a3520"/><path d="M1,4H25M1,8H25M1,12H25M1,16H25" stroke="#4a3520" stroke-width="2.4" stroke-opacity=".5"/>'),"Au milieu : magasins de livres (rayonnages visibles au zoom) et ateliers"],
+ [sw('<rect x="1" y="1" width="24" height="16" fill="#cdbf9c" stroke="#4a3520"/><rect x="6" y="4" width="14" height="10" fill="#efe4c8" stroke="#4a3520" stroke-dasharray="1.5 1.5"/>'),"Côté forêt, domaine des Archivistes : cloîtres, dépôts, jardins"],
+ [sw('<path d="M2,16L10,2M8,16L16,2M14,16L22,2" stroke="#4a3520"/><path d="M16,16L24,10" stroke="#4a3520"/>'),"Chaque pan de mur, un palais d'une campagne ; sens des hachures : campagne de construction"],
+ [sw('<rect x="1" y="6" width="24" height="6" fill="#4a3520"/><rect x="2" y="7" width="22" height="4" fill="#e6d7b2"/><rect x="9" y="4" width="8" height="10" fill="#d9c9a0" stroke="#4a3520"/>'),"Galerie depuis une porte, avec guichets et croisées à coupole"],
+ [sw('<rect x="1" y="1" width="24" height="16" fill="#a9b07c"/><circle cx="9" cy="9" r="4" fill="#c9c28f" stroke="#4a3520"/><circle cx="17" cy="8" r="4" fill="#c9c28f" stroke="#4a3520"/>'),"Jardin d'Isirth : visible, interdit"],
+ [sw('<circle cx="13" cy="9" r="6" fill="#e6d7b2" stroke="#4a3520"/><circle cx="13" cy="9" r="2" fill="#4a3520"/><text x="21" y="8" font-size="9" fill="#8a2a22" font-weight="700">1</text>'),"Lieu nommé ; cerclé de rouge s'il est restreint"],
+ [sw('<path d="M13,3L19,9L13,15L7,9Z" fill="#9a6b12"/>'),"Léonarques"]
+].map(([i,t])=>`<li>${i}<span>${t}</span></li>`).join("");
+document.getElementById("layers").addEventListener("change",req);
+const ev=document.getElementById("elev"),efig=document.getElementById("efig");
+function drawElev(){const W=efig.clientWidth,H=efig.clientHeight,g=H*.95,f=v=>v.toFixed(1);let o="";
+ const ink="#1d1a16",lt="#6d675e",paper="#f6f3ec",wingH=H*.33,plinth=H*.12,ent=H*.05,cw=Math.max(1.5,W*.004);
+ const parts=[[0,.1,"pav"],[.1,.4,"wing"],[.4,.6,"centre"],[.6,.9,"wing"],[.9,1,"pav"]];
+ o+=`<line x1="0" y1="${f(g)}" x2="${W}" y2="${f(g)}" stroke="${ink}" stroke-width="1.4"/>`;
+ parts.forEach(([a,b,t])=>{const x0=a*W,x1=b*W,w=x1-x0;let top=g-wingH-(t==="pav"?H*.07:t==="centre"?H*.1:0);
+  o+=`<rect x="${f(x0)}" y="${f(g-plinth)}" width="${f(w)}" height="${f(plinth)}" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+  for(let y=g-plinth+plinth/4;y<g-1;y+=plinth/4)o+=`<line x1="${f(x0)}" y1="${f(y)}" x2="${f(x1)}" y2="${f(y)}" stroke="${lt}" stroke-width=".5"/>`;
+  o+=`<rect x="${f(x0)}" y="${f(top)}" width="${f(w)}" height="${f(g-plinth-top)}" fill="${paper}" stroke="${ink}" stroke-width=".9"/><rect x="${f(x0)}" y="${f(top-ent)}" width="${f(w)}" height="${f(ent)}" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+  for(let x=x0+3;x<x1-2;x+=5)o+=`<line x1="${f(x)}" y1="${f(top-ent+2)}" x2="${f(x)}" y2="${f(top-2)}" stroke="${lt}" stroke-width=".6"/>`;
+  const bay=t==="wing"?Math.max(16,W*.02):Math.max(14,W*.017),n=Math.max(2,Math.round(w/bay)),bw=w/n,sh=g-plinth-top;
+  for(let k=0;k<n;k++){const bx=x0+k*bw;
+   if(t==="wing"){o+=`<rect x="${f(bx+bw*.1)}" y="${f(top+2)}" width="${f(cw)}" height="${f(sh-2)}" fill="${paper}" stroke="${ink}" stroke-width=".6"/><rect x="${f(bx+bw*.1+cw*1.6)}" y="${f(top+2)}" width="${f(cw)}" height="${f(sh-2)}" fill="${paper}" stroke="${ink}" stroke-width=".6"/>`;
+    o+=`<rect x="${f(bx+bw*.48)}" y="${f(top+sh*.22)}" width="${f(bw*.32)}" height="${f(sh*.62)}" fill="${lt}" fill-opacity=".3" stroke="${ink}" stroke-width=".6"/><rect x="${f(bx+bw*.52)}" y="${f(g-plinth*.8)}" width="${f(bw*.24)}" height="${f(plinth*.45)}" fill="${lt}" fill-opacity=".25" stroke="${ink}" stroke-width=".5"/>`;}
+   else o+=`<rect x="${f(bx+bw*.3)}" y="${f(top+sh*.2)}" width="${f(bw*.4)}" height="${f(sh*.55)}" fill="${lt}" fill-opacity=".3" stroke="${ink}" stroke-width=".6"/>`;}
+  if(t==="pav"){const rh=H*.13;o+=`<path d="M${f(x0+w*.04)},${f(top-ent)}L${f(x0+w*.18)},${f(top-ent-rh)}H${f(x1-w*.18)}L${f(x1-w*.04)},${f(top-ent)}Z" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;for(let y=top-ent-rh+4;y<top-ent-1;y+=4)o+=`<line x1="${f(x0+w*.1)}" y1="${f(y)}" x2="${f(x1-w*.1)}" y2="${f(y)}" stroke="${lt}" stroke-width=".4"/>`;}
+  if(t==="centre"){const cxm=(x0+x1)/2,ph=H*.07,dr=Math.min(w*.12,H*.15),dy=top-ent-ph;
+   o+=`<path d="M${f(x0+w*.1)},${f(top-ent)}L${f(cxm)},${f(dy)}L${f(x1-w*.1)},${f(top-ent)}Z" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+   o+=`<rect x="${f(cxm-dr)}" y="${f(dy-dr*.45)}" width="${f(dr*2)}" height="${f(dr*.45)}" fill="${paper}" stroke="${ink}" stroke-width=".8"/><path d="M${f(cxm-dr)},${f(dy-dr*.45)}A${f(dr)},${f(dr*.85)} 0 0,1 ${f(cxm+dr)},${f(dy-dr*.45)}Z" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+   for(let k=-3;k<=3;k++)o+=`<path d="M${f(cxm+k*dr/3.4)},${f(dy-dr*.45)}Q${f(cxm+k*dr/6.5)},${f(dy-dr*1.05)} ${f(cxm)},${f(dy-dr*1.3)}" fill="none" stroke="${lt}" stroke-width=".5"/>`;
+   o+=`<rect x="${f(cxm-dr*.12)}" y="${f(dy-dr*1.58)}" width="${f(dr*.24)}" height="${f(dr*.28)}" fill="${paper}" stroke="${ink}" stroke-width=".7"/>`;
+   const aw=w*.15,ah=(g-top)*.62;o+=`<path d="M${f(cxm-aw/2)},${f(g)}V${f(g-ah+aw/2)}A${f(aw/2)},${f(aw/2)} 0 0,1 ${f(cxm+aw/2)},${f(g-ah+aw/2)}V${f(g)}Z" fill="${ink}" fill-opacity=".85"/>`;
+   [-1,1].forEach(sd=>{const lx=cxm+sd*aw*1.1;o+=`<path d="M${f(lx-7)},${f(g-plinth)}h14v-4h-3l-2,-6h-4l-2,6h-3Z" fill="${paper}" stroke="${ink}" stroke-width=".6"/>`;});}
+ });
+ ev.innerHTML=o;}
+const ro2=new ResizeObserver(drawElev);ro2.observe(efig);
+
+const ro=new ResizeObserver(req);ro.observe(fig);
+show("g",0);
+}
+
+</script>
+</body>
+</html>
