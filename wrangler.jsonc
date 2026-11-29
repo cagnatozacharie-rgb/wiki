@@ -1,0 +1,9 @@
+{
+  // Configuration du Worker « wwiki » (site statique, sans code).
+  // Cloudflare la lit à chaque déploiement automatique depuis GitHub.
+  "name": "wwiki",
+  "compatibility_date": "2026-11-29",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "wiki.table-arcanes.party", "custom_domain": true }],
+  "workers_dev": true
+}
