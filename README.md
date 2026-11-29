@@ -1,0 +1,11 @@
+# Registre des Archives impériales — site du wiki
+
+Site statique du wiki du jeu de rôle « les Arcanes » (https://wiki.table-arcanes.party).
+Les données viennent de la feuille Google « Archives des Arcanes » : on écrit les articles dans la feuille, pas ici.
+
+- `index.html`, `style.css`, `registre.js` : le Registre.
+- `bibliotheque.js` : la Bibliothèque (servie par l'Apps Script dont l'adresse est dans `config.js`).
+- `blasons.js` : dessins des blasons (RegistreBlasons).
+- `carte/` : carte interactive de l'île.
+- `config.js` : réglages (feuille, mot de passe MJ, Bibliothèque).
+- `_headers` : pas de cache, pour que chaque mise à jour soit vue tout de suite.
