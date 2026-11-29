@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de la Citadelle impériale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Pinyon+Script&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday reference plate for a game master: ceremonial, precise, calm
+   IDEA an engraved survey plan of an imperial capital, 18th-century style: parchment, sepia ink, plan-masse of every courtyard
+   PICTURE the plate itself: hatched wings and courtyards, towered wall, galleries, engraved forest, city blocks, cartouche, rose
+   COLOUR parchment and sepia ink for the plate; page chrome in the Archives charter (pale grey, near-white, dark red accent)
+   TYPE IM Fell English for the plate lettering, Cinzel for titles, Source Serif 4 for text
+   LAYOUT laptop: plate 2/3 left, layers, details and key right; phone: title, plate, layers, details */
+:root{color-scheme:light;--bg:#e7e4de;--page:#fbfaf8;--side:#f6f5f2;--rule:#d6d2ca;--ink:#2e2a24;--mute:#7a746a;--red:#8a2a22;--btn:#3a352e;--parch:#f6f3ec;--parch2:#ece7dc;--sepia:#1d1a16;--wash-h:#d9b46a;--wash-a:#cdbf9c;--wash-f:#a9b07c;--gold:#9a6b12}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Source Serif 4",Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,46px)/1.05 Cinzel,serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 24px/1.15 Cinzel,serif;margin:0 0 12px}
+h3{font:600 17px/1.25 "Source Serif 4",serif;margin:0 0 6px}
+.lede{color:var(--mute);margin:0;max-width:72ch}
+.first{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
+.fig{position:relative;aspect-ratio:1/1;background:var(--parch);box-shadow:0 1px 0 var(--rule),0 0 0 1px var(--rule)}
+.fig{overflow:hidden;contain:paint;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#map{overflow:visible;transform-origin:0 0;will-change:transform}
+#ui{pointer-events:none;z-index:1}
+.zoom{z-index:2}
+.fig.drag{cursor:grabbing}
+.zoom{position:absolute;right:22px;bottom:22px;display:flex;gap:6px}
+.zoom button{min-width:44px;height:44px;padding:0 12px;border:1px solid var(--sepia);background:var(--parch);color:var(--sepia);font:600 18px/1 "Source Serif 4",serif;border-radius:3px;cursor:pointer}
+.zoom button#zre{font-size:14px}
+.zoom button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.zoom .sm{display:none}
+@media(max-width:600px){.zoom{right:12px;bottom:12px;gap:4px}.zoom button{min-width:40px;height:40px;padding:0 8px;font-size:16px}.zoom .lg{display:none}.zoom .sm{display:inline}}
+.elev{margin:28px 0 0;background:var(--parch);box-shadow:0 0 0 1px var(--rule);padding:14px}
+.efig{position:relative;aspect-ratio:6/1;min-height:120px}
+.efig>svg{position:absolute;inset:0;width:100%;height:100%}
+.elev figcaption{font:italic 15px/1.4 "IM Fell English",serif;color:var(--ink);text-align:center;margin-top:6px}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+#map text{paint-order:stroke;stroke:var(--parch);stroke-width:3.5px;stroke-linejoin:round;fill:var(--sepia);font-family:"IM Fell English",Georgia,serif}
+.side{display:grid;gap:14px}
+.box{background:var(--page);border:1px solid var(--rule);border-radius:3px;padding:14px 16px}
+.layers{display:flex;flex-wrap:wrap;gap:6px}
+.layers label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:22px;cursor:pointer;background:var(--side);font-size:15px}
+.layers input{width:18px;height:18px;accent-color:var(--btn)}
+.layers label:focus-within{outline:2px solid var(--red);outline-offset:2px}
+#info{min-height:110px}
+#info p{margin:4px 0 0;font-size:15px}
+#info .k{color:var(--mute);font-size:14px;margin:0}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.figs dt{color:var(--mute);font-size:14px}
+.figs dd{margin:0;font:700 21px/1.1 Cinzel,serif;white-space:nowrap}
+.key{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
+.key li{display:flex;gap:10px;align-items:center}
+.key svg{flex:none}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.cols ul{margin:0;padding-left:18px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:#f1e3e1;color:var(--red);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--page)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--side)}
+tr.sel td{background:#f1e3e1}
+.note{color:var(--mute);font-size:14px;margin-top:10px}
+#map .ns *{vector-effect:non-scaling-stroke}
+.hit{cursor:pointer}
+body:not(.mode-mj) .mj{display:none}body.mode-mj .joueur{display:none}
+body.integre header.band{padding-top:12px}
+#info-lien{display:inline-block;margin-top:8px;font-size:15px;color:var(--red);text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font-family:inherit}
+#info-lien:hover{text-decoration:underline}
+.hit:focus{outline:none}
+.hit:focus .ring,.hit:hover .ring{stroke:var(--red);stroke-opacity:1}
+@media(max-width:900px){.first{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute)}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <div class="wrap">
+    <h1>Plan de la Citadelle impériale</h1>
+    <p class="lede">Au centre de l'île, une ville impériale d'une vingtaine de kilomètres dans une seule enceinte élevée par campagnes. Au cœur, le Palais impérial ; autour, la Cathédrale au nord, le Sénat à l'ouest, la Nécropole à l'est, les grands ordres, les casernes de la garde et les hôtels des grandes maisons. Cliquez sur une porte ou un lieu pour le détailler.</p>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section class="first">
+      <div><div class="fig" id="fig"><svg id="map" role="img" aria-label="Plan gravé de la Citadelle impériale"></svg><svg id="ui" aria-hidden="true"></svg><div class="zoom"><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button><button id="zre" aria-label="Recentrer"><span class="lg">Recentrer</span><span class="sm">↺</span></button></div></div><p class="hint">Molette ou pincement pour zoomer jusqu'au détail des cours, glisser pour se déplacer.</p></div>
+      <aside class="side">
+        <div class="box">
+          <h3>Calques</h3>
+          <div class="layers" id="layers">
+            <label><input type="checkbox" id="l-place" checked> Lieux</label>
+            <label><input type="checkbox" id="l-names" checked> Noms</label>
+            <label><input type="checkbox" id="l-city" checked> Ville autour</label>
+          </div>
+        </div>
+        <div class="box" id="info" aria-live="polite">
+          <p class="k" id="info-k"></p>
+          <h3 id="info-t"></h3>
+          <p id="info-p"></p>
+          <button type="button" id="info-lien" hidden>Lire l’article du Registre →</button>
+        </div>
+        <div class="box">
+          <dl class="figs" id="figs"></dl>
+        </div>
+        <div class="box">
+          <ul class="key" id="key"></ul>
+        </div>
+      </aside>
+    </section>
+    <figure class="elev"><div class="efig" id="efig"><svg id="elev" role="img" aria-label="Élévation du Palais impérial"></svg></div><figcaption>Élévation du Palais impérial, côté Grande Place<span class="mj"> (proposition)</span></figcaption></figure>
+  </div>
+</main>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Lieux nommés</h2>
+    <div class="scroll">
+      <table class="stack" id="places">
+        <thead><tr><th>N°</th><th>Lieu</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Les douze portes</h2>
+    <div class="scroll">
+      <table class="stack" id="gates">
+        <thead><tr><th>N°</th><th>Nom</th><th>Orientation</th><th>Taille</th><th>Note</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note mj">Noms des portes provisoires, à remplacer. La Porte des Archives ouvre sur la Grande Route des Archives.</p>
+  </div>
+</section>
+
+<section class="band" style="background:var(--page);border-top:1px solid var(--rule)">
+  <div class="wrap cols">
+    <div>
+      <h2>Composition</h2>
+      <p>Le Palais impérial occupe le centre sur environ 4,3 km : quatre anneaux de bâtiments en gradins autour de la coupole d'or, séparés par des terrasses-jardins et traversés par huit galeries rayonnantes. Une esplanade plantée l'entoure, d'où partent les douze voies impériales vers les douze portes.</p>
+    </div>
+    <div>
+      <h2>Les quartiers</h2>
+      <p>Entre les voies, la trame est organique : des rues qui serpentent et des îlots orientés à leur façon. Les îlots sont occupés par les hôtels des grandes maisons et des dignitaires, bâtis entre cour et jardin, avec quelques places. En zoomant, chaque hôtel apparaît avec sa cour, son corps de logis et son jardin.</p>
+    </div>
+    <div class="mj">
+      <h2>À valider</h2>
+      <p><span class="tag">proposition</span> Emplacement des cinq grands ordres, des six casernes, de l'Arsenal et du jardin Aelarys.</p>
+      <p><span class="tag">proposition</span> Plan détaillé de la Cathédrale, du Sénat et de la Nécropole ; noms des portes.</p>
+    </div>
+  </div>
+</section>
+<script>
+const MJ=new URLSearchParams(location.search).has("mj"),INTEGRE=window.parent!==window;
+document.body.classList.toggle("mode-mj",MJ);document.body.classList.toggle("integre",INTEGRE);
+/* Intégré au Registre : on donne la hauteur de la page au site, qui ajuste le cadre. */
+if(INTEGRE){const h=()=>parent.postMessage({carte:"hauteur",h:document.documentElement.scrollHeight},"*");new ResizeObserver(h).observe(document.body);addEventListener("load",h);}
+{
+const D=Math.PI/180, SPAN=13.6;
+const rnd=seed=>{let s=seed;return()=>(s=s*16807%2147483647)/2147483647};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
+const nrm=a=>((a%360)+360)%360;
+const adiff=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const xy=(a,r)=>[r*Math.sin(a*D),-r*Math.cos(a*D)];
+const angOf=(x,y)=>nrm(Math.atan2(x,-y)/D);
+const DIRS=["nord","nord-nord-est","nord-est","est-nord-est","est","est-sud-est","sud-est","sud-sud-est","sud","sud-sud-ouest","sud-ouest","ouest-sud-ouest","ouest","ouest-nord-ouest","nord-ouest","nord-nord-ouest"];
+const dir=a=>DIRS[Math.round(nrm(a)/22.5)%16];
+const SIZE=["","petite","moyenne","monumentale"];
+
+// ---------- gates (angle, name, size, note) ----------
+const G=[
+ [0,"Porte du Septentrion",2,"Au nord, dans l'axe de la Cathédrale."],
+ [31,"Porte des Hérauts",1,"Les Hérauts impériaux y partent porter les édits."],
+ [58,"Porte de l'Aube",2,"Grande porte du nord-est."],
+ [92,"Porte des Cyprès",2,"Les convois funèbres y entrent, droit vers la Nécropole."],
+ [121,"Porte des Changeurs",1,"Ouvre sur le quartier de la Chambre des Échanges."],
+ [149,"Porte des Légions",2,"Les régiments de la garde impériale y passent en parade."],
+ [180,"Porte des Archives",3,"Ouvre au sud sur la Grande Route des Archives."],
+ [212,"Porte des Forges",2,"Vers les Forges impériales, au sud-ouest."],
+ [239,"Porte des Routes",1,"Devant le Conservatoire des Routes."],
+ [268,"Porte du Serpent",2,"Vers le Temple du Grand Serpent, à l'ouest."],
+ [303,"Porte du Grand Port",3,"Vers le Grand Port, au nord-ouest. La plus chargée de marchandises."],
+ [331,"Porte des Portails",1,"Proche du Hall des Portails."]
+];
+
+// ---------- organic enclosure, built by campaigns ----------
+const sm1=a=>.55*Math.sin(2*a*D+.6)+.32*Math.sin(3*a*D+2.1)+.18*Math.sin(5*a*D+.3)+.1*Math.sin(7*a*D+1.7);
+const RW=rnd(13), VS=[], baseR=a=>10+.6*sm1(a);
+{const ha=G.map(([g],i)=>(G[i][2]===3?.7:.45)/baseR(g)/D);
+ G.forEach(([g],i)=>{const R=baseR(g);VS.push({a:nrm(g-ha[i]),r:R,gate:i});VS.push({a:nrm(g+ha[i]),r:R,gate:-1});
+  const a0=g+ha[i],a1=(i<11?G[i+1][0]:360)-ha[(i+1)%12],span=a1-a0,n=Math.max(1,Math.round(span*D*10/1.25));
+  for(let k=1;k<n;k++){const a=a0+span*k/n+(RW()-.5)*.25*span/n;VS.push({a:nrm(a),r:baseR(a)+(RW()-.5)*.35,gate:-1});}});
+ VS.sort((x,y)=>x.a-y.a);}
+const WV=VS.map(v=>[v.a,v.r]);
+const Rout=a=>{a=nrm(a);const n=VS.length;for(let i=0;i<n;i++){const A=VS[i],B=VS[(i+1)%n];let A1=A.a,A2=B.a;if(A2<=A1)A2+=360;let x=a;if(x<A1)x+=360;if(x>=A1&&x<A2){const r1=A.r,r2=B.r;return r1*r2*Math.sin((A2-A1)*D)/(r1*Math.sin((x-A1)*D)+r2*Math.sin((A2-x)*D));}}return VS[0].r;};
+const WT=.13, Rw=a=>Rout(a)-WT;
+
+// ---------- monuments ----------
+const RPAL=2.15, RESP=2.45;
+const face=(x,y)=>{const l=Math.hypot(x,y)||1;const fx=-x/l,fy=-y/l;return Math.atan2(-fx,fy);};
+const MON=[
+ {k:"cath",x:0,y:-3.3,res:.52,n:"Cathédrale impériale",d:"Cathédrale gothique au nord du Palais : nef à doubles bas-côtés, transept, chevet à déambulatoire et chapelles rayonnantes, deux flèches de 160 m sur la façade tournée vers le Palais."},
+ {k:"senat",x:-3.3,y:0,res:.46,n:"Sénat",d:"À l'ouest du Palais. Portique à colonnes face au Palais, hémicycle à gradins pour les grandes maisons, deux cours latérales pour les greffes."},
+ {k:"necro",x:3.55,y:0,res:.85,n:"Nécropole",d:"Enclos funéraire à l'est du Palais : mausolée des empereurs au centre, allées de cyprès, rangs de tombes, chapelles aux angles. Entrée face au Palais."},
+ {k:"portails",x:-4.7,y:-4.9,res:.5,n:"Hall des Portails",d:"Ordre des Portails. Une cour circulaire bordée de douze arches, autour de laquelle s'organise le palais de l'ordre."},
+ {k:"banque",x:4.8,y:-4.6,res:.5,n:"Banque du Cœur Impérial",d:"Palais fortifié à bastions d'angle ; à l'arrière, une grille de chambres fortes autour de petites cours."},
+ {k:"obs",x:1.7,y:6.3,res:.5,n:"Observatoire Infini",d:"Trois coupoles d'observation et une tour, au cœur d'un palais à cour d'honneur."},
+ {k:"echanges",x:5.3,y:4.0,res:.5,n:"Chambre des Échanges",d:"Grande halle à colonnes où se traitent les échanges de l'Empire, entourée de bureaux et de cours."},
+ {k:"routes",x:-5.5,y:4.1,res:.5,n:"Conservatoire des Routes",d:"Galeries rayonnantes en étoile autour d'une salle des cartes, à l'image des voies de l'île."},
+ {k:"arsenal",x:6.9,y:-1.2,res:.42,n:"Arsenal",d:"Longs magasins d'armes et ateliers autour d'une cour de chargement."},
+ {k:"parc",x:-6.55,y:-1.35,res:1.75,ell:[1.2,.78],n:"Jardin Aelarys",d:"Le grand parc de la Citadelle, à l'ouest : environ 3,2 × 2,1 km. Parterre à la française côté Palais, puis un jardin paysager d'allées sinueuses, de pelouses et de bosquets autour d'un lac, avec un temple rond sur une île."}
+];
+[[45,"I"],[135,"II"],[165,"III"],[225,"IV"],[290,"V"],[15,"VI"]].forEach(([a,n])=>{const[x,y]=xy(a,baseR(a)-1.25);MON.push({k:"caserne",x,y,res:.38,n:`Caserne de la Garde ${n}`,d:"Caserne de la garde impériale : bâtiments de troupe autour d'une place d'armes, tours d'angle, porte sur la rue."});});
+MON.forEach(m=>{m.sc={cath:1.55,senat:1.6,caserne:1.15,parc:1.35}[m.k]||1;m.th=face(m.x,m.y);m.t=[Math.cos(m.th),Math.sin(m.th)];m.nv=[-Math.sin(m.th),Math.cos(m.th)];});
+const L=[
+ {n:"Palais impérial",x:0,y:-1.2,ty:"Palais",d:"Cité-ruche en gradins concentriques : quatre anneaux de bâtiments autour de la coupole, séparés par des terrasses-jardins, traversés par huit galeries rayonnantes."},
+ {n:"Coupole d'or",x:0,y:0,ty:"Palais",d:"Le cœur du Palais : une grande coupole d'or sur plan carré, avec deux demi-coupoles et quatre minarets."},
+ {n:"Nef impériale",x:0,y:1.35,ty:"Palais",d:"La galerie d'apparat qui relie la Grande Place à la coupole, bordée de doubles colonnades."},
+ {n:"Grande Place",x:0,y:2.85,ty:"Palais",d:"Le forum gigantesque au sud du Palais, environ 1 km sur 1,6 km : portiques à double colonnade sur trois côtés, allées d'arbres et bosquets en quinconce, colonne monumentale au centre entre deux fontaines, tribune des harangues au fond. Les grandes cérémonies de l'Empire s'y tiennent."},
+ {n:"Aile du Parlement",x:0,y:-2.2,ty:"Palais",d:"Aile nord du Palais, sur toute la largeur de son front : coupole centrale, deux cours, pavillons aux extrémités."},
+ ...MON.map(m=>({n:m.n,x:m.x,y:m.y,ty:m.k==="parc"?"Jardin":m.k==="caserne"||m.k==="arsenal"?"Garde":m.k==="cath"||m.k==="senat"||m.k==="necro"?"Monument":"Ordre",d:m.d}))
+];
+
+// ---------- streets inside the walls (organic) ----------
+const smA=a=>.6*Math.sin(3*a*D+.9)+.4*Math.sin(5*a*D+2.3)+.25*Math.sin(7*a*D+.4);
+const smB=a=>.55*Math.sin(2*a*D+1.4)+.45*Math.sin(4*a*D+.2)+.3*Math.sin(6*a*D+2.6);
+const ringI=(j,a)=>j===0?RESP:j===1?5.1+.7*smA(a):j===2?7.9+.6*smB(a):Rw(a)-.12;
+const RQ=rnd(29),RIN=[];
+const mkIn=(a0,band,w,anchor)=>{const r0=ringI(band,a0),r1=Rw(a0)-.12;const amp=anchor?(RQ()-.5)*2.4:0,amp2=anchor?(RQ()-.5)*.9:0,amp3=anchor?(RQ()-.5)*.35:0;const pts=[];let d=0;
+ for(let r=r0;r<r1+.3;r+=.2){const t=Math.min(1,(r-r0)/(r1-r0));if(anchor)d=amp*Math.sin(Math.PI*t)+amp2*Math.sin(2*Math.PI*t)+amp3*Math.sin(5*Math.PI*t);else d=Math.max(-.9,Math.min(.9,d+(RQ()-.5)*.35));pts.push([r,a0+d/r/D]);}return{a0,band,w,pts};};
+G.forEach(([a,,sz])=>RIN.push(mkIn(a,0,sz===3?.09:.07,true)));
+const roadA=(rd,r)=>{const p=rd.pts;if(r<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(p[i][0]>=r){const t=(r-p[i-1][0])/(p[i][0]-p[i-1][0]);return p[i-1][1]+t*(p[i][1]-p[i-1][1]);}return p[p.length-1][1];};
+const near=(a,ref)=>{while(a<ref-180)a+=360;while(a>ref+180)a-=360;return a;};
+const inPoly=(x,y,P)=>{let c=false;for(let i=0,k=P.length-1;i<P.length;k=i++){const[xi,yi]=P[i],[xk,yk]=P[k];if((yi>y)!==(yk>y)&&x<(xk-xi)*(y-yi)/(yk-yi)+xi)c=!c;}return c;};
+const quarters=(roads,ringF,nb)=>{const Q=[];for(let j=0;j<nb;j++){const rs=roads.filter(r=>r.band<=j).sort((x,y)=>nrm(x.a0)-nrm(y.a0));
+ rs.forEach((p,i)=>{const q=rs[(i+1)%rs.length];let A1=roadA(p,ringF(j,p.a0)),A2=near(roadA(q,ringF(j,q.a0)),A1);if(rs.length===1)A2=A1+360;
+  let B1=near(roadA(p,ringF(j+1,p.a0)),A1),B2=near(roadA(q,ringF(j+1,q.a0)),A2);if(A2-A1<.3||B2-B1<.3)return;
+  const pts=[];for(let a=A1;a<A2;a+=1)pts.push(xy(a,ringF(j,a)));pts.push(xy(A2,ringF(j,A2)));
+  const r0q=ringF(j,A2),r1q=ringF(j+1,B2);q.pts.forEach(([r,a])=>{if(r>r0q&&r<r1q)pts.push(xy(a,r));});
+  for(let a=B2;a>B1;a-=1)pts.push(xy(a,ringF(j+1,a)));pts.push(xy(B1,ringF(j+1,B1)));
+  const r0p=ringF(j,A1),r1p=ringF(j+1,B1);[...p.pts].reverse().forEach(([r,a])=>{if(r>r0p&&r<r1p)pts.push(xy(a,r));});
+  Q.push({pts,j,mid:(A1+A2)/2});});}return Q;};
+const ringQ=(j,a)=>j===0?RESP+.03:Rw(a)-.17;
+const QIN=quarters(RIN,ringQ,1);
+const polyArea=p=>Math.abs(p.reduce((t,q,i)=>{const r=p[(i+1)%p.length];return t+q[0]*r[1]-r[0]*q[1];},0))/2;
+const centroid=p=>{let x=0,y=0;p.forEach(q=>{x+=q[0];y+=q[1];});return[x/p.length,y/p.length];};
+const clipN=(poly,nx,ny,c,sg)=>{const out=[];for(let i=0;i<poly.length;i++){const P=poly[i],Q=poly[(i+1)%poly.length],dp=sg*(P[0]*nx+P[1]*ny-c),dq=sg*(Q[0]*nx+Q[1]*ny-c);if(dp>=0)out.push(P);if((dp>=0)!==(dq>=0)){const k=dp/(dp-dq);out.push([P[0]+k*(Q[0]-P[0]),P[1]+k*(Q[1]-P[1])]);}}return out;};
+const splitOrg=(poly,R,o,out,qi,a0=0,depth=0)=>{if(poly.length<3)return;const A=polyArea(poly);if(A<4e-4)return;const[gx,gy]=centroid(poly);
+ if(o.drop&&o.drop(gx,gy,poly,A))return;
+ // extents along the two preferred directions of this neighbourhood
+ const ext=an=>{const nx=Math.cos(an),ny=Math.sin(an);let mn=1e9,mx=-1e9;poly.forEach(([x,y])=>{const d=x*nx+y*ny;mn=Math.min(mn,d);mx=Math.max(mx,d);});return[mn,mx];};
+ const e1=ext(a0),e2=ext(a0+Math.PI/2),l1=e1[1]-e1[0],l2=e2[1]-e2[0];
+ if(A<o.target*(.6+R()*.8)||depth>18||(Math.min(l1,l2)<o.minw&&A<o.target*2.2)){out.push({pts:poly,A,c:[gx,gy],t:R()<o.place?0:1,qi,ang:a0});return;}
+ const ang=(l1>=l2?a0:a0+Math.PI/2)+(R()-.5)*o.jit,nx=Math.cos(ang),ny=Math.sin(ang),[mn,mx]=ext(ang);
+ const c=mn+(mx-mn)*(.42+R()*.16),g=depth<o.d1?o.g1:depth<o.d2?o.g2:o.g3,na=a0+(R()-.5)*o.drift;
+ splitOrg(clipN(poly,nx,ny,c+g/2,1),R,o,out,qi,na,depth+1);splitOrg(clipN(poly,nx,ny,c-g/2,-1),R,o,out,qi,na,depth+1);};
+const inMon=(x,y,pad)=>MON.some(m=>{if(m.ell){const dx=x-m.x,dy=y-m.y,u=dx*m.t[0]+dy*m.t[1],v=dx*m.nv[0]+dy*m.nv[1];return (u/(m.ell[0]*m.sc*1.04+pad))**2+(v/(m.ell[1]*m.sc*1.04+pad))**2<1;}return Math.hypot(x-m.x,y-m.y)<m.res+pad;})||(Math.abs(x)<.56+pad&&y>RPAL-pad&&y<3.76+pad);
+const reserved=(x,y,pad)=>MON.some(m=>Math.hypot(x-m.x,y-m.y)<m.res+pad)||(Math.abs(x)<.56+pad&&y>RPAL-pad&&y<3.76+pad);
+const mkBlocks=(Q,R,dims,keep)=>{const B=[];Q.forEach((q,qi)=>{const th=(q.mid+(R()<.5?0:90)+(R()-.5)*44)*D,co=Math.cos(th),si=Math.sin(th);
+ const loc=q.pts.map(([x,y])=>[x*co+y*si,-x*si+y*co]);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;loc.forEach(([u,v])=>{u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);});
+ const[l0,l1,w0,w1,st]=dims,Lb=l0+R()*(l1-l0),Wb=w0+R()*(w1-w0);
+ for(let v=v0;v<v1;v+=Wb+st){let u=u0-R()*Lb;const wr=Wb*(.85+R()*.3);while(u<u1){const l=Lb*(.6+R()*.8);const cu=u+l/2,cv=v+wr/2,x=cu*co-cv*si,y=cu*si+cv*co;
+  let placed=false;
+  if(Math.abs(x)<SPAN+1&&Math.abs(y)<SPAN+1){for(const fr of [1,.75,.55,.4,.28]){const ll=l*fr;if(ll<.11)break;const cu2=u+ll/2,x2=cu2*co-cv*si,y2=cu2*si+cv*co;
+    const ok=[[-1,-1],[1,-1],[1,1],[-1,1],[0,-1],[0,1]].every(([a,b])=>{const uu=a*(ll/2+st/2),vv=b*(wr/2+st/2),px=x2+uu*co-vv*si,py=y2+uu*si+vv*co;return inPoly(px,py,q.pts)&&keep(px,py,0,0);});
+    if(ok){const t=R();B.push([x2,y2,th,ll,wr,t<.06?0:t<.1?2:1,qi]);u+=ll+st;placed=true;break;}}}
+  if(!placed)u+=.05;}}});return B;};
+const BIN=[];QIN.forEach((q,qi)=>splitOrg(q.pts,RQ,{target:.17,minw:.24,jit:.22,drift:.16,g1:.05,g2:.032,g3:.02,d1:2,d2:5,place:.035,drop:(x,y,P,A)=>P.every(([a,b])=>inMon(a,b,-.01))||(A<.15&&inMon(x,y,.02))},BIN,qi,q.mid*D-Math.PI/2+(RQ()-.5)*.5));
+
+// ---------- city outside the walls ----------
+const RCI=rnd(31);
+const sm3=a=>.6*Math.sin(2*a*D+2.4)+.4*Math.sin(5*a*D+.7);
+const sm4=a=>.5*Math.sin(3*a*D+1.7)+.5*Math.sin(4*a*D+.2);
+const ringO=(j,a)=>j===0?Rout(a)+.35:j===1?Rout(a)+2.1+.7*sm3(a):j===2?Rout(a)+4.6+1*sm4(a):26;
+const ROUT=[];
+const mkOut=(a0,band,w,straight)=>{const pts=[];let d=0,r=ringO(band,a0);while(r<26){pts.push([r,a0+d/r/D]);if(!straight)d=Math.max(-1.2,Math.min(1.2,d+(RCI()-.5)*.45));r+=.6;}pts.push([26,a0+d/26/D]);return{a0,band,w,pts};};
+G.forEach(([a,,sz])=>ROUT.push(mkOut(a,0,sz===3?.2:.12,sz===3)));
+G.forEach(([a],i)=>{const b=G[(i+1)%12][0]+(i===11?360:0);ROUT.push(mkOut(a+(b-a)*(.35+RCI()*.3),1,.09,false));});
+for(let i=0;i<12;i++)ROUT.push(mkOut(RCI()*360,2,.07,false));
+const QOUT=quarters(ROUT,ringO,3);
+const sq=SPAN+.6,BOUT=[];QOUT.forEach((q,qi)=>{let P=q.pts;[[1,0,-sq,1],[1,0,sq,-1],[0,1,-sq,1],[0,1,sq,-1]].forEach(([nx,ny,c,sg])=>{P=clipN(P,nx,ny,c,sg);});if(P.length>2)splitOrg(P,RCI,{target:.34,minw:.32,jit:.25,drift:.2,g1:.07,g2:.045,g3:.03,d1:2,d2:5,place:.04},BOUT,qi,q.mid*D-Math.PI/2+(RCI()-.5)*.6);});
+
+// ---------- palace: concentric gradins ----------
+const BR=[[.64,.84],[1.0,1.3],[1.46,1.78],[1.92,RPAL]],GR=[[.84,1.0],[1.3,1.46],[1.78,1.92]];
+const GAL=[0,45,90,135,180,225,270,315];
+const RPc=rnd(53),PCELLS=[];
+BR.forEach(([r1,r2],li)=>{const rm=(r1+r2)/2,n=Math.round(2*Math.PI*rm/(li===0?.16:.21)),st=360/n;
+ for(let k=0;k<n;k++){const a1=k*st,a2=(k+1)*st,am=(a1+a2)/2;if(GAL.some(g=>adiff(am,g)<(g===180?.07:.04)/rm/D+st/2))continue;
+  if(li>=2&&adiff(am,0)<(li===3?19:12))continue;
+  const q=RPc();PCELLS.push({a1,a2,r1,r2,t:q<.45?"court":q<.7?"hall":q<.85?"garden":"cour2"});}});
+
+// ---------- measures ----------
+let AREA=0,PERIM=0,DIAM=0;
+for(let a=0;a<360;a+=.5){const ro=Rout(a);AREA+=.5*ro*ro*.5*D;DIAM=Math.max(DIAM,ro+Rout(a+180));}
+WV.forEach(([a,r],i)=>{const[x1,y1]=xy(a,r),[x2,y2]=xy(...WV[(i+1)%WV.length]);PERIM+=Math.hypot(x2-x1,y2-y1);});
+
+// ---------- view ----------
+let Z=1,OX=0,OY=0,sel=["p",0];
+const svg=document.getElementById("map"),ui=document.getElementById("ui"),fig=document.getElementById("fig");
+const on=id=>document.getElementById(id).checked;
+let raf=0,RV=null,settle=0;const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();});};
+const live=()=>{if(!RV){req();return;}const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,s=(Math.min(W,H)-2*M)/(2*SPAN)*Z,k=s/RV.s,cx=W/2-OX*s,cy=H/2-OY*s;
+ svg.style.transform=`translate(${(cx-k*RV.cx).toFixed(2)}px,${(cy-k*RV.cy).toFixed(2)}px) scale(${k.toFixed(4)})`;clearTimeout(settle);settle=setTimeout(req,220);};
+
+function draw(){
+ const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,small=W<560,fs=small?12:14;
+ const base=(Math.min(W,H)-2*M)/(2*SPAN),s=base*Z,cx=W/2-OX*s,cy=H/2-OY*s,DET=s>40,DET2=s>80,DETL=s>95;
+ const K=(x,y)=>[cx+x*s,cy+y*s],P=(a,r)=>K(r*Math.sin(a*D),-r*Math.cos(a*D));
+ const f=v=>v.toFixed(1),f3=v=>v.toFixed(3),k3=v=>(+v).toFixed(4),pt=(a,r)=>P(a,r).map(f).join(",");
+ const VM=Math.max(W,H)*.25,vis=(x,y,m=40)=>x>-m-VM&&x<W+m+VM&&y>-m-VM&&y<H+m+VM;
+ const ringPath=(fn,step=1)=>{let d="";for(let a=0;a<360;a+=step)d+=(a?"L":"M")+pt(a,fn(a));return d+"Z";};
+ const circ=r=>`M${f(cx-r*s)},${f(cy)}a${f(r*s)},${f(r*s)} 0 1,0 ${f(2*r*s)},0a${f(r*s)},${f(r*s)} 0 1,0 ${f(-2*r*s)},0Z`;
+ const WP=DET2?1.9:DET?1.2:.6,thin=` stroke-width="${f(WP*.45)}"`,wall=DET2?' stroke-dasharray="7 2.4"':"";
+ let o=`<defs>
+ <pattern id="hatchL" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><line x1="0" y1="0" x2="0" y2="4" stroke="#6d675e" stroke-width=".6" stroke-opacity=".35"/></pattern>
+ <pattern id="hatchIn" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.5" stroke="#1d1a16" stroke-width=".7" stroke-opacity=".45"/></pattern>
+ <pattern id="kcourt" width=".02" height=".0045" patternUnits="userSpaceOnUse"><rect width=".02" height=".0045" fill="#f2efe7"/><line x1="0" y1=".002" x2=".02" y2=".002" stroke="#6d675e" stroke-width=".0011" stroke-opacity=".55"/></pattern>
+ <pattern id="kgrass" width=".02" height=".003" patternUnits="userSpaceOnUse"><rect width=".02" height=".003" fill="#e6e2d8"/><line x1="0" y1=".0015" x2=".02" y2=".0015" stroke="#5f5a52" stroke-width=".0011" stroke-opacity=".7"/></pattern>
+ <pattern id="kparterre" width=".02" height=".02" patternUnits="userSpaceOnUse"><rect width=".02" height=".02" fill="#e8e4da"/><path d="M0,.01q.005,-.008 .01,0t.01,0" fill="none" stroke="#4a3520" stroke-width=".0012" stroke-opacity=".55"/></pattern>
+ <pattern id="kwater" width=".012" height=".006" patternUnits="userSpaceOnUse"><rect width=".012" height=".006" fill="#eeeae1"/><path d="M0,.003q.003,-.0024 .006,0t.006,0" fill="none" stroke="#1d1a16" stroke-width=".0009" stroke-opacity=".6"/></pattern>
+ <pattern id="ksheds" width=".026" height=".03" patternUnits="userSpaceOnUse"><rect width=".026" height=".03" fill="#ebe7dd"/><path d="M0,.03L.026,0" stroke="#1d1a16" stroke-width=".002" stroke-opacity=".6"/></pattern>
+ <pattern id="pcourt" width="4" height="2" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#f2efe7"/><line x1="0" y1="1" x2="4" y2="1" stroke="#6d675e" stroke-width=".5" stroke-opacity=".5"/></pattern>
+ <pattern id="pgrass" width="4" height="1.6" patternUnits="userSpaceOnUse"><rect width="4" height="1.6" fill="#e6e2d8"/><line x1="0" y1=".8" x2="4" y2=".8" stroke="#5f5a52" stroke-width=".5" stroke-opacity=".65"/></pattern>
+ </defs><rect x="${-W}" y="${-H}" width="${3*W}" height="${3*H}" fill="var(--parch)"/><g id="world">`;
+ // ----- city outside -----
+ const blocks=(B,col,op)=>{let dh="",dl="";const pp=P2=>"M"+P2.map(([x,y])=>K(x,y).map(f).join(",")).join("L")+"Z";B.forEach(b=>{const[px,py]=K(b.c[0],b.c[1]);if(!vis(px,py,60))return;if(b.t===0)dl+=pp(b.pts);else dh+=pp(b.pts);});
+  return`<g stroke="#6d675e" stroke-width=".6" stroke-opacity="${op}"><path d="${dh}" fill="url(#hatchL)"/><path d="${dl}" fill="#ebe6da"/></g>`;};
+ if(on("l-city")){o+=blocks(BOUT,"qo",".5");
+  [1,2].forEach(j=>{const w=Math.max(2,(j===1?.12:.1)*s);const d=ringPath(a=>ringO(j,a),1.5);o+=`<path d="${d}" fill="none" stroke="#6d675e" stroke-width="${f(w+1.4)}" stroke-opacity=".55"/><path d="${d}" fill="none" stroke="var(--parch)" stroke-width="${f(w)}"/>`;});
+  ROUT.forEach(rd=>{const w=Math.max(1.8,rd.w*s);const d="M"+rd.pts.map(([r,a])=>pt(a,r)).join("L");o+=`<path d="${d}" fill="none" stroke="#6d675e" stroke-width="${f(w+1.4)}" stroke-opacity=".55" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--parch)" stroke-width="${f(w)}" stroke-linejoin="round"/>`;});}
+ // glacis around the wall
+ o+=`<path fill-rule="evenodd" fill="var(--parch)" d="${ringPath(a=>ringO(0,a),1)}${ringPath(Rout,1)}"/><path d="${ringPath(a=>ringO(0,a),1)}" fill="none" stroke="var(--sepia)" stroke-width=".8" stroke-dasharray="3 3"/>`;
+ // ----- inside: quarters of hôtels -----
+ o+=`<path fill-rule="evenodd" fill="var(--parch)" d="${ringPath(Rw,1)}"/>`;
+ {const pp=P2=>"M"+P2.map(([x,y])=>K(x,y).map(f).join(",")).join("L")+"Z";let dB="",dC="",dG="",dL="",dP="";
+  BIN.forEach(b=>{const[px,py]=K(b.c[0],b.c[1]);if(!vis(px,py,60))return;
+   if(b.t===0){dP+=pp(b.pts);return;}
+   dB+=pp(b.pts);if(!DETL)return;
+   if(!b.lots){b.lots=[];const sd=Math.floor(Math.abs(b.c[0]*7919+b.c[1]*104729)*1000)%2147483646+1;const Rl=rnd(sd);splitOrg(b.pts,Rl,{target:.022,minw:.07,jit:.12,drift:.05,g1:0,g2:0,g3:0,d1:0,d2:0,place:0},b.lots,0,b.ang);b.lots.forEach(l=>{l.g=Rl()<.3;l.k=.38+Rl()*.2;});}
+   b.lots.forEach(l=>{dL+=pp(l.pts);const[cx2,cy2]=l.c,inner=l.pts.map(([x,y])=>[cx2+(x-cx2)*l.k,cy2+(y-cy2)*l.k]);if(l.g)dG+=pp(inner);else dC+=pp(inner);});});
+  if(!DETL)o+=`<path d="${dB}" fill="url(#hatchIn)" stroke="var(--sepia)" stroke-width=".5"/>`;
+  else o+=`<path d="${dL}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="${f(WP)}"/><path d="${dC}" fill="url(#pcourt)" stroke="var(--sepia)" stroke-width="${f(WP)}"/><path d="${dG}" fill="url(#pgrass)" stroke="var(--sepia)" stroke-width="${f(WP*.6)}"/><path d="${dB}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP*1.5)}"/>`;
+  o+=`<path d="${dP}" fill="url(#pcourt)" stroke="var(--sepia)" stroke-width="${f(WP*.6)}"/>`;}
+ // streets inside: avenues planted with trees
+ RIN.forEach((rd,i)=>{const w=Math.max(i<12?3:1.8,rd.w*s);const d="M"+rd.pts.filter(([r,a])=>r<Rw(a)-.1).map(([r,a])=>pt(a,r)).join("L");o+=`<path d="${d}" fill="none" stroke="var(--sepia)" stroke-width="${f(w+(i<12?2:1.2))}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--parch)" stroke-width="${f(w)}" stroke-linejoin="round"/>`;
+  if(DET&&i<12){o+=`<path d="${d}" fill="none" stroke="var(--sepia)" stroke-width="${f(Math.max(2,.012*s))}" stroke-dasharray="0 ${f(Math.max(5,.02*s))}" stroke-linecap="round" transform="translate(0,0)" opacity=".75"/>`;}});
+ o+=`<path d="${ringPath(a=>Rw(a)-.12,1)}" fill="none" stroke="var(--sepia)" stroke-width="${f(Math.max(1,WP))}" stroke-dasharray="4 3"/>`;
+ // ----- local-frame helpers for monuments -----
+ const grp=(X,Y,t,n,inner,sc=1)=>`<g class="ns" transform="matrix(${f3(s*sc*t[0])},${f3(s*sc*t[1])},${f3(s*sc*n[0])},${f3(s*sc*n[1])},${f(cx+s*X)},${f(cy+s*Y)})" stroke="var(--sepia)" stroke-width="${WP}" fill="none">${inner}</g>`;
+ const R=(x,y,w,h,fill,ex="")=>`<rect x="${k3(x)}" y="${k3(y)}" width="${k3(w)}" height="${k3(h)}" fill="${fill}"${ex}/>`;
+ const C=(x,y,r,fill,ex="")=>`<circle cx="${k3(x)}" cy="${k3(y)}" r="${k3(r)}" fill="${fill}"${ex}/>`;
+ const dots=(pts,sz)=>`<path d="${pts.map(([x,y])=>`M${k3(x-sz/2)},${k3(y)}h${k3(sz)}`).join("")}" stroke-width="${f(WP*2)}"/>`;
+ const heavy=` stroke-width="${f(WP*1.8)}"`;
+ // ----- palace -----
+ {const[px,py]=K(0,0);if(vis(px,py,RESP*s)){
+  o+=`<path fill-rule="evenodd" fill="url(#pcourt)" d="${circ(RESP)}${circ(RPAL)}"/><path d="${circ(RESP)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP)}"/>`;
+  if(DET){let d="";for(let a=0;a<360;a+=.04/2.3/D){const[x,y]=P(a,2.3);d+=`M${f(x-1)},${f(y)}h2`;}o+=`<path d="${d}" stroke="var(--sepia)" stroke-width="${f(Math.max(2,.014*s))}" stroke-linecap="round"/>`;}
+  const sec=(a1,a2,r1,r2)=>{const lg=a2-a1>180?1:0;return`M${pt(a1,r2)}A${f(r2*s)},${f(r2*s)} 0 ${lg},1 ${pt(a2,r2)}L${pt(a2,r1)}A${f(r1*s)},${f(r1*s)} 0 ${lg},0 ${pt(a1,r1)}Z`};
+  o+=`<path fill-rule="evenodd" fill="var(--parch)" d="${circ(RPAL)}${circ(.45)}"/>`;
+  GR.forEach(([r1,r2])=>{o+=`<path fill-rule="evenodd" fill="url(#pgrass)" d="${circ(r2)}${circ(r1)}" stroke="var(--sepia)" stroke-width="${f(WP*.6)}"/>`;if(DET){const n=Math.round(2*Math.PI*(r1+r2)/2/.12);for(let k=0;k<n;k++){const a=k*360/n;const[x1,y1]=P(a,r1),[x2,y2]=P(a,r2);o+=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="var(--parch)" stroke-width="${f(Math.max(1.5,.012*s))}"/>`;}}});
+  o+=`<g stroke="var(--sepia)" stroke-width="${f(WP)}">`;
+  PCELLS.forEach(c=>{const w=.016,rm=(c.r1+c.r2)/2,da=w/rm/D,d=sec(c.a1+da,c.a2-da,c.r1+w,c.r2-w);
+   o+=`<path d="${d}" fill="${c.t==="hall"?"var(--parch)":c.t==="garden"?"url(#pgrass)":"url(#pcourt)"}"${c.t==="hall"?"":wall}/>`;
+   if(DET&&c.t==="hall"){const n=Math.max(2,Math.floor((c.r2-c.r1)/.03));let dd="";for(let k=1;k<n;k++){const r=c.r1+(c.r2-c.r1)*k/n;for(let a=c.a1+da*2;a<c.a2-da;a+=(.02/rm)/D){const[x,y]=P(a,r);dd+=`M${f(x-.8)},${f(y)}h1.6`;}}o+=`<path d="${dd}" stroke-width="${f(WP*1.6)}"/>`;}
+   if(DET&&c.t==="cour2"){const am=(c.a1+c.a2)/2,[x,y]=P(am,rm);o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(1.5,.018*s))}" fill="var(--parch)" stroke-width="${f(WP*.5)}"/>`;}});
+  o+=`</g>`;
+  BR.forEach(([r1,r2])=>{o+=`<path d="${circ(r1)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP*1.4)}"/><path d="${circ(r2)}" fill="none" stroke="var(--sepia)" stroke-width="${f(WP*1.4)}"/>`;});
+  // radial galleries and the nave
+  GAL.forEach(a=>{const w=(a===180?.1:.05)*s,[x0,y0]=P(a,.45),[x1,y1]=P(a,RPAL);o+=`<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="var(--sepia)" stroke-width="${f(w+WP*2)}"/><line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="var(--parch)" stroke-width="${f(w)}"/>`;
+   if(DET){const nx=Math.cos(a*D),ny=Math.sin(a*D);[.22,-.22,.38,-.38].forEach((k,j)=>{if(a!==180&&j>1)return;const off=w*k;o+=`<line x1="${f(x0+nx*off)}" y1="${f(y0+ny*off)}" x2="${f(x1+nx*off)}" y2="${f(y1+ny*off)}" stroke="var(--sepia)" stroke-width="${f(WP*1.8)}" stroke-dasharray="${f(WP*1.8)} ${f(Math.max(4,.012*s))}"/>`;});}
+   [.92,1.38,1.85].forEach(r=>{const[x,y]=P(a,r),z=Math.max(3,.055*s);o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(z)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="${f(WP*1.8)}"/>`;});});
+  // central church of the golden dome
+  o+=`<path fill-rule="evenodd" fill="url(#pcourt)" d="${circ(.45)}"/>`;
+  o+=grp(0,0,[1,0],[0,1],R(-.25,-.25,.5,.5,"var(--parch)",heavy)+C(0,0,.13,"none",` stroke-width="${f(WP*2.2)}"`)+C(0,-.13,.11,"none",heavy)+C(0,.13,.11,"none",heavy)+
+   (DET?C(0,0,.105,"none",' stroke-dasharray="1.5 2"')+dots([...Array(16)].map((_,k)=>[Math.cos(k*Math.PI/8)*.17,Math.sin(k*Math.PI/8)*.17]),.008)+
+   dots([[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2],[-.2,0],[.2,0]],.03):"")+
+   [[-.33,-.33],[.33,-.33],[-.33,.33],[.33,.33]].map(([x,y])=>C(x,y,.022,"var(--parch)",heavy)).join(""));
+  // Parliament wing to the north
+  o+=grp(0,-2.2,[1,0],[0,1],R(-.75,-.17,1.5,.34,"var(--parch)",heavy)+R(-.6,-.1,.4,.2,"url(#kcourt)",wall)+R(.2,-.1,.4,.2,"url(#kcourt)",wall)+C(0,0,.09,"var(--parch)",heavy)+C(0,0,.06,"none",thin)+R(-.82,-.2,.12,.4,"var(--parch)",heavy)+R(.7,-.2,.12,.4,"var(--parch)",heavy)+
+   (DET?dots([...Array(28)].map((_,k)=>[-.7+k*.052,.15]),.01):""));
+  // la Grande Place: a gigantic forum with colonnades and trees
+  {const X=.52,Y0=RPAL+.02,Y1=3.72,pw=.055;let g="";
+   g+=R(-X,Y0,2*X,Y1-Y0,"url(#kcourt)");
+   // porticoes on east, west and south, with a gate in the south portico
+   g+=`<path d="M${-X},${k3(Y0)}V${Y1}H${-.07}M.07,${Y1}H${X}V${k3(Y0)}" stroke-width="${f(WP*2.4)}"/>`;
+   g+=`<path d="M${k3(-X+pw)},${k3(Y0+.04)}V${k3(Y1-pw)}H-.07M.07,${k3(Y1-pw)}H${k3(X-pw)}V${k3(Y0+.04)}"${thin}/>`;
+   g+=R(-.07,Y1-pw-.01,.14,pw+.02,"var(--parch)",heavy);
+   [[-X,Y0+.04],[X,Y0+.04],[-X,Y1],[X,Y1]].forEach(([x,y])=>g+=R(x-.04,y-.04,.08,.08,"var(--parch)",heavy));
+   if(DET){const p=[];[.018,.037].forEach(k=>{for(let y=Y0+.06;y<Y1-pw;y+=.013){p.push([-X+k,y],[X-k,y]);}for(let x=-X+pw;x<X-pw;x+=.013){if(Math.abs(x)<.075)continue;p.push([x,Y1-k]);}});g+=dots(p,.006);}
+   // steps towards the palace
+   if(DET){let d="";for(let k=0;k<5;k++)d+=`M${-X+pw},${k3(Y0+.012+k*.006)}H${k3(X-pw)}`;g+=`<path d="${d}"${thin}/>`;}
+   // tree alleys along the long sides, and quincunx groves near the south end
+   if(DET){const t=[];[.11,.16,.21].forEach(k=>{for(let y=Y0+.09;y<Y1-.12;y+=.028){t.push([-X+k,y],[X-k,y]);}});for(let x=-.3;x<=.3;x+=.04)for(let y=Y1-.24;y<Y1-.1;y+=.04){if(Math.abs(x)<.09)continue;t.push([x,y]);}
+    g+=`<path d="${t.map(([x,y])=>`M${k3(x+.009)},${k3(y)}a.009,.009 0 1,0 -.018,0a.009,.009 0 1,0 .018,0`).join("")}" fill="#f4f1e9" stroke-width="${f(WP*.6)}"/>`;}
+   // central axis: the great column, two fountains, two long basins, the rostra
+   const yc=(Y0+Y1)/2-.08;
+   g+=R(-.06,Y0+.18,.12,yc-Y0-.32,"url(#kgrass)",thin)+R(-.06,yc+.14,.12,Y1-yc-.42,"url(#kgrass)",thin);
+   g+=C(0,yc,.075,"var(--parch)",heavy)+C(0,yc,.03,"var(--parch)",heavy)+R(-.009,yc-.009,.018,.018,"var(--sepia)");
+   g+=C(-.2,yc,.035,"url(#kcourt)",heavy)+C(.2,yc,.035,"url(#kcourt)",heavy)+C(-.2,yc,.012,"var(--parch)",thin)+C(.2,yc,.012,"var(--parch)",thin);
+   g+=R(-.16,Y1-.33,.32,.07,"var(--parch)",heavy);if(DET)g+=dots([...Array(11)].map((_,k)=>[-.15+k*.03,Y1-.265]),.008);
+   o+=grp(0,0,[1,0],[0,1],g);}
+ }}
+ // ----- monuments: each on its own planted square -----
+ MON.forEach(m=>{if(m.k==="parc")return;const[px,py]=K(m.x,m.y);if(!vis(px,py,m.res*s+40))return;const r=m.res*s;o+=`<circle cx="${f(px)}" cy="${f(py)}" r="${f(r)}" fill="url(#pcourt)" stroke="var(--sepia)" stroke-width="${f(WP*1.2)}"/>`;if(DET){let d="";const rr2=(m.res-.04)*s,n=Math.floor(2*Math.PI*(m.res-.04)/.028);for(let k=0;k<n;k++){const t=k*2*Math.PI/n,x=px+Math.cos(t)*rr2,y=py+Math.sin(t)*rr2,q=Math.max(1.6,.008*s);d+=`M${f(x+q)},${f(y)}a${f(q)},${f(q)} 0 1,0 ${f(-2*q)},0a${f(q)},${f(q)} 0 1,0 ${f(2*q)},0`;}o+=`<path d="${d}" fill="#f4f1e9" stroke="#4d4840" stroke-width=".6"/>`;}});
+ MON.forEach((m,mi)=>{const[px,py]=K(m.x,m.y);if(!vis(px,py,m.res*s+40))return;let g="";
+  const plaza=(w,h,y0)=>R(-w/2,y0,w,h,"url(#kcourt)",thin);
+  switch(m.k){
+  case"cath":{g+=plaza(.32,.16,.17);
+   const out=`M-.055,.17L-.055,-.02L-.11,-.02L-.11,-.075L-.055,-.075L-.055,-.15A.055,.055 0 0,0 .055,-.15L.055,-.075L.11,-.075L.11,-.02L.055,-.02L.055,.17Z`;
+   g+=`<path d="${out}" fill="var(--parch)"${heavy}/>`+R(-.075,.12,.045,.05,"var(--parch)",heavy)+R(.03,.12,.045,.05,"var(--parch)",heavy);
+   if(DET){const p=[];for(let v=.115;v>-.15;v-=.017){[-.02,.02,-.042,.042].forEach(u=>{if(v<-.02&&v>-.075&&Math.abs(u)>.03)return;p.push([u,v]);});}g+=dots(p,.008);
+    let b="";for(let v=.16;v>-.15;v-=.017){if(v<-.02&&v>-.075)continue;b+=`M-.055,${k3(v)}h-.018M.055,${k3(v)}h.018`;}for(let k=0;k<7;k++){const t=(-180+k*30)*D;b+=`M${k3(Math.cos(t)*.055)},${k3(-.15+Math.sin(t)*.055)}l${k3(Math.cos(t)*.022)},${k3(Math.sin(t)*.022)}`;}g+=`<path d="${b}" stroke-width="${f(WP*1.5)}"/>`;
+    g+=C(0,-.15,.032,"none",' stroke-dasharray="1.5 1.5"')+C(-.0525,.145,.012,"none",thin)+C(.0525,.145,.012,"none",thin);}break;}
+  case"senat":{g+=plaza(.34,.14,.12)+R(-.15,-.13,.3,.24,"var(--parch)",heavy)+R(-.14,-.12,.06,.1,"url(#kcourt)",wall)+R(.08,-.12,.06,.1,"url(#kcourt)",wall)+`<path d="M-.09,.02A.09,.09 0 0,1 .09,.02Z" fill="var(--parch)"${heavy}/>`;
+   if(DET){let d="";[.03,.045,.06,.075].forEach(r=>{d+=`M${k3(-r)},.02A${r},${r} 0 0,1 ${k3(r)},.02`;});g+=`<path d="${d}"${thin}/>`+dots([...Array(10)].map((_,k)=>[-.11+k*.0245,.1]),.01)+dots([...Array(10)].map((_,k)=>[-.11+k*.0245,.085]),.01);}break;}
+  case"necro":{g+=R(-.6,-.42,1.2,.84,"url(#kgrass)",` stroke-width="${f(WP*2.2)}"`)+R(-.07,.4,.14,.04,"var(--parch)",heavy);
+   [[-.6,-.42],[.6,-.42],[-.6,.42],[.6,.42]].forEach(([x,y])=>g+=C(x,y,.03,"var(--parch)",heavy));
+   g+=R(-.6,-.012,1.2,.024,"var(--parch)",thin)+R(-.012,-.42,.024,.84,"var(--parch)",thin);
+   g+=R(-.13,-.13,.26,.26,"var(--parch)",heavy)+C(0,0,.1,"var(--parch)",heavy)+C(0,0,.045,"none",thin);
+   if(DET){const t=[];for(let x=-.56;x<.57;x+=.032)for(let y=-.38;y<.39;y+=.04){if(Math.abs(x)<.17&&Math.abs(y)<.17||Math.abs(x)<.03||Math.abs(y)<.03)continue;t.push(`M${k3(x-.008)},${k3(y-.01)}h.016v.02h-.016Z`);}g+=`<path d="${t.join("")}" fill="var(--parch)"${thin}/>`;
+    const cy=[];for(let x=-.58;x<.59;x+=.025){if(Math.abs(x)<.15)continue;cy.push([x,-.02],[x,.02]);}for(let y=-.4;y<.41;y+=.025){if(Math.abs(y)<.15)continue;cy.push([-.02,y],[.02,y]);}g+=`<path d="${cy.map(([x,y])=>`M${k3(x+.006)},${k3(y)}a.006,.006 0 1,0 -.012,0a.006,.006 0 1,0 .012,0`).join("")}" fill="#4d4840" stroke="none"/>`;
+    [[-.35,-.25],[.35,-.25],[-.35,.25],[.35,.25]].forEach(([x,y])=>g+=R(x-.03,y-.02,.06,.04,"var(--parch)",heavy));}break;}
+  case"caserne":{g+=R(-.2,-.14,.4,.28,"var(--parch)",heavy)+R(-.165,-.105,.33,.21,"url(#kcourt)",wall);[[-.2,-.14],[.2,-.14],[-.2,.14],[.2,.14]].forEach(([x,y])=>g+=R(x-.025,y-.025,.05,.05,"var(--parch)",heavy));g+=R(-.03,.12,.06,.04,"var(--parch)",heavy);
+   if(DET2){let d="";for(let u=-.19;u<.19;u+=.014)d+=`M${k3(u)},-.14v.035M${k3(u)},.14v-.035`;for(let v=-.13;v<.13;v+=.014)d+=`M-.2,${k3(v)}h.035M.2,${k3(v)}h-.035`;g+=`<path d="${d}"${thin}/>`;}break;}
+  case"arsenal":{g+=R(-.3,-.13,.6,.26,"var(--parch)",heavy)+R(-.27,-.1,.54,.07,"url(#ksheds)",thin)+R(-.27,.03,.54,.07,"url(#ksheds)",thin)+R(-.27,-.025,.54,.05,"url(#kcourt)",thin);break;}
+  case"parc":{const[rx,ry]=m.ell,Rp=rnd(77),bd=[];for(let k=0;k<64;k++){const t=k/64*2*Math.PI,sc=1+.06*Math.sin(3*t+1)+.04*Math.sin(5*t+.3);bd.push([Math.cos(t)*rx*sc,Math.sin(t)*ry*sc]);}
+   const lake=[];for(let k=0;k<40;k++){const t=k/40*2*Math.PI,sc=1+.18*Math.sin(2*t+.7)+.1*Math.sin(5*t);lake.push([-.25+Math.cos(t)*.38*sc,-.12+Math.sin(t)*.2*sc]);}
+   const poly=P2=>"M"+P2.map(([x,y])=>k3(x)+","+k3(y)).join("L")+"Z";
+   g+=`<path d="${poly(bd)}" fill="url(#kgrass)" stroke-width="${f(WP*2)}"/>`;
+   g+=`<path d="${poly(lake)}" fill="url(#kwater)" stroke-width="${f(WP*1.2)}"/>`+C(-.3,-.12,.045,"var(--parch)",heavy)+C(-.3,-.12,.022,"none",thin);
+   // formal parterre on the palace side, with its basin
+   g+=R(-.32,.42,.64,.26,"var(--parch)",thin);[[-1,0],[1,0]].forEach(([a])=>g+=R(a>0?.03:-.3,.45,.27,.2,"url(#kparterre)",thin));g+=C(0,.55,.04,"url(#kwater)",thin);
+   // winding allées
+   const al=["M-1.05,.1C-.7,.45 -.35,.05 0,.42","M0,.42C.35,.05 .7,.5 1.05,.05","M-.6,-.55C-.5,-.1 .1,-.45 .25,.05S.8,-.4 .7,-.62","M-.95,-.3C-.7,-.05 -.75,.3 -.45,.6"];
+   g+=`<path d="${al.join("")}" stroke-width="${f(Math.max(3,.018*s))}"/><path d="${al.join("")}" stroke="var(--parch)" stroke-width="${f(Math.max(1.6,.012*s))}"/>`;
+   // groves of trees, avoiding the lake, parterre and allées' centre
+   const inL=(x,y)=>{let c=false;for(let i=0,j=lake.length-1;i<lake.length;j=i++){const[xi,yi]=lake[i],[xj,yj]=lake[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;};
+   const tr=[];for(let k=0;k<95;k++){const cx2=(Rp()-.5)*2*rx*.86,cy2=(Rp()-.5)*2*ry*.82,n=8+Math.floor(Rp()*12),rr=.06+Rp()*.1;for(let j=0;j<n;j++){const x=cx2+(Rp()-.5)*rr*2,y=cy2+(Rp()-.5)*rr*2;if((x/rx)**2+(y/ry)**2>.82||inL(x,y)||Math.hypot(x+.3,y+.12)<.5&&inL(x*.9,y*.9)||(Math.abs(x)<.36&&y>.38))continue;tr.push([x,y,.022+Rp()*.018]);}}
+   g+=`<path d="${tr.map(([x,y,r])=>`M${k3(x+r*.4+r)},${k3(y+r*.4)}a${k3(r)},${k3(r)} 0 1,0 ${k3(-2*r)},0a${k3(r)},${k3(r)} 0 1,0 ${k3(2*r)},0`).join("")}" fill="#6d675e" fill-opacity=".28" stroke="none"/><path d="${tr.map(([x,y,r])=>`M${k3(x+r)},${k3(y)}a${k3(r)},${k3(r)} 0 1,0 ${k3(-2*r)},0a${k3(r)},${k3(r)} 0 1,0 ${k3(2*r)},0`).join("")}" fill="#f4f1e9" stroke-width="${f(WP*.6)}"/>`;
+   if(DET){g+=dots([...Array(10)].map((_,k)=>{const t=k*Math.PI/5;return[-.3+Math.cos(t)*.03,-.12+Math.sin(t)*.03];}),.006);}
+   // gates on the palace side and at the ends
+   [[0,ry*1.04],[rx*1.02,0],[-rx*1.02,0]].forEach(([x,y])=>g+=R(x-.03,y-.02,.06,.04,"var(--parch)",heavy));break;}
+  default:{ // the great orders: palace with cour d'honneur, central court, garden
+   g+=plaza(.3,.08,.22)+R(-.3,-.22,.6,.44,"var(--parch)",heavy)+R(-.12,.08,.24,.12,"url(#kcourt)",wall)+R(-.26,-.18,.12,.2,"url(#kcourt)",wall)+R(.14,-.18,.12,.2,"url(#kcourt)",wall);
+   if(m.k==="portails"){g+=C(0,-.04,.1,"url(#kcourt)",heavy);if(DET){let d="";for(let k=0;k<12;k++){const t=k*Math.PI/6;g+=R(Math.cos(t)*.1-.01,-.04+Math.sin(t)*.1-.01,.02,.02,"var(--sepia)");}g+=C(0,-.04,.04,"none",' stroke-dasharray="2 2"');}}
+   else if(m.k==="banque"){[[-.3,-.22],[.3,-.22],[-.3,.22],[.3,.22]].forEach(([x,y])=>g+=`<path d="M${k3(x)},${k3(y-.06)}L${k3(x+.06)},${k3(y)}L${k3(x)},${k3(y+.06)}L${k3(x-.06)},${k3(y)}Z" fill="var(--parch)"${heavy}/>`);g+=R(-.1,-.18,.2,.22,"var(--parch)",heavy);if(DET){let d="";for(let u=-.1;u<=.1;u+=.025)d+=`M${k3(u)},-.18v.22`;for(let v=-.18;v<=.04;v+=.025)d+=`M-.1,${k3(v)}h.2`;g+=`<path d="${d}"${thin}/>`;}}
+   else if(m.k==="obs"){g+=R(-.1,-.18,.2,.22,"url(#kcourt)",wall)+C(-.05,-.08,.035,"var(--parch)",heavy)+C(.05,-.08,.035,"var(--parch)",heavy)+C(0,-.14,.04,"var(--parch)",heavy)+R(-.015,-.035,.03,.03,"var(--sepia)");if(DET)[[-.05,-.08,.035],[.05,-.08,.035],[0,-.14,.04]].forEach(([x,y,r])=>{let d="";for(let k=0;k<8;k++){const t=k*Math.PI/4;d+=`M${k3(x)},${k3(y)}l${k3(Math.cos(t)*r)},${k3(Math.sin(t)*r)}`;}g+=`<path d="${d}"${thin}/>`;});}
+   else if(m.k==="echanges"){g+=R(-.1,-.18,.2,.22,"var(--parch)",heavy);if(DET){const p=[];for(let u=-.08;u<.09;u+=.02)for(let v=-.16;v<.03;v+=.02)p.push([u,v]);g+=dots(p,.007);}}
+   else if(m.k==="routes"){g+=R(-.1,-.18,.2,.22,"url(#kcourt)",wall)+C(0,-.07,.035,"var(--parch)",heavy);let d="";for(let k=0;k<8;k++){const t=k*Math.PI/4;d+=`M${k3(Math.cos(t)*.035)},${k3(-.07+Math.sin(t)*.035)}L${k3(Math.cos(t)*.1)},${k3(-.07+Math.sin(t)*.1)}`;}g+=`<path d="${d}" stroke-width="${f(Math.max(3,.012*s))}" stroke-linecap="square"/><path d="${d}" stroke="var(--parch)" stroke-width="${f(Math.max(1.5,.008*s))}"/>`;}
+   if(DET){g+=R(-.26,-.21,.52,.018,"url(#kparterre)",thin);}
+  }}
+  o+=grp(m.x,m.y,m.t,m.nv,g,m.sc);});
+ // ----- wall, towers, gates -----
+ {const outer="M"+WV.map(([a,r])=>pt(a,r)).join("L")+"Z",inner="M"+WV.map(([a,r])=>pt(a,r-WT)).join("L")+"Z";o+=`<path fill-rule="evenodd" fill="var(--sepia)" d="${outer}${inner}"/>`;
+  WV.forEach(([a,r],i)=>{if(G.some(g=>adiff(a,g[0])<2))return;const[x,y]=P(a,r-WT/2),z=Math.max(3,.1*s);o+=i%2?`<circle cx="${f(x)}" cy="${f(y)}" r="${f(z)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.1"/>`:`<path d="M${f(x)},${f(y-z*1.5)}L${f(x+z*1.2)},${f(y)}L${f(x)},${f(y+z*1.1)}L${f(x-z*1.2)},${f(y)}Z" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.1" transform="rotate(${f(a)} ${f(x)} ${f(y)})"/>`;});}
+ o+=G.map(([a,n,sz],i)=>{const Rr=Rout(a),half=[0,.06,.1,.17][sz],da=half/Rr/D,[x,y]=P(a,Rr-WT/2),tw=Math.max(4,.15*s);const towers=[-1,1].map(sg=>{const ta=a+sg*(da+.09/Rr/D);const[tx,ty]=P(ta,Rout(ta)-WT/2);return`<rect x="${f(tx-tw/2)}" y="${f(ty-tw/2)}" width="${f(tw)}" height="${f(tw)}" fill="var(--parch2)" stroke="var(--sepia)" stroke-width="1.2" transform="rotate(${a} ${f(tx)} ${f(ty)})"/>`}).join("");
+  const[g1,g2]=[P(a-da,Rr-WT-.03),P(a+da,Rr+.03)];const isS=sel[0]==="g"&&sel[1]===i;
+  return`<g class="hit" tabindex="0" role="button" data-k="g" data-i="${i}" aria-label="${esc(n)}"><path d="M${pt(a-da,Rr-WT-.03)}L${pt(a+da,Rout(a+da)-WT-.03)}L${pt(a+da,Rout(a+da)+.03)}L${pt(a-da,Rr+.03)}Z" fill="var(--parch)"/>${towers}<circle class="ring" cx="${f(x)}" cy="${f(y)}" r="${f(Math.max(12,tw*1.6))}" fill="transparent" stroke="var(--red)" stroke-width="2" stroke-opacity="${isS?1:0}"/></g>`}).join("");
+ // ----- named places -----
+ if(on("l-place"))o+=L.map((p,i)=>{const[x,y]=K(p.x,p.y);if(!vis(x,y))return"";const isS=sel[0]==="p"&&sel[1]===i,lab=s>60?`${i+1}. ${p.n}`:String(i+1),r=small?7:8;
+  return`<g class="hit" tabindex="0" role="button" data-k="p" data-i="${i}" aria-label="${esc(p.n)}"><circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="var(--parch)" stroke="var(--red)" stroke-width="${isS?2.4:1.3}"/><text x="${f(x)}" y="${f(y+4)}" font-size="${small?10:11}" font-weight="700" text-anchor="middle" style="fill:var(--red);stroke:none">${i+1}</text>${s>60?`<text x="${f(x+r+4)}" y="${f(y+4)}" font-size="13" font-weight="700" style="fill:var(--red)">${esc(p.n)}</text>`:""}</g>`;}).join("");
+ // ----- names -----
+ if(on("l-names")){
+  o+=G.map(([a,n],i)=>{const Rr=Rout(a);let[x,y]=P(a,Rr);const off=small?16:22;x+=Math.sin(a*D)*off;y-=Math.cos(a*D)*off;const lab=small&&Z<2?String(i+1):n.replace("Porte ","");const sn=Math.sin(a*D);const ta=Math.abs(sn)<.3?"middle":sn>0?"start":"end";return`<text x="${f(x)}" y="${f(y+5)}" font-size="${fs}" font-style="italic" text-anchor="${ta}">${esc(lab)}</text>`}).join("");
+  if(!small||Z>1.5){const[tx,ty]=K(0,-1.15);o+=`<text x="${f(tx)}" y="${f(ty)}" font-size="${small?16:Math.min(34,18+Z*3)}" text-anchor="middle" style="font-family:'Pinyon Script',cursive">Palais impérial</text>`;
+   [["Jardin Aelarys",-6.6,-2.15,1],["Cathédrale",0,-3.95],["Sénat",-3.3,-.62],["Nécropole",3.55,-1.0]].forEach(([t,x,y,sc])=>{const[qx,qy]=K(x,y);o+=sc?`<text x="${f(qx)}" y="${f(qy)}" font-size="${small?17:Math.min(30,20+Z*2)}" text-anchor="middle" style="font-family:'Pinyon Script',cursive">${t}</text>`:`<text x="${f(qx)}" y="${f(qy)}" font-size="${fs}" font-style="italic" text-anchor="middle">${t}</text>`;});
+   if(on("l-city")&&!small)[[45,"Ville"],[225,"Ville"],[135,"Ville"],[315,"Ville"]].forEach(([a,t])=>{const[x,y]=P(a,Rout(a)+2.6);o+=`<text x="${f(x)}" y="${f(y)}" font-size="15" text-anchor="middle" style="font-family:'IM Fell English SC',serif;letter-spacing:.3em">${t}</text>`;});
+   [[100,6.3],[250,6.6],[20,6.5],[200,8.3]].forEach(([a,r])=>{const[x,y]=P(a,r);o+=`<text x="${f(x)}" y="${f(y)}" font-size="13" text-anchor="middle" style="font-family:'IM Fell English SC',serif;letter-spacing:.12em">Hôtels des maisons</text>`;});}
+ }
+ o+=`</g>`;svg.innerHTML=o;svg.style.transform="";
+ // ----- overlay: vignette, frame, rose, cartouche -----
+ o=`<defs><radialGradient id="age" cx="50%" cy="50%" r="72%"><stop offset="70%" stop-color="#f6f3ec" stop-opacity="0"/><stop offset="100%" stop-color="#cfc6b2" stop-opacity=".25"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#age)"/><path fill-rule="evenodd" fill="var(--parch)" d="M0,0H${W}V${H}H0ZM${M},${M}V${H-M}H${W-M}V${M}Z"/>`;
+ o+=`<rect x="${M}" y="${M}" width="${W-2*M}" height="${H-2*M}" fill="none" stroke="var(--sepia)" stroke-width="1.6"/><rect x="${M-4}" y="${M-4}" width="${W-2*M+8}" height="${H-2*M+8}" fill="none" stroke="var(--sepia)" stroke-width=".6"/>`;
+ {let tk="";const k0=Math.ceil((M-cx)/s),k1=Math.floor((W-M-cx)/s),j0=Math.ceil((M-cy)/s),j1=Math.floor((H-M-cy)/s);if(k1-k0<400){for(let k=k0;k<=k1;k++){const l=k%5===0?7:3.5,x=cx+k*s;tk+=`M${f(x)},${M}v${l}M${f(x)},${H-M}v${-l}`;}for(let k=j0;k<=j1;k++){const l=k%5===0?7:3.5,y=cy+k*s;tk+=`M${M},${f(y)}h${l}M${W-M},${f(y)}h${-l}`;}}o+=`<path d="${tk}" stroke="var(--sepia)" stroke-width=".8"/>`;}
+ {const Rr=small?20:34,x=W-M-Rr-12,y=M+Rr+16;let p="";for(let k=0;k<8;k++){const t=k*Math.PI/4-Math.PI/2,r2=k%2?Rr*.45:Rr,t1=t-Math.PI/8,t2=t+Math.PI/8;p+=`<path d="M${f(x)},${f(y)}L${f(x+Math.cos(t1)*Rr*.18)},${f(y+Math.sin(t1)*Rr*.18)}L${f(x+Math.cos(t)*r2)},${f(y+Math.sin(t)*r2)}Z" fill="var(--sepia)"/><path d="M${f(x)},${f(y)}L${f(x+Math.cos(t2)*Rr*.18)},${f(y+Math.sin(t2)*Rr*.18)}L${f(x+Math.cos(t)*r2)},${f(y+Math.sin(t)*r2)}Z" fill="var(--parch)" stroke="var(--sepia)" stroke-width=".7"/>`;}
+  o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(Rr*.62)}" fill="var(--parch)" stroke="var(--sepia)" stroke-width=".7"/>${p}<text x="${f(x)}" y="${f(y-Rr-5)}" font-size="${small?12:15}" text-anchor="middle" style="font-family:'IM Fell English SC',serif">N</text>`;}
+ {const nice=[.25,.5,1,2,5].find(k=>k*s>=70)||5,len=nice*s,lab=nice<1?`${nice*1000} m`:`${nice} km`,word=nice<1?`${nice*1000} mètres`:nice===1?"un kilomètre":nice===2?"deux kilomètres":"cinq kilomètres";
+  if(!small){const bw=Math.max(250,len+40),bh=118,bx=M+14,by=H-M-bh-14;o+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="var(--parch)" stroke="var(--sepia)" stroke-width="1.4"/><rect x="${bx+4}" y="${by+4}" width="${bw-8}" height="${bh-8}" fill="none" stroke="var(--sepia)" stroke-width=".6"/><text x="${bx+bw/2}" y="${by+32}" font-size="27" text-anchor="middle" style="font-family:'Pinyon Script',cursive">Citadelle impériale</text><text x="${bx+bw/2}" y="${by+52}" font-size="13" text-anchor="middle" font-style="italic">Plan au rez-de-chaussée, levé sous Vanys</text>`;
+   const sx=bx+(bw-len)/2,sy=by+86;for(let k=0;k<5;k++)o+=`<rect x="${f(sx+k*len/5)}" y="${sy}" width="${f(len/5)}" height="5" fill="${k%2?"var(--parch)":"var(--sepia)"}" stroke="var(--sepia)" stroke-width=".8"/>`;
+   o+=`<text x="${f(sx)}" y="${sy-5}" font-size="12" text-anchor="middle">0</text><text x="${f(sx+len)}" y="${sy-5}" font-size="12" text-anchor="middle">${lab}</text><text x="${bx+bw/2}" y="${sy+20}" font-size="12" text-anchor="middle" font-style="italic">Échelle de ${word}</text>`;}
+  else{const sx=M+10,sy=H-M-14;for(let k=0;k<5;k++)o+=`<rect x="${f(sx+k*len/5)}" y="${sy}" width="${f(len/5)}" height="4" fill="${k%2?"var(--parch)":"var(--sepia)"}" stroke="var(--sepia)" stroke-width=".7"/>`;o+=`<text x="${f(sx+len)}" y="${sy-4}" font-size="11" text-anchor="middle">${lab}</text>`;}}
+ ui.innerHTML=o;RV={s,cx,cy};
+}
+
+// ---------- interaction ----------
+function show(k,i){
+ sel=[k,i];let kk,t,p;
+ if(k==="g"){const[a,n,sz,tx]=G[i];kk="Porte";t=n;p=`Porte ${SIZE[sz]}, côté ${dir(a)}. ${tx}${MJ?" (nom provisoire)":""}`;}
+ else{const q=L[i];kk=`Lieu ${i+1} · ${q.ty}`;t=q.n;p=q.d;}
+ document.getElementById("info-k").textContent=kk;document.getElementById("info-t").textContent=t;document.getElementById("info-p").textContent=p;
+ [["gates","g"],["places","p"]].forEach(([id,kd])=>document.querySelectorAll(`#${id} tbody tr`).forEach((r,j)=>r.classList.toggle("sel",kd===k&&j===i)));
+ /* dans le Registre : lien vers l'article du lieu (le site le cherche par son nom) */
+ const lien=document.getElementById("info-lien");lien.hidden=!(INTEGRE&&k==="p"&&ARTICLES.has(nomCle(t)));lien.dataset.nom=k==="p"?t:"";
+ req();
+}
+const nomCle=n=>String(n||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g,"'").replace(/^(le |la |les |l')/,"").trim();
+let ARTICLES=new Set();
+addEventListener("message",e=>{const d=e.data||{};if(d.carte==="articles"&&Array.isArray(d.noms)){ARTICLES=new Set(d.noms.map(nomCle));show(sel[0],sel[1]);}});
+document.getElementById("info-lien").addEventListener("click",e=>{const n=e.currentTarget.dataset.nom;if(n)parent.postMessage({carte:"registre",nom:n,type:"lieu"},"*");});
+const clampV=()=>{Z=Math.max(1,Math.min(14,Z));const m=SPAN*(1-1/Z)+.5*(Z>1);OX=Math.max(-m,Math.min(m,OX));OY=Math.max(-m,Math.min(m,OY));if(Z===1){OX=0;OY=0;}};
+const zoomAt=(px,py,fac)=>{const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,base=(Math.min(W,H)-2*M)/(2*SPAN);const s0=base*Z,kx=OX+(px-W/2)/s0,ky=OY+(py-H/2)/s0;Z*=fac;clampV();const s1=base*Z;OX=kx-(px-W/2)/s1;OY=ky-(py-H/2)/s1;clampV();live();};
+fig.addEventListener("wheel",e=>{e.preventDefault();const r=fig.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.2:1/1.2);},{passive:false});
+const ptrs=new Map();let moved=0,pinch0=0;
+fig.addEventListener("pointerdown",e=>{if(e.target.closest(".zoom"))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);}fig.setPointerCapture(e.pointerId);});
+fig.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const[x0,y0]=ptrs.get(e.pointerId),dx=e.clientX-x0,dy=e.clientY-y0;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ const W=fig.clientWidth,H=fig.clientHeight,M=W<560?8:14,s=(Math.min(W,H)-2*M)/(2*SPAN)*Z;
+ if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch0){const r=fig.getBoundingClientRect();zoomAt((a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top,d/pinch0);}pinch0=d;moved+=99;return;}
+ moved+=Math.abs(dx)+Math.abs(dy);if(moved>4&&Z>1){fig.classList.add("drag");OX-=dx/s;OY-=dy/s;clampV();live();}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;if(!ptrs.size)fig.classList.remove("drag");};
+fig.addEventListener("pointerup",up);fig.addEventListener("pointercancel",up);
+svg.addEventListener("click",e=>{if(moved>4)return;const g=e.target.closest(".hit");if(g)show(g.dataset.k,+g.dataset.i);});
+svg.addEventListener("keydown",e=>{const g=e.target.closest(".hit");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(g.dataset.k,+g.dataset.i);}});
+document.getElementById("zin").addEventListener("click",()=>zoomAt(fig.clientWidth/2,fig.clientHeight/2,1.5));
+document.getElementById("zout").addEventListener("click",()=>zoomAt(fig.clientWidth/2,fig.clientHeight/2,1/1.5));
+document.getElementById("zre").addEventListener("click",()=>{Z=1;OX=0;OY=0;req();});
+const focusXY=(x,y,z)=>{Z=Math.max(Z,z);OX=x;OY=y;clampV();req();};
+document.querySelector("#places tbody").innerHTML=L.map((p,i)=>`<tr data-k="p" data-i="${i}"><td class="n" data-l="N°">${i+1}</td><td data-l="Lieu">${esc(p.n)}</td><td data-l="Type">${p.ty}</td><td data-l="Description">${esc(p.d)}</td></tr>`).join("");
+document.querySelector("#gates tbody").innerHTML=G.map(([a,n,sz,t],i)=>`<tr data-k="g" data-i="${i}"><td class="n" data-l="N°">${i+1}</td><td data-l="Nom">${esc(n)}</td><td data-l="Orientation">${dir(a)}</td><td data-l="Taille">${SIZE[sz]}</td><td data-l="Note">${esc(t)}</td></tr>`).join("");
+document.querySelectorAll("tbody").forEach(tb=>tb.addEventListener("click",e=>{const r=e.target.closest("tr");if(!r)return;const k=r.dataset.k,i=+r.dataset.i;
+ if(k==="p")focusXY(L[i].x,L[i].y,L[i].ty==="Palais"&&i===0?2.5:5);else{const[x,y]=xy(G[i][0],Rout(G[i][0]));focusXY(x,y,4);}
+ show(k,i);fig.scrollIntoView({behavior:"smooth",block:"center"});}));
+document.getElementById("figs").innerHTML=[["Diamètre",`~${fmt(DIAM)} km`],["Intra-muros",`~${Math.round(AREA/5)*5} km²`],["Pourtour du mur",`~${Math.round(PERIM)} km`],["Palais impérial",`${fmt(2*RPAL)} km`],["Portes",`${G.length}`],["Îlots d'hôtels",`${BIN.length}`]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+const sw=inner=>`<svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">${inner}</svg>`;
+document.getElementById("key").innerHTML=[
+ [sw('<rect x="1" y="1" width="24" height="16" fill="#f6f3ec" stroke="#1d1a16" stroke-width="1.6"/><rect x="5" y="4" width="16" height="10" fill="#e9e5dc" stroke="#1d1a16"/>'),"Murs en poché ; cours au trait gris"],
+ [sw('<rect x="1" y="2" width="24" height="5" fill="#f6f3ec" stroke="#1d1a16"/><rect x="5" y="3" width="16" height="3" fill="#ece9e1" stroke="#1d1a16"/><rect x="1" y="9" width="24" height="7" fill="#e6e2d8" stroke="#1d1a16" stroke-width=".5"/>'),"Hôtels des maisons, entre cour et jardin (au zoom)"],
+ [sw('<rect x="1" y="6" width="24" height="6" fill="#1d1a16"/><rect x="2" y="7" width="22" height="4" fill="#f6f3ec"/><circle cx="6" cy="9" r="1" fill="#1d1a16"/><circle cx="13" cy="9" r="1" fill="#1d1a16"/><circle cx="20" cy="9" r="1" fill="#1d1a16"/>'),"Voie impériale plantée d'arbres"],
+ [sw('<circle cx="13" cy="9" r="7" fill="#f6f3ec" stroke="#1d1a16" stroke-width="1.6"/><circle cx="13" cy="9" r="3" fill="none" stroke="#1d1a16"/>'),"Rotonde, coupole"],
+ [sw('<circle cx="13" cy="9" r="7" fill="#f6f3ec" stroke="#8a2a22" stroke-width="1.3"/><text x="13" y="12" font-size="9" text-anchor="middle" fill="#8a2a22" font-weight="700">1</text>'),"Lieu nommé (cliquez pour la fiche)"]
+].map(([i,t])=>`<li>${i}<span>${t}</span></li>`).join("");
+document.getElementById("layers").addEventListener("change",req);
+const ro=new ResizeObserver(req);ro.observe(fig);
+// ---------- elevation of the palace from the Grande Place ----------
+const ev=document.getElementById("elev"),efig=document.getElementById("efig");
+function drawElev(){const W=efig.clientWidth,H=efig.clientHeight,g=H*.96,f=v=>v.toFixed(1),ink="#1d1a16",lt="#6d675e",paper="#f6f3ec";let o=`<line x1="0" y1="${f(g)}" x2="${W}" y2="${f(g)}" stroke="${ink}" stroke-width="1.4"/>`;
+ const tiers=[[0,1,.13],[.08,.92,.24],[.18,.82,.35],[.28,.72,.45]];
+ tiers.forEach(([a,b,h],ti)=>{const x0=a*W,x1=b*W,top=g-H*h,bot=ti?g-H*tiers[ti-1][2]:g;o+=`<rect x="${f(x0)}" y="${f(top)}" width="${f(x1-x0)}" height="${f(bot-top)}" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+  const bay=Math.max(10,W*.012),n=Math.round((x1-x0)/bay),bw=(x1-x0)/n;for(let k=0;k<n;k++){const bx=x0+k*bw;o+=`<rect x="${f(bx+bw*.3)}" y="${f(top+(bot-top)*.25)}" width="${f(bw*.4)}" height="${f((bot-top)*.55)}" fill="${lt}" fill-opacity=".3" stroke="${ink}" stroke-width=".5"/>`;}
+  for(let x=x0+3;x<x1-2;x+=5)o+=`<line x1="${f(x)}" y1="${f(top+1)}" x2="${f(x)}" y2="${f(top+4)}" stroke="${lt}" stroke-width=".6"/>`;});
+ const cxm=W/2,dt=g-H*.45,dr=Math.min(W*.1,H*.32);o+=`<rect x="${f(cxm-dr*1.05)}" y="${f(dt-dr*.35)}" width="${f(dr*2.1)}" height="${f(dr*.35)}" fill="${paper}" stroke="${ink}" stroke-width=".9"/>`;
+ for(let k=-8;k<=8;k++)o+=`<rect x="${f(cxm+k*dr*.12-1.5)}" y="${f(dt-dr*.33)}" width="3" height="${f(dr*.3)}" fill="${lt}" fill-opacity=".45"/>`;
+ o+=`<path d="M${f(cxm-dr)},${f(dt-dr*.35)}A${f(dr)},${f(dr*.9)} 0 0,1 ${f(cxm+dr)},${f(dt-dr*.35)}Z" fill="#e9dfb8" stroke="${ink}" stroke-width="1"/>`;
+ for(let k=-5;k<=5;k++)o+=`<path d="M${f(cxm+k*dr/5.6)},${f(dt-dr*.35)}Q${f(cxm+k*dr/11)},${f(dt-dr*1.05)} ${f(cxm)},${f(dt-dr*1.25)}" fill="none" stroke="${lt}" stroke-width=".5"/>`;
+ [[-1.7,.55],[1.7,.55]].forEach(([k,sc])=>{const hx=cxm+k*dr*.75,hr=dr*sc;o+=`<path d="M${f(hx-hr)},${f(dt)}A${f(hr)},${f(hr*.85)} 0 0,1 ${f(hx+hr)},${f(dt)}Z" fill="#e9dfb8" stroke="${ink}" stroke-width=".9"/>`;});
+ [-2.6,-2.2,2.2,2.6].forEach(k=>{const mx=cxm+k*dr,mt=g-H*.92;o+=`<rect x="${f(mx-3)}" y="${f(mt)}" width="6" height="${f(g-H*.35-mt)}" fill="${paper}" stroke="${ink}" stroke-width=".7"/><path d="M${f(mx-3)},${f(mt)}L${f(mx)},${f(mt-12)}L${f(mx+3)},${f(mt)}Z" fill="${paper}" stroke="${ink}" stroke-width=".7"/>`;});
+ o+=`<rect x="${f(cxm-dr*.08)}" y="${f(dt-dr*1.5)}" width="${f(dr*.16)}" height="${f(dr*.26)}" fill="${paper}" stroke="${ink}" stroke-width=".7"/>`;
+ const aw=W*.035;o+=`<path d="M${f(cxm-aw/2)},${f(g)}V${f(g-H*.1)}A${f(aw/2)},${f(aw/2)} 0 0,1 ${f(cxm+aw/2)},${f(g-H*.1)}V${f(g)}Z" fill="${ink}" fill-opacity=".85"/>`;
+ [-1,1].forEach(sd=>{for(let k=0;k<26;k++){const x=cxm+sd*(W*.12+k*W*.012);o+=`<rect x="${f(x-1.5)}" y="${f(g-H*.11)}" width="3" height="${f(H*.11)}" fill="${paper}" stroke="${ink}" stroke-width=".5"/>`;}});
+ ev.innerHTML=o;}
+const ro2=new ResizeObserver(drawElev);ro2.observe(efig);
+show("p",0);
+}
+
+</script>
+</body>
+</html>
