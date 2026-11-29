@@ -181,11 +181,11 @@ function modele(F) {
   });
   const params = {};
   F.parametres.forEach(r => { if (r["Paramètre"]) params[String(r["Paramètre"]).trim()] = String(r["Valeur"] || "").trim(); });
-  const frise = F.frise.map(r => {
+  const frise = F.frise.map((r, n) => {
     const ty = slug(r["Type"] || "");
     return {debut: an(r["Début"]), fin: String(r["Fin"] || "").trim() === "" ? null : an(r["Fin"]), titre: String(r["Titre"] || ""),
       art: String(r["Article"] || "").trim(), type: ty.indexOf("regne") === 0 ? "regne" : /^(periode|epoque|age|ere)/.test(ty) ? "periode" : "evenement",
-      src: image(r["Image"]), rev: etat(r["État"]), frise: slug(r["Frise"] || "") || "couronnes"};
+      src: image(r["Image"]), rev: etat(r["État"]), frise: slug(r["Frise"] || "") || "couronnes", cat: String(r["Catégorie"] || "").trim(), n};
   }).filter(x => x.titre || x.art).sort((a, b) => a.debut - b.debut);
   const frises = (F.frises || []).map(r => ({id: slug(r["Frise"] || ""), titre: String(r["Titre"] || ""), sous: String(r["Sous-titre"] || ""),
     echelle: slug(r["Échelle"] || ""), art: String(r["Article"] || "").trim(), ordre: num(r["Ordre"]), rev: etat(r["État"])})).filter(f => f.id);
@@ -345,7 +345,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29l";
+const VERSION_SITE = "2026-11-29m";
 let BLASON_EXT = null, BLASON_LIB = null, BLASON_FIGS_LIB = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -653,6 +653,39 @@ function rendreInscriptions() {
 
 /* ---------- frises ---------- */
 let FRISE_ID = "couronnes", FRISE_SEL = null, FRISE_EV = true;
+const FRISE_OFF = {};
+const COUL_CATS = ["#8a2a22", "#3b6a8a", "#4f7a45", "#7a4a7a", "#a0702a", "#2f6f6a", "#6a5a2a", "#5a4f8a"];
+function catsFrise(E) {
+  const m = new Map();
+  E.slice().sort((a, b) => a.n - b.n).forEach(x => { const c = x.cat || "Autres"; if (!m.has(c)) m.set(c, COUL_CATS[m.size % COUL_CATS.length]); });
+  if (m.has("Autres") && m.size > 1) { const v = m.get("Autres"); m.delete("Autres"); m.set("Autres", v); }
+  return m;
+}
+function boutonsCats(E) {
+  if (!E.length) return "";
+  const m = catsFrise(E);
+  if (m.size < 2 && !E.some(x => x.cat)) return `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>`;
+  return `<span class="fr-chips">${[...m].map(([c, col]) => { const off = FRISE_OFF[FRISE_ID + "|" + c]; return `<button type="button" class="fr-chip${off ? " off" : ""}" data-fcat="${esc(c)}" style="--c:${col}" aria-pressed="${off ? "false" : "true"}"><i></i>${esc(c)}</button>`; }).join("")}</span>`;
+}
+/* événements rangés par catégorie, chaque catégorie sur sa bande */
+function blocEvenements(E, px, pc, W, balise) {
+  if (!FRISE_EV || !E.length) return "";
+  const m = catsFrise(E), avecCats = m.size > 1 || E.some(x => x.cat);
+  let h = "";
+  [...m].forEach(([c, col]) => {
+    if (FRISE_OFF[FRISE_ID + "|" + c]) return;
+    const liste = E.filter(x => (x.cat || "Autres") === c);
+    let hauteur = 0; const der = [];
+    const ev = liste.map(x => { const a = px(x.debut), x0 = a > W - 140 ? a - 140 : a; let r = 0; while (der[r] != null && x0 < der[r] + 10) r++; der[r] = x0 + 140; hauteur = Math.max(hauteur, r); return {x, r}; });
+    h += `<div class="fr-cat" style="--c:${col}">${avecCats ? `<div class="fr-cat-t"><i></i>${esc(c)}</div>` : ""}<div class="fr-evts" style="height:${(hauteur + 1) * 62 + 4}px">`;
+    ev.forEach(({x, r}) => {
+      const droite = px(x.debut) > W - 140, [o, f] = balise(x);
+      h += `${o} style="left:${pc(x.debut)};top:${r * 62}px${droite ? ";transform:translateX(-100%);text-align:right" : ""}"><span class="tr" style="height:12px${droite ? ";margin-left:auto" : ""}"></span>${esc(x.titre)}${etatMini(x)}<br><span class="muted">${x.fin == null ? fAn(x.debut) : fAn(x.debut) + " – " + fAn(x.fin)}</span>${f}`;
+    });
+    h += `</div></div>`;
+  });
+  return h;
+}
 const FRISE_ZOOM = {};
 function frisesVisibles() { return (D.frises || []).filter(f => D.frise.some(x => x.frise === f.id)); }
 function routeFrise(arg) {
@@ -693,7 +726,7 @@ function rendreFriseRegnes(f, F, lignes) {
   const debut = Math.min(...lignes.map(x => x.debut)), finMax = Math.max(...lignes.map(x => x.fin == null ? x.debut : x.fin));
   const FIN = Math.ceil((finMax + Math.max(20, (finMax - debut) * .02)) / 10) * 10, L = FIN - debut;
   const pc = a => ((a - debut) / L * 100).toFixed(3) + "%";
-  let h = teteFrise(f, F, E.length ? `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>` : "") + `
+  let h = teteFrise(f, F, boutonsCats(E)) + `
     <div class="frise-boite"><div class="frise-in"><div class="fr-portraits">`;
   R.forEach((x, k) => {
     const src = imageFrise(x), on = k === FRISE_SEL, mid = (x.debut + (x.fin == null ? FIN : x.fin)) / 2, w = on ? 58 : 42, hh = on ? 78 : 56;
@@ -708,13 +741,9 @@ function rendreFriseRegnes(f, F, lignes) {
   const pas = L > 1500 ? 200 : L > 600 ? 100 : 50;
   for (let a = Math.ceil(debut / pas) * pas; a <= FIN; a += pas) if (a - debut > L * .02) h += `<span style="left:${pc(a)}">${a}</span>`;
   h += `<span style="left:${pc(debut)};transform:none">${fAn(debut)}</span></div>`;
-  if (FRISE_EV && E.length) {
-    let hauteur = 0; const rangs = [];
-    const ev = E.map(x => { const p = (x.debut - debut) / L; let r = 0; while (rangs[r] != null && p - rangs[r] < .1) r++; rangs[r] = p; hauteur = Math.max(hauteur, r); return {x, r}; });
-    h += `<div class="fr-evts" style="height:${(hauteur + 1) * 54 + 10}px">`;
-    ev.forEach(({x, r}) => { const lien = x.art && byId[x.art] && visible(byId[x.art]); h += `<${lien ? `a href="${hrefArt(x.art)}" data-id="${esc(x.art)}"` : "span"} style="left:${pc(x.debut)};top:${r * 54}px;position:absolute;font-size:12px;line-height:1.3;max-width:130px"><span class="tr" style="height:${14}px"></span>${esc(x.titre)}${etatMini(x)}<br><span class="muted">${fAn(x.debut)}</span></${lien ? "a" : "span"}>`; });
-    h += `</div>`;
-  }
+  const Wc = Math.max(900, Math.min(vue().clientWidth || 1000, 1500) - 150);
+  h += blocEvenements(E, a => (a - debut) / L * Wc, pc, Wc, x => { const lien = x.art && byId[x.art] && visible(byId[x.art]);
+    return lien ? [`<a class="fr-ev" href="${hrefArt(x.art)}" data-id="${esc(x.art)}"`, `</a>`] : [`<span class="fr-ev"`, `</span>`]; });
   h += `</div></div>`;
   const x = R[FRISE_SEL];
   if (x) {
@@ -744,7 +773,7 @@ function rendreFrisePeriodes(f, F, lignes) {
   const pc = a => ((a - debut) / L * 100).toFixed(4) + "%", px = a => (a - debut) / L * W;
   if (FRISE_SEL == null || !items[FRISE_SEL]) FRISE_SEL = -1;
   const outils = `<span class="muted petit">Échelle</span><button type="button" class="btn leger" data-fzoom="0.5" ${z <= 1 ? "disabled" : ""} aria-label="Dézoomer">−</button><span class="petit" style="min-width:34px;text-align:center">×${z}</span><button type="button" class="btn leger" data-fzoom="2" ${z >= 32 ? "disabled" : ""} aria-label="Zoomer">+</button>`
-    + (E.length ? `<button type="button" class="btn ${FRISE_EV ? "" : "leger"}" data-act="evts">Événements</button>` : "");
+    + boutonsCats(E);
   let h = teteFrise(f, F, outils) + `<div class="frise-boite" id="frise-defil"><div class="frise-in" style="min-width:${W}px;width:${W}px">`;
   // bande de l'échelle (ex. l'Empire des Arcanes) sur toute la hauteur
   if (ech.length && (Math.max(...ech.map(finDe)) - Math.min(...ech.map(x => x.debut))) < L * .8) {
@@ -774,21 +803,14 @@ function rendreFrisePeriodes(f, F, lignes) {
     ech.forEach((x, k) => { h += `<a href="#/frise/${esc(f.echelle)}/${D.frise.filter(y => y.frise === f.echelle && y.type === "regne").indexOf(x)}" title="${esc(x.titre)} · ${fAn(x.debut)} – ${x.fin == null ? "aujourd’hui" : fAn(x.fin)}" style="left:${pc(x.debut)};width:${Math.max(px(finDe(x)) - px(x.debut) - 1, 1)}px;background:${k % 2 ? "var(--barre1)" : "var(--barre2)"}"></a>`; });
     h += `</div>`;
   }
-  // événements
-  if (FRISE_EV && E.length) {
-    let hauteur = 0; const der = [];
-    const ev = E.map(x => { const a = px(x.debut); let r = 0; while (der[r] != null && a - der[r] < 150) r++; der[r] = a; hauteur = Math.max(hauteur, r); return {x, r}; });
-    h += `<div class="fr-evts" style="height:${(hauteur + 1) * 70 + 10}px">`;
-    ev.forEach(({x, r}) => { const idx = items.indexOf(x), on = idx === FRISE_SEL;
-      h += `<button type="button" class="fr-ev${on ? " on" : ""}" data-frise="${idx}" style="left:${pc(x.debut)};top:${r * 70}px${px(x.debut) > W - 140 ? ";transform:translateX(-100%);text-align:right" : ""}"><span class="tr" style="height:14px${px(x.debut) > W - 140 ? ";margin-left:auto" : ""}"></span>${esc(x.titre)}${etatMini(x)}<br><span class="muted">${x.fin == null ? fAn(x.debut) : fAn(x.debut) + " – " + fAn(x.fin)}</span></button>`; });
-    h += `</div>`;
-  }
+  // événements, par catégorie
+  h += blocEvenements(E, px, pc, W, x => { const idx = items.indexOf(x); return [`<button type="button" class="fr-ev${idx === FRISE_SEL ? " on" : ""}" data-frise="${idx}"`, `</button>`]; });
   h += `</div></div>`;
   const x = items[FRISE_SEL];
   if (x) {
     const a = byId[x.art], src = imageFrise(x);
     h += `<section class="fr-fiche">${src || a ? `<div class="img">${src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : blason(a, 150)}</div>` : ""}<div class="t"${src || a ? "" : ` style="padding-left:30px"`}>
-      <span class="rubrique" style="margin:0">${x.type === "evenement" ? "Événement" : "Période"}${etatMini(x)}</span><h2>${esc(x.titre)}</h2>
+      <span class="rubrique" style="margin:0">${x.type === "evenement" ? "Événement" + (x.cat ? " · " + esc(x.cat) : "") : "Période"}${etatMini(x)}</span><h2>${esc(x.titre)}</h2>
       <p class="muted" style="margin:0">${x.type === "evenement" && x.fin == null ? fAn(x.debut) : fAn(x.debut) + " – " + (x.fin == null ? "aujourd’hui" : fAn(x.fin) + " · " + (x.fin - x.debut).toLocaleString("fr-FR") + " ans")}</p>
       ${a && lisible(a) ? `<div style="font-size:17px;line-height:1.65;max-width:680px">${bloc(a.chapo, a)}</div>` : ""}
       <div class="actions">${a && visible(a) ? `<a class="btn" href="${hrefArt(a.id)}">Lire l’article</a>` : ""}<button type="button" class="btn leger" data-frise="${(FRISE_SEL + items.length - 1) % items.length}">← Précédent</button><button type="button" class="btn leger" data-frise="${(FRISE_SEL + 1) % items.length}">Suivant →</button></div></div></section>`;
@@ -1122,6 +1144,7 @@ document.addEventListener("click", e => {
   const item = t.closest(".pr-item"); if (item) { if (item.dataset.i == null) { fermerRecherche(); return; } e.preventDefault(); const x = RECH.res[Number(item.dataset.i)]; if (x) choisir(x); return; }
   const f = t.closest("[data-f]"); if (f) { RECH.f = f.dataset.f; RECH.sel = 0; document.querySelectorAll("#pr-f button").forEach(b => b.classList.toggle("on", b === f)); majRecherche(true); $("#pr-q").focus(); return; }
   const fr = t.closest("[data-frise]"); if (fr) { FRISE_SEL = Number(fr.dataset.frise); rendreFrise(); return; }
+  const fc = t.closest("[data-fcat]"); if (fc) { const k = FRISE_ID + "|" + fc.dataset.fcat; FRISE_OFF[k] = !FRISE_OFF[k]; rendreFrise(); return; }
   const fz = t.closest("[data-fzoom]"); if (fz) { FRISE_ZOOM[FRISE_ID] = Math.max(1, Math.min(32, (FRISE_ZOOM[FRISE_ID] || 1) * Number(fz.dataset.fzoom))); rendreFrise(); return; }
   const g = t.closest("[data-groupe]"); if (g) { LIENS_OFF[g.dataset.groupe] = !LIENS_OFF[g.dataset.groupe]; route(); return; }
   const n = t.closest("[data-note]"); if (n) { e.preventDefault(); const el = document.getElementById("note-" + n.dataset.note); if (el) el.scrollIntoView({behavior: "smooth", block: "center"}); return; }
