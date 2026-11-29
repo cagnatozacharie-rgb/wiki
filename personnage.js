@@ -43,8 +43,9 @@ async function chargerCodex(force) {
   if (!force) { try { const c = JSON.parse(localStorage.getItem("codex_v2") || "null"); if (c && Date.now() - c.t < 6e5) return c.d; } catch (e) {} }
   const d = {};
   await Promise.all(Object.entries(ONGLETS).map(async ([k, nom]) => {
-    const rep = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(nom)}`);
-    const t = await rep.text();
+    let rep, t;
+    try { rep = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(nom)}`); t = await rep.text(); }
+    catch (e) { throw new Error("Le Codex Arcana V2 n'est pas lisible par le site. Dans Google Sheets, ouvre le Codex, clique sur « Partager » puis choisis « Tous les utilisateurs disposant du lien » (lecteur)."); }
     if (!rep.ok || /^\s*</.test(t)) throw new Error("Le Codex Arcana V2 n'est pas lisible. Est-il partagé « Tous les utilisateurs disposant du lien » ?");
     d[k] = R.objets(R.csv(t));
   }));
