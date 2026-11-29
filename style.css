@@ -3,6 +3,7 @@
   --fond:#e7e4de; --page:#fbfaf8; --clair:#f6f5f2; --filet:#d6d2ca; --filet2:#e5e1d9;
   --encre:#2b2722; --doux:#5c564d; --gris:#7a746a; --pale:#9a948a;
   --rouge:#8a2a22; --rouge2:#5e1b15; --bouton:#3a352e; --mj:#6b3fa0;
+  --barre1:#b9ad97; --barre2:#cfc5b2;
   --serif:'Source Serif 4',Georgia,serif; --titre:Cinzel,'Trajan Pro',serif;
 }
 *{box-sizing:border-box}
@@ -400,3 +401,40 @@ body.bloque{overflow:hidden}
 .cc-s{font-size:14px;color:#7a746a}
 .cc-a{font-size:13px;color:#8a2a22}
 .cartes-acc{margin:0 0 12px;padding-left:18px;font-size:15px;line-height:1.6}
+
+/* ---------- mode sombre (bouton ☾ dans l'en-tête, sinon réglage du système) ---------- */
+:root[data-theme="sombre"]{
+  color-scheme:dark;
+  --fond:#15130f; --page:#1e1b16; --clair:#24211b; --filet:#3b362e; --filet2:#2d2923;
+  --encre:#e9e2d5; --doux:#c7bdab; --gris:#a0978a; --pale:#7f776b;
+  --rouge:#e0907b; --rouge2:#f4b3a0; --bouton:#d8cdb9; --mj:#b996ea; --papier:#211e18; --barre1:#5b5244; --barre2:#71675a;
+}
+:root[data-theme="sombre"] .sceau{color:#fbf1e2}
+:root[data-theme="sombre"] .sceau,:root[data-theme="sombre"] .repere{background:#9a3a2f}
+:root[data-theme="sombre"] .btn:hover{background:#f1e8d6;color:#15130f}
+:root[data-theme="sombre"] .bandeau-mj{background:#2a2236;border-bottom-color:#463a5c;color:#dccdf2}
+:root[data-theme="sombre"] .bandeau-mj button{border-color:#5d4b7d}
+:root[data-theme="sombre"] .pastille{background:#2b2721}
+:root[data-theme="sombre"] a.pastille:hover{background:#353028}
+:root[data-theme="sombre"] .couronnes img,:root[data-theme="sombre"] .couronnes .vide,:root[data-theme="sombre"] .fr-portraits img{background:#2d2923}
+:root[data-theme="sombre"] .scelle-box{border-color:#4a443a}
+:root[data-theme="sombre"] .mjcache,:root[data-theme="sombre"] .marge-mj{background:#251f2e;border-color:#463a5c}
+:root[data-theme="sombre"] .etat.connu{background:#22331f;color:#a8d39b}
+:root[data-theme="sombre"] .etat.scelle{background:#3a2e1a;color:#e6c08a}
+:root[data-theme="sombre"] .etat.cache{background:#2d2340}
+:root[data-theme="sombre"] .voile{background:rgba(0,0,0,.6)}
+:root[data-theme="sombre"] .pr-item:hover,:root[data-theme="sombre"] .pr-item.on{background:#2b2721}
+:root[data-theme="sombre"] .pr-vig{background:#2b2721}
+:root[data-theme="sombre"] .pr-t mark,:root[data-theme="sombre"] .texte-livre mark{background:#5a4620;color:inherit}
+:root[data-theme="sombre"] .texte-livre hr,:root[data-theme="sombre"] .texte-livre table.tab td{border-color:#3b362e}
+:root[data-theme="sombre"] .liseuse{box-shadow:none}
+:root[data-theme="sombre"] .carte-page iframe,:root[data-theme="sombre"] .plan-cadre{background:#15130f}
+:root[data-theme="sombre"] .carte-barre{background:var(--page);border-bottom-color:var(--filet)}
+:root[data-theme="sombre"] .carte-carte{background:var(--page);border-color:var(--filet)}
+:root[data-theme="sombre"] .carte-carte:hover{border-color:var(--rouge)}
+:root[data-theme="sombre"] .carte-carte img,:root[data-theme="sombre"] .carte-carte .cc-vide{background:#2b2721}
+:root[data-theme="sombre"] .cc-s{color:var(--gris)} :root[data-theme="sombre"] .cc-a{color:var(--rouge)}
+:root[data-theme="sombre"] .ib-img img,:root[data-theme="sombre"] .fig img{background:#2b2721}
+.theme-btn{border:1px solid var(--filet);background:var(--page);color:var(--encre);border-radius:99px;width:38px;height:38px;cursor:pointer;font-size:17px;line-height:1;flex:none}
+.theme-btn:hover{border-color:var(--gris)}
+.theme-btn:focus-visible{outline:2px solid var(--rouge);outline-offset:2px}

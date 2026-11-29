@@ -331,7 +331,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29f";
+const VERSION_SITE = "2026-11-29g";
 let BLASON_EXT = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -629,7 +629,7 @@ function rendreFrise(i) {
   h += `</div><div class="fr-barres">`;
   R.forEach((x, k) => {
     const f = x.fin == null ? FIN : x.fin, on = k === FRISE_SEL;
-    h += `<button type="button" data-frise="${k}" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" style="left:${pc(x.debut)};width:calc(${pc(f - x.debut + debut)} - 2px);background:${on ? "var(--rouge)" : k % 2 ? "#b9ad97" : "#cfc5b2"}${x.fin == null ? ";background-image:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.5) 6px 8px)" : ""}"></button>`;
+    h += `<button type="button" data-frise="${k}" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" style="left:${pc(x.debut)};width:calc(${pc(f - x.debut + debut)} - 2px);background:${on ? "var(--rouge)" : k % 2 ? "var(--barre1)" : "var(--barre2)"}${x.fin == null ? ";background-image:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.5) 6px 8px)" : ""}"></button>`;
   });
   h += `</div><div class="fr-grad">`;
   const pas = L > 1500 ? 200 : L > 600 ? 100 : 50;
@@ -1039,6 +1039,26 @@ window.registreDiag = function () {
   const avec = arts.filter(a => a.blason && a.blason.d);
   return {version: VERSION_SITE, articles: arts.length, avecDescriptionDeBlason: avec.length, exemple: avec[0] ? avec[0].id + " : " + avec[0].blason.d : "aucun", blasonsJsColle: !!BLASON_EXT};
 };
+/* ---------- mode sombre ---------- */
+function majTheme() {
+  const b = document.getElementById("theme-btn"); if (!b) return;
+  const sombre = document.documentElement.dataset.theme === "sombre";
+  b.textContent = sombre ? "☀" : "☾";
+  b.title = b.ariaLabel = sombre ? "Passer en mode clair" : "Passer en mode sombre";
+  b.setAttribute("aria-pressed", sombre ? "true" : "false");
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#theme-btn")) return;
+  const t = document.documentElement.dataset.theme === "sombre" ? "clair" : "sombre";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("theme", t); } catch (er) {}
+  majTheme();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
+  let choisi = null; try { choisi = localStorage.getItem("theme"); } catch (er) {}
+  if (!choisi) { document.documentElement.dataset.theme = e.matches ? "sombre" : "clair"; majTheme(); }
+});
+majTheme();
 demarrer();
 })();
 
