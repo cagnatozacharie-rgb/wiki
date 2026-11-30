@@ -3,7 +3,6 @@
   "name": "portail",
   "compatibility_date": "2026-11-29",
   "assets": { "directory": "." },
-  // Domaine table-arcanes.party à ajouter quand l'ancien enregistrement DNS de la racine (Table de jeu) sera retiré :
-  // "routes": [{ "pattern": "table-arcanes.party", "custom_domain": true }],
+  "routes": [{ "pattern": "table-arcanes.party", "custom_domain": true }],
   "workers_dev": true
 }
