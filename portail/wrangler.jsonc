@@ -1,8 +1,12 @@
 {
-  // Worker « portail » (site statique, sans code), déployé depuis le dossier portail/ du dépôt.
+  // Worker « portail » : fichiers du site + API des réglages (src/worker.js), déployé depuis le dossier portail/ du dépôt.
   "name": "portail",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-29",
-  "assets": { "directory": "." },
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "kv_namespaces": [{ "binding": "REGLAGES", "id": "f11abede5064495bbdbc9d1692e2601a" }],
+  // Même empreinte SHA-256 que le mot de passe MJ du Registre (config.js).
+  "vars": { "EMPREINTE_MJ": "51c94a510b50e68f490e35edd977845f9b008e3bb1a5c7f0d8eecf8b0b9794bf" },
   "routes": [{ "pattern": "table-arcanes.party", "custom_domain": true }],
   "workers_dev": true
 }

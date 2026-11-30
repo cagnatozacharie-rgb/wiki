@@ -97,7 +97,15 @@ function modele(R, F, O) {
 }
 
 /* ---------- état ---------- */
-let D = null;
+let D = null, KV = null;
+function appliquerKv() {
+  if (!D || !KV) return;
+  if (KV.an != null && KV.lune && KV.jour) D.date = {an: KV.an, lune: KV.lune, jour: KV.jour};
+  if (KV.modifie) { D.seance = {date: KV.seanceDate || "", heure: KV.seanceHeure || "", titre: KV.seanceTitre || ""}; D.discord = KV.discord || ""; }
+}
+async function lireKv() {
+  try { const r = await fetch("/api/reglages", {cache: "no-store"}); if (r.ok) { KV = await r.json(); lsSet("portail_kv", JSON.stringify(KV)); } } catch (e) {}
+}
 const S = {mj: ck("arc_mj") === "1", pj: ck("arc_pj") || lsGet("bib_pj") || "", nom: ck("arc_pjnom") || ""};
 const vue = () => S.mj ? "mj" : S.pj ? "joueur" : "visiteur";
 
@@ -174,6 +182,7 @@ function rendreVue() {
   $("#footMj").innerHTML = mj ? '<button type="button" id="sortirMj">Quitter le mode MJ</button>' : '<button type="button" id="entrerMj">Mode MJ</button>';
   $("#paste").classList.toggle("hide", v !== "visiteur" && !$("#paste").dataset.force);
   $("#mjb").classList.toggle("hide", !mj);
+  $("#editDate").classList.toggle("hide", !mj);
   if (!D) return;
   const outils = D.outils, T = outils.find(o => o.id === "table"), autres = outils.filter(o => o !== T);
   if (T) {
@@ -181,7 +190,7 @@ function rendreVue() {
     const peut = T.ok && href && (T.pub || pj || mj);
     $("#hero").innerHTML = `${ART}<div><div class="lab">Le cœur des séances</div><h2>${esc(T.nom)}</h2><p>${esc(T.desc)}</p>
 <ul class="chips"><li>Séances</li><li>Boutiques</li><li>Sénat en direct</li><li>Mini-jeux de taverne</li><li>Énigmes</li></ul>
-<div class="next"><span>Prochaine séance</span><b>${esc(se.quand)}</b><span>${esc(se.info)}</span></div>
+<div class="next"><span>Prochaine séance</span><b>${esc(se.quand)}</b><span>${esc(se.info)}</span>${mj ? '<br><button class="mjedit" type="button" id="editSeance">Modifier la séance</button>' : ""}</div>
 <div class="acts">${peut ? `<a class="btn" href="${esc(href)}" data-n="1">Rejoindre la table</a>` : `<span class="btn" aria-disabled="true" title="${T.ok ? "Réservé aux joueurs" : "En préparation"}">Rejoindre la table · ${T.ok ? "réservé aux joueurs" : "bientôt"}</span>`}${D.discord ? `<a class="btn ghost" href="${esc(D.discord)}">Salon Discord</a>` : ""}</div></div>${peut ? '<kbd class="k">1</kbd>' : ""}`;
     $("#hero").parentElement.parentElement.classList.remove("hide");
   } else $("#hero").parentElement.parentElement.classList.add("hide");
@@ -209,12 +218,14 @@ async function charger() {
     const [R, F, Ou] = await Promise.all([onglet(O.reglages).catch(() => []), onglet(O.fetes).catch(() => []), onglet(O.outils).catch(() => [])]);
     D = modele(R, F, Ou);
     lsSet("portail_cache", JSON.stringify(D));
+    await lireKv();
   } catch (e) { if (!D) D = modele([], [], []); }
-  rendreAlmanach(); rendreVue();
+  appliquerKv(); rendreAlmanach(); rendreVue();
 }
+try { KV = JSON.parse(lsGet("portail_kv") || "null"); } catch (e) {}
 try { const c = JSON.parse(lsGet("portail_cache") || "null"); if (c && c.outils) D = c; } catch (e) {}
 if (!D) D = modele([], [], []);
-rendreAlmanach(); rendreVue(); charger(); nommer();
+appliquerKv(); rendreAlmanach(); rendreVue(); charger(); nommer();
 setInterval(charger, 5 * 60 * 1000);
 
 /* ---------- thème ---------- */
@@ -247,16 +258,20 @@ $("#who").addEventListener("click", () => {
 
 /* ---------- mode MJ ---------- */
 async function empreinte(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+let apresMdp = null;
 function ouvrirMdp() { $("#mdpErr").classList.add("hide"); $("#mdp").value = ""; $("#mdpOv").classList.add("open"); $("#mdp").focus(); }
 function fermerMdp() { $("#mdpOv").classList.remove("open"); }
 $("#mdpF").addEventListener("submit", async e => {
   e.preventDefault();
-  const ok = !C.empreinteMj || (await empreinte($("#mdp").value)) === C.empreinteMj.toLowerCase();
+  // pour un enregistrement, c'est le serveur qui vérifie le mot de passe
+  const ok = apresMdp || !C.empreinteMj || (await empreinte($("#mdp").value)) === C.empreinteMj.toLowerCase();
   if (!ok) { $("#mdpErr").classList.remove("hide"); $("#mdp").select(); return; }
-  S.mj = true; setCk("arc_mj", "1"); fermerMdp(); rendreAlmanach(); rendreVue();
+  S.mj = true; setCk("arc_mj", "1"); try { sessionStorage.setItem("portail_mdp", $("#mdp").value); } catch (er) {}
+  fermerMdp(); rendreAlmanach(); rendreVue();
+  if (apresMdp) { const f = apresMdp; apresMdp = null; f(); }
 });
 $("#mdpNon").addEventListener("click", fermerMdp);
-function sortirMj() { S.mj = false; setCk("arc_mj", null); try { sessionStorage.removeItem("reg_mj"); } catch (e) {} rendreAlmanach(); rendreVue(); }
+function sortirMj() { S.mj = false; setCk("arc_mj", null); try { sessionStorage.removeItem("reg_mj"); sessionStorage.removeItem("portail_mdp"); } catch (e) {} rendreAlmanach(); rendreVue(); }
 document.addEventListener("click", e => {
   if (e.target.closest("#entrerMj")) ouvrirMdp();
   if (e.target.closest("#sortirMj")) sortirMj();
@@ -299,10 +314,60 @@ $("#q").addEventListener("keydown", e => {
 });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ouvrirPal(); return; }
-  if (e.key === "Escape") { if ($("#palOv").classList.contains("open")) fermerPal(); if ($("#mdpOv").classList.contains("open")) fermerMdp(); return; }
+  if (e.key === "Escape") { if ($("#palOv").classList.contains("open")) fermerPal(); document.querySelectorAll(".ov.open").forEach(o => o.classList.remove("open")); return; }
   if (/^[1-9]$/.test(e.key) && !e.target.closest("input,textarea") && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector(".ov.open")) {
     const a = document.querySelector(`[data-n="${e.key}"]`); if (a) location.href = a.href;
   }
 });
-window.portailDiag = () => ({version: "2026-11-30a", vue: vue(), pj: !!S.pj, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
+/* ---------- édition par le MJ (Workers KV) ---------- */
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function mdpMemorise() { try { return sessionStorage.getItem("portail_mdp") || ""; } catch (e) { return ""; } }
+async function enregistrer(partiel, errEl) {
+  const mdp = mdpMemorise();
+  if (!mdp) { apresMdp = () => enregistrer(partiel, errEl); ouvrirMdp(); return false; }
+  errEl.classList.add("hide");
+  try {
+    const r = await fetch("/api/reglages", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({mdp, reglages: partiel})});
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 403) { try { sessionStorage.removeItem("portail_mdp"); } catch (e) {} apresMdp = () => enregistrer(partiel, errEl); ouvrirMdp(); $("#mdpErr").classList.remove("hide"); return false; }
+    if (!j.ok) throw new Error(j.erreur || ("erreur " + r.status));
+    KV = j.reglages; lsSet("portail_kv", JSON.stringify(KV)); appliquerKv(); rendreAlmanach(); rendreVue();
+    document.querySelectorAll("#dateOv,#seanceOv").forEach(o => o.classList.remove("open"));
+    toast("Enregistré : les joueurs le voient déjà.");
+    return true;
+  } catch (e) { errEl.textContent = "Impossible d’enregistrer (" + e.message + ")."; errEl.classList.remove("hide"); return false; }
+}
+$("#dLune").innerHTML = LUNES.map((l, i) => `<option value="${i + 1}">${["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII"][i]} · ${l[0]}</option>`).join("");
+function lireDate() { return {an: parseInt($("#dAn").value, 10), lune: parseInt($("#dLune").value, 10), jour: parseInt($("#dJour").value, 10)}; }
+function ecrireDate(d) { $("#dAn").value = d.an; $("#dLune").value = d.lune; $("#dJour").value = d.jour; apercuDate(); }
+function apercuDate() {
+  const d = lireDate();
+  $("#dApercu").textContent = d.an && d.jour >= 1 && d.jour <= 28 ? `Dies ${JOURS[(d.jour - 1) % 7]}, ${d.jour} ${LUNES[d.lune - 1][0]}, an ${d.an} · ${saison(d.lune)}` : "Jour entre 1 et 28.";
+}
+function decaler(d, n) {
+  let t = (d.lune - 1) * 28 + (d.jour - 1) + n, an = d.an;
+  while (t < 0) { t += 364; an--; } while (t >= 364) { t -= 364; an++; }
+  return {an, lune: Math.floor(t / 28) + 1, jour: t % 28 + 1};
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("#editDate")) { ecrireDate(D.date || {an: 2161, lune: 1, jour: 1}); $("#dErr").classList.add("hide"); $("#dateOv").classList.add("open"); $("#dJour").focus(); }
+  const pl = e.target.closest("[data-plus]");
+  if (pl) { const d = lireDate(); if (!d.an) return; ecrireDate(pl.dataset.plus === "lune" ? (d.lune === 13 ? {an: d.an + 1, lune: 1, jour: 1} : {an: d.an, lune: d.lune + 1, jour: 1}) : decaler(d, parseInt(pl.dataset.plus, 10))); }
+  if (e.target.closest("#dOk")) { const d = lireDate(); if (!d.an || !(d.jour >= 1 && d.jour <= 28)) { $("#dErr").textContent = "Vérifie l’an et le jour (1 à 28)."; $("#dErr").classList.remove("hide"); return; } enregistrer(d, $("#dErr")); }
+  if (e.target.closest("#editSeance")) {
+    const se = D.seance || {}; $("#sDate").value = se.date || ""; $("#sHeure").value = se.heure ? se.heure.padStart(5, "0") : ""; $("#sTitre").value = se.titre || ""; $("#sDiscord").value = D.discord || "";
+    $("#sErr").classList.add("hide"); $("#seanceOv").classList.add("open"); $("#sDate").focus();
+  }
+  if (e.target.closest("#sOk")) {
+    const dis = $("#sDiscord").value.trim();
+    if (dis && !/^https:\/\/(discord\.gg|discord\.com|www\.discord\.com)\//i.test(dis)) { $("#sErr").textContent = "Le lien Discord doit commencer par https://discord.gg/ ou https://discord.com/."; $("#sErr").classList.remove("hide"); return; }
+    enregistrer({seanceDate: $("#sDate").value, seanceHeure: $("#sHeure").value, seanceTitre: $("#sTitre").value, discord: dis}, $("#sErr"));
+  }
+  if (e.target.closest("#sFin")) enregistrer({seanceDate: "", seanceHeure: "", seanceTitre: "", discord: $("#sDiscord").value.trim()}, $("#sErr"));
+  if (e.target.closest("[data-fermer]")) e.target.closest(".ov").classList.remove("open");
+  if (e.target.id === "dateOv" || e.target.id === "seanceOv") e.target.classList.remove("open");
+});
+["#dAn", "#dLune", "#dJour"].forEach(id => $(id).addEventListener("input", apercuDate));
+
+window.portailDiag = () => ({version: "2026-11-30b", vue: vue(), pj: !!S.pj, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
 })();
