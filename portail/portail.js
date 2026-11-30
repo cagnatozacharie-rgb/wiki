@@ -144,7 +144,7 @@ function rendreAlmanach() {
   const {an, lune, jour} = D.date, L = LUNES[lune - 1], js = (jour - 1) % 7, sem = Math.ceil(jour / 7);
   $("#dTitle").textContent = `${jour} ${L[0]}, an ${an}`;
   $("#dLine").textContent = `Dies ${JOURS[js]} · ${sem}e semaine · lune ${deLune(L[1])} · ${saison(lune)}`;
-  $("#week").innerHTML = JOURS.map((n, i) => `<li class="${i === js ? "on" : ""}">${n}</li>`).join("");
+  $("#week").innerHTML = JOURS.map((n, i) => `<li class="${i === js ? "on" : ""}" title="Dies ${n}"><span class="l">${n}</span><span class="c" aria-hidden="true">${n.slice(0, 3)}.</span></li>`).join("");
   const now = jourAn(lune, jour);
   const fetes = D.fetes.filter(f => S.mj || !f.cache).map(f => { let d = jourAn(f.lune, f.jour) - now; if (d < 0) d += 364; return Object.assign({d}, f); }).sort((a, b) => a.d - b.d);
   const f = fetes[0];
@@ -369,5 +369,5 @@ document.addEventListener("click", e => {
 });
 ["#dAn", "#dLune", "#dJour"].forEach(id => $(id).addEventListener("input", apercuDate));
 
-window.portailDiag = () => ({version: "2026-11-30b", vue: vue(), pj: !!S.pj, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
+window.portailDiag = () => ({version: "2026-11-30c", vue: vue(), pj: !!S.pj, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
 })();
