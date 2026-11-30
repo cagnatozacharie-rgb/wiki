@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
 <script>/* thème : choix enregistré, sinon réglage du système */
-(function(){var t=null;try{t=localStorage.getItem("theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair";document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="style.css?v=20261129p">
+(function(){var m=document.cookie.match(/(?:^|; )arc_theme=([^;]*)/),t=m?m[1]:null;try{t=t||localStorage.getItem("theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair";document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="style.css?v=20261130a">
 </head>
 <body>
 <header class="entete">
@@ -29,6 +29,7 @@
   </div>
   <nav class="menu" id="menu" aria-label="Rubriques">
     <div class="menu-in">
+      <a href="https://table-arcanes.party/" class="vers-portail" title="Retour au portail des Arcanes">← Portail</a>
       <a href="#/" data-nav="accueil">Accueil</a>
       <a href="#/b" data-nav="bib">Bibliothèque</a>
       <a href="#/frise" data-nav="frise">Frise</a>
@@ -46,10 +47,10 @@
 <div id="vision" class="voile vision" hidden></div>
 <div id="apercu" class="apercu" hidden></div>
 <div id="toast" class="toast" hidden></div>
-<script src="config.js?v=20261129p"></script>
-<script src="bibliotheque.js?v=20261129p"></script>
-<script src="maisons.js?v=20261129p"></script>
-<script src="personnage.js?v=20261129p"></script>
-<script src="registre.js?v=20261129p"></script>
+<script src="config.js?v=20261130a"></script>
+<script src="bibliotheque.js?v=20261130a"></script>
+<script src="maisons.js?v=20261130a"></script>
+<script src="personnage.js?v=20261130a"></script>
+<script src="registre.js?v=20261130a"></script>
 </body>
 </html>

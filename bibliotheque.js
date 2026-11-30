@@ -18,6 +18,13 @@ const R = () => window.REG;   // outils du Registre (registre.js)
 function lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function stocker(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 
+/* cookies partagés avec le portail (défini aussi dans registre.js) */
+window.REG_COOKIE = window.REG_COOKIE || {
+  dom: /(^|\.)table-arcanes\.party$/.test(location.hostname) ? "; domain=.table-arcanes.party" : "",
+  get(n) { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; },
+  set(n, v, jours) { document.cookie = n + "=" + encodeURIComponent(v == null ? "" : v) + (v == null ? "; max-age=0" : jours ? "; max-age=" + jours * 86400 : "") + "; path=/; samesite=lax" + this.dom + (location.protocol === "https:" ? "; secure" : ""); }
+};
+
 /* ---------- clé du PJ ---------- */
 const B = {
   cle: "", data: null, quand: 0, livres: {}, chap: null, filtre: lire("bib_filtre") === "1", tri: "cote",
@@ -26,10 +33,13 @@ const B = {
 (function lireCle() {
   const u = new URL(location.href);
   const pj = u.searchParams.get("pj");
-  if (pj) { stocker("bib_pj", pj); u.searchParams.delete("pj"); }
+  if (pj) { stocker("bib_pj", pj); window.REG_COOKIE && window.REG_COOKIE.set("arc_pj", pj, 365); u.searchParams.delete("pj"); }
   const livre = u.searchParams.get("livre"), chap = u.searchParams.get("chap");
   if (livre) { u.searchParams.delete("livre"); u.searchParams.delete("chap"); u.hash = "#/b/" + (chap ? "lire/" + livre + "/" + chap : "livre/" + livre); }
   if (pj || livre) history.replaceState(null, "", u.pathname + u.search + u.hash);
+  // clé partagée avec le portail (cookie de domaine table-arcanes.party)
+  const ckPj = window.REG_COOKIE ? window.REG_COOKIE.get("arc_pj") : "";
+  if (ckPj && ckPj !== lire("bib_pj")) stocker("bib_pj", ckPj);
   B.cle = sessionStorage.getItem("bib_voir") || lire("bib_pj") || "";
 })();
 

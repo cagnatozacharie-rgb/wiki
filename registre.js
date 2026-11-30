@@ -64,6 +64,12 @@ const an = v => { const n = Number(String(v || "").replace(/[\s\u00a0\u202f]/g, 
 const num = v => { const n = Number(String(v || "").replace(",", ".")); return isFinite(n) ? n : 0; };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 4200); }
 function stocker(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+/* cookies partagés avec le portail table-arcanes.party (clé du PJ, mode MJ, thème) */
+const REG_COOKIE = window.REG_COOKIE = window.REG_COOKIE || {
+  dom: /(^|\.)table-arcanes\.party$/.test(location.hostname) ? "; domain=.table-arcanes.party" : "",
+  get(n) { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; },
+  set(n, v, jours) { document.cookie = n + "=" + encodeURIComponent(v == null ? "" : v) + (v == null ? "; max-age=0" : jours ? "; max-age=" + jours * 86400 : "") + "; path=/; samesite=lax" + this.dom + (location.protocol === "https:" ? "; secure" : ""); }
+};
 function lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
 /* ---------- lecture de la feuille ---------- */
@@ -345,7 +351,7 @@ const MEUBLES = {
   etoile: '<path d="M50 36l5 15h16l-13 9 5 16-13-10-13 10 5-16-13-9h16z" fill="#f3e6c8"/>'
 };
 function clair(c) { const m = /^#?([0-9a-f]{6})$/i.exec(c || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; }
-const VERSION_SITE = "2026-11-29p";
+const VERSION_SITE = "2026-11-30a";
 let BLASON_EXT = null, BLASON_LIB = null, BLASON_FIGS_LIB = null, blasonId = 0;   // regBlasonSvg de l'ancien RegistreBlasons, s'il est collé dans blasons.js
 const TEINTES = [["bleu marine", "#24395e"], ["bleu nuit", "#1f2d4f"], ["bleu clair", "#7aa3c8"], ["bleu ciel", "#8fb8d8"], ["azur fonce", "#2c4f7c"], ["azur", "#4a73a8"], ["bleu", "#3d5f8f"],
   ["rouge profond", "#7d1f22"], ["rouge sang", "#8a1c1c"], ["rouge vif", "#c0392b"], ["gueules", "#b0302a"], ["rouge", "#a8302b"], ["pourpre", "#6b3a6e"], ["violet", "#6b4a8a"],
@@ -1175,11 +1181,12 @@ async function empreinte(txt) {
 }
 async function verifierMj() {
   const demande = /[?&]mj\b/.test(location.search);
+  if (REG_COOKIE.get("arc_mj") === "1") { sessionStorage.setItem("reg_mj", "1"); return true; }
   if (!demande && sessionStorage.getItem("reg_mj") !== "1") return false;
   if (sessionStorage.getItem("reg_mj") === "1") return true;
   if (!CONF.empreinteMj) { sessionStorage.setItem("reg_mj", "1"); return true; }
   const mdp = window.prompt("Mot de passe du MJ :");
-  if (mdp && (await empreinte(mdp)) === CONF.empreinteMj.toLowerCase()) { sessionStorage.setItem("reg_mj", "1"); return true; }
+  if (mdp && (await empreinte(mdp)) === CONF.empreinteMj.toLowerCase()) { sessionStorage.setItem("reg_mj", "1"); REG_COOKIE.set("arc_mj", "1"); return true; }
   toast("Mot de passe incorrect : vue joueur."); return false;
 }
 window.registreEmpreinte = t => empreinte(t).then(h => { console.log(h); return h; });   // pour fabriquer l'empreinte depuis la console
@@ -1231,10 +1238,11 @@ document.addEventListener("click", e => {
   const t = document.documentElement.dataset.theme === "sombre" ? "clair" : "sombre";
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem("theme", t); } catch (er) {}
+  REG_COOKIE.set("arc_theme", t, 365);
   majTheme();
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
-  let choisi = null; try { choisi = localStorage.getItem("theme"); } catch (er) {}
+  let choisi = REG_COOKIE.get("arc_theme") || null; try { choisi = choisi || localStorage.getItem("theme"); } catch (er) {}
   if (!choisi) { document.documentElement.dataset.theme = e.matches ? "sombre" : "clair"; majTheme(); }
 });
 majTheme();

@@ -679,3 +679,4 @@ body.bloque{overflow:hidden}
   body.impr-fiche .fiche-p{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.impr-fiche .fp-tliste .fp-cap:not(.pris){display:none}
 }
+.menu a.vers-portail{color:var(--rouge);text-transform:none;letter-spacing:.02em;font-size:14px}
