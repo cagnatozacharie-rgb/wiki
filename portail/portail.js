@@ -6,6 +6,7 @@
 (() => {
 "use strict";
 const C = window.PORTAIL_CONFIG || {};
+const TABLE = (C.table || "https://table.table-arcanes.party/").replace(/\/?$/, "/");
 const WIKI = (C.wiki || "https://wiki.table-arcanes.party/").replace(/\/?$/, "/");
 const $ = s => document.querySelector(s);
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -106,8 +107,23 @@ function appliquerKv() {
 async function lireKv() {
   try { const r = await fetch("/api/reglages", {cache: "no-store"}); if (r.ok) { KV = await r.json(); lsSet("portail_kv", JSON.stringify(KV)); } } catch (e) {}
 }
-const S = {mj: ck("arc_mj") === "1", pj: ck("arc_pj") || lsGet("bib_pj") || "", nom: ck("arc_pjnom") || ""};
-const vue = () => S.mj ? "mj" : S.pj ? "joueur" : "visiteur";
+const S = {mj: ck("arc_mj") === "1", pj: ck("arc_pj") || lsGet("bib_pj") || "", nom: ck("arc_pjnom") || "", jeton: ck("arc_table"), compte: null};
+const vue = () => S.mj ? "mj" : S.pj || S.jeton ? "joueur" : "visiteur";
+const nomAffiche = () => S.nom || (S.compte && S.compte.pseudo) || "";
+
+/* ---------- compte de la Table (cookie arc_table, partagé avec table.table-arcanes.party) ---------- */
+async function appelTable(chemin, corps) {
+  const r = await fetch(TABLE + chemin, {method: corps === undefined ? "GET" : "POST", headers: Object.assign(corps === undefined ? {} : {"content-type": "application/json"}, S.jeton ? {authorization: "Bearer " + S.jeton} : {}), body: corps === undefined ? undefined : JSON.stringify(corps)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erreur || "Erreur " + r.status); e.statut = r.status; throw e; }
+  return j;
+}
+async function lireCompte() {
+  if (!S.jeton) return;
+  try { S.compte = await appelTable("api/moi"); }
+  catch (e) { if (e.statut === 401) { S.jeton = ""; S.compte = null; setCk("arc_table", null); } }
+  rendreVue();
+}
 
 (function lireAdresse() {
   const u = new URL(location.href);
@@ -177,8 +193,9 @@ function rendreVue() {
   const v = vue(), mj = v === "mj", pj = v === "joueur";
   const who = $("#who");
   who.className = "who" + (mj ? " mj" : pj ? "" : " vis");
-  who.innerHTML = mj ? "<i>M</i>Maître du jeu" : pj ? `<i>${esc((S.nom || "?")[0].toUpperCase())}</i>${esc(S.nom || "Joueur")}` : "<i>?</i>Visiteur";
-  who.title = mj ? "Quitter le mode MJ" : pj ? "Changer de personnage" : "Coller mon lien de joueur";
+  const nom = nomAffiche();
+  who.innerHTML = mj ? "<i>M</i>Maître du jeu" : pj ? `<i>${esc((nom || "?")[0].toUpperCase())}</i>${esc(nom || "Joueur")}` : "<i>?</i>Visiteur";
+  who.title = mj ? "Quitter le mode MJ" : S.jeton ? "Mon compte de la Table" : pj ? "Changer de personnage" : "Me connecter";
   $("#footMj").innerHTML = mj ? '<button type="button" id="sortirMj">Quitter le mode MJ</button>' : '<button type="button" id="entrerMj">Mode MJ</button>';
   $("#paste").classList.toggle("hide", v !== "visiteur" && !$("#paste").dataset.force);
   $("#mjb").classList.toggle("hide", !mj);
@@ -225,7 +242,7 @@ async function charger() {
 try { KV = JSON.parse(lsGet("portail_kv") || "null"); } catch (e) {}
 try { const c = JSON.parse(lsGet("portail_cache") || "null"); if (c && c.outils) D = c; } catch (e) {}
 if (!D) D = modele([], [], []);
-appliquerKv(); rendreAlmanach(); rendreVue(); charger(); nommer();
+appliquerKv(); rendreAlmanach(); rendreVue(); charger(); nommer(); lireCompte();
 setInterval(charger, 5 * 60 * 1000);
 
 /* ---------- thème ---------- */
@@ -251,10 +268,43 @@ $("#paste").addEventListener("submit", e => {
   $("#pasteErr").classList.add("hide"); delete $("#paste").dataset.force; $("#lien").value = "";
   reconnaitre(cle); rendreVue();
 });
+function montrerLien() { $("#paste").dataset.force = "1"; $("#paste").classList.remove("hide"); $("#lien").focus(); }
 $("#who").addEventListener("click", () => {
   if (S.mj) { sortirMj(); return; }
-  $("#paste").dataset.force = "1"; $("#paste").classList.remove("hide"); $("#lien").focus();
+  if (S.pj && !S.jeton) { montrerLien(); return; }
+  ouvrirCnx();
 });
+
+/* ---------- connexion avec le compte de la Table ---------- */
+function ouvrirCnx() {
+  $("#cnxErr").classList.add("hide");
+  $("#cnxIn").classList.toggle("hide", !!S.jeton); $("#cnxOut").classList.toggle("hide", !S.jeton);
+  $("#cnxQui").textContent = S.jeton ? `Connecté à la Table${S.compte ? " : " + S.compte.pseudo : ""}.` : "";
+  $("#cnxM").value = "";
+  $("#cnxOv").classList.add("open");
+  (S.jeton ? $("#cnxSortir") : $("#cnxP")).focus();
+}
+function erreurCnx(t) { $("#cnxErr").textContent = t; $("#cnxErr").classList.remove("hide"); }
+$("#cnxF").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#cnxErr").classList.add("hide"); $("#cnxOk").disabled = true;
+  try {
+    const r = await appelTable("api/connexion", {pseudo: $("#cnxP").value.trim(), motDePasse: $("#cnxM").value});
+    S.jeton = r.jeton; S.compte = r.moi; setCk("arc_table", r.jeton, 365);
+    $("#cnxOv").classList.remove("open"); $("#cnxM").value = "";
+    rendreVue(); toast(`Bienvenue, ${r.moi.pseudo}.`);
+  } catch (er) {
+    erreurCnx(er.statut ? er.message : "La Table ne répond pas. Réessaie dans un instant.");
+    $("#cnxM").select();
+  } finally { $("#cnxOk").disabled = false; }
+});
+$("#cnxSortir").addEventListener("click", async () => {
+  try { await appelTable("api/deconnexion", {}); } catch (e) { /* session déjà fermée : on oublie le jeton quand même */ }
+  S.jeton = ""; S.compte = null; setCk("arc_table", null);
+  $("#cnxOv").classList.remove("open"); rendreVue();
+});
+$("#cnxLien").addEventListener("click", () => { $("#cnxOv").classList.remove("open"); montrerLien(); });
+document.addEventListener("click", e => { if (e.target.id === "cnxOv") e.target.classList.remove("open"); });
 
 /* ---------- mode MJ ---------- */
 async function empreinte(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
@@ -369,5 +419,5 @@ document.addEventListener("click", e => {
 });
 ["#dAn", "#dLune", "#dJour"].forEach(id => $(id).addEventListener("input", apercuDate));
 
-window.portailDiag = () => ({version: "2026-11-30c", vue: vue(), pj: !!S.pj, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
+window.portailDiag = () => ({version: "2026-12-10a", vue: vue(), pj: !!S.pj, compteTable: S.compte && S.compte.pseudo, nom: S.nom, date: D && D.date, outils: D && D.outils.map(o => o.id + (o.ok ? "" : " (bientôt)")), domaineCookie: DOM || "(hôte seul)"});
 })();
