@@ -893,6 +893,13 @@ function rendreCartes(id) {
   f.addEventListener("load", () => { try { f.contentWindow.postMessage({carte: "articles", noms: D.articles.filter(visible).flatMap(a => [a.titre, ...a.alias])}, "*"); } catch (e) {} });
 }
 
+/* ---------- magie : l'Atlas (domaines, écoles, académies, cursus et sorts, lus dans le Codex) ---------- */
+function rendreMagie() {
+  menuActif("magie"); titrePage("Magie");
+  vue().innerHTML = `<div class="carte-page"><iframe id="magie-cadre" class="plan-cadre" title="Atlas de la magie" src="magie/index.html${mjActif() ? "?mj" : ""}"></iframe></div>`;
+  const f = $("#magie-cadre"); f.style.height = Math.max(600, window.innerHeight - f.getBoundingClientRect().top - window.scrollY) + "px";
+}
+
 /* ---------- carte de l'île ---------- */
 let CARTE_PRETE = false, CARTE_ATTENTE = null;
 function rendreCarte(nom) {
@@ -1125,6 +1132,7 @@ function route() {
   else if (p === "b" && window.BIB) window.BIB.route(arg);
   else if (p === "carte") rendreCarte(arg);
   else if (p === "cartes") rendreCartes(arg);
+  else if (p === "magie") rendreMagie();
   else if (p === "armorial" && window.MAISONS) window.MAISONS.armorial();
   else if (p.split("?")[0] === "personnage" && window.PERSONNAGE) window.PERSONNAGE.page();
   else if (p.split("?")[0] === "atelier" && window.MAISONS) window.MAISONS.atelier();
