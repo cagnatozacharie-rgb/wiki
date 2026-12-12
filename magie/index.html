@@ -187,6 +187,14 @@ const garder=()=>{try{localStorage.setItem('atlas-filtres',JSON.stringify({...f,
 const domDe=e=>(ecoles.find(x=>x.n===e)||{}).d||'';
 const V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const coulE=e=>COUL[e]||'#888';
+// Lisibilité : jamais de texte jaune ; sur un aplat, encre claire ou foncée selon le contraste.
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const lum=h=>{const v=rgb(h).map(c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const contraste=(a,b)=>{const x=lum(a)+.05,y=lum(b)+.05;return Math.max(x,y)/Math.min(x,y)};
+const sur=c=>contraste(c,'#ffffff')>=contraste(c,'#2b2722')?'#ffffff':'#2b2722';
+const teinte=h=>{const[r,g,b]=rgb(h).map(x=>x/255),M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;if(!d)return -1;let t=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;return(t*60+360)%360};
+const hex=a=>'#'+a.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
+const titre=c=>{const fond=V('--page'),t=teinte(c);if(t>=35&&t<=70)return V('--encre');const vers=lum(fond)>.4?0:255;let k=0,x=c;while(contraste(x,fond)<4.5&&k<1){k+=.1;x=hex(rgb(c).map(v=>v+(vers-v)*k))}return x};
 
 function tableau(p){const v=p?.values||p?.content?.values||[];return v}
 function lire(vals){const h=vals[0]||[];return vals.slice(1).filter(r=>r[0]).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').toString().trim()])))}
@@ -215,14 +223,14 @@ function dessiner(){
     const[st,sp]=LAY[i];if(sp<.004)return;const gap=Math.min(.02,sp*.1);
     const a0=st+gap,a1=st+sp-gap,dim=f.dom&&f.dom!==o.d.n;
     parts.push(`<path class="seg" data-dom="${esc(o.d.n)}" d="${arc(70,150,a0,a1)}" fill="${o.d.c}" opacity="${dim?.25:1}"/>`);
-    if(!zoom)parts.push(lab(112,(a0+a1)/2,o.d.n,'#fff',17));else{for(const q of[0,1,2,3])parts.push(lab(112,a0+(q+.5)*(a1-a0)/4,o.d.n,'#ffffffd0',15))}
+    if(!zoom)parts.push(lab(112,(a0+a1)/2,o.d.n,sur(o.d.c),17));else{for(const q of[0,1,2,3])parts.push(lab(112,a0+(q+.5)*(a1-a0)/4,o.d.n,sur(o.d.c)+'d0',15))}
     const n=o.ec.length||1,w=(a1-a0)/n;
     o.ec.forEach((e,j)=>{const b0=a0+j*w+.008,b1=a0+(j+1)*w-.008;const nb=sorts.filter(s=>s['École']===e.n).length;
       const on=f.ec===e.n,dimE=(f.ec&&!on)||dim;const m=(b0+b1)/2;
       parts.push(`<path class="seg" data-ec="${esc(e.n)}" d="${arc(156,222,b0,b1)}" fill="${coulE(e.n)}" opacity="${dimE?.25:1}" stroke="${on?V('--rouge'):'none'}" stroke-width="3"/>`);
       {const x=189*Math.sin(m),y=-189*Math.cos(m);
-       parts.push(`<text x="${x.toFixed(1)}" y="${(y-7).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="12">${esc(e.n.length>10?e.n.slice(0,9)+'.':e.n)}</text>`);
-       parts.push(`<text x="${x.toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#ffffffd0" font-size="11">${nb}</text>`);}
+       parts.push(`<text x="${x.toFixed(1)}" y="${(y-7).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${sur(coulE(e.n))}" font-size="12">${esc(e.n.length>10?e.n.slice(0,9)+'.':e.n)}</text>`);
+       parts.push(`<text x="${x.toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${sur(coulE(e.n))}d0" font-size="11">${nb}</text>`);}
       // Académies de l'école : anneau extérieur, un segment chacune (plein = canon, pâle et pointillé = proposée)
       const la=ACA[e.n]||[];
       if(!la.length){parts.push(`<path d="${arc(228,345,b0,b1)}" fill="none" stroke="${V('--filet')}" stroke-dasharray="4 4" opacity="${dimE?.4:1}"/>`);
@@ -232,14 +240,14 @@ function dessiner(){
       la.forEach((a,q)=>{const c0=b0+q*wa+.004,c1=b0+(q+1)*wa-.004,ma=(c0+c1)/2;const sel=f.aca===a.n,dimA=(f.aca&&!sel)||(f.ec&&f.ec!==e.n)||dim;
         parts.push(`<path class="seg" data-aca="${esc(a.n)}" d="${arc(228,345,c0,c1)}" fill="${coulE(e.n)}" fill-opacity="${a.c?.95:.35}" opacity="${dimA?.25:1}" stroke="${sel?V('--rouge'):a.c?'none':coulE(e.n)}" stroke-width="${sel?3:1.2}" ${a.c?'':'stroke-dasharray="5 3"'}/>`);
         const deg=ma*180/Math.PI,rot=ma>Math.PI?deg+90:deg-90,x=286*Math.sin(ma),y=-286*Math.cos(ma);
-        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="${(c1-c0)*286>60?13:10.5}">${esc(a.court||a.n)}</text>`);
+        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${sur(coulE(e.n))}" font-size="${(c1-c0)*286>60?13:10.5}">${esc(a.court||a.n)}</text>`);
         // Spécialités de l'académie : 4e anneau ; plus vif quand ses sorts uniques sont écrits
         const ls=CURSUS[a.n]?[GEN,...CURSUS[a.n].sp]:[],ks=ls.length;if(!ks)return;const ws=(c1-c0)/ks;
         ls.forEach((sp,z)=>{const d0=c0+z*ws+.003,d1=c0+(z+1)*ws-.003,md=(d0+d1)/2,cle=a.n+'|'+sp,selS=f.spe===cle;
           const nbS=sp===GEN?(GRADE[a.n]?1:0):sortsDeSpe(a.n,sp).length,dimS=(f.spe&&!selS)||(f.aca&&f.aca!==a.n)||(f.ec&&f.ec!==e.n)||dim;
           parts.push(`<path class="seg" data-spe="${esc(cle)}" d="${arc(352,470,d0,d1)}" fill="${coulE(e.n)}" fill-opacity="${nbS?.85:.18}" opacity="${dimS?.25:1}" stroke="${selS?V('--rouge'):coulE(e.n)}" stroke-width="${selS?3:.8}"/>`);
           const dg=md*180/Math.PI,rs=md>Math.PI?dg+90:dg-90,xs=411*Math.sin(md),ys=-411*Math.cos(md);
-          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?'#fff':V('--gris')}" font-size="${(d1-d0)*411>30?12:(d1-d0)*411>18?10.5:9}" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
+          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?sur(coulE(e.n)):V('--gris')}" font-size="${(d1-d0)*411>30?12:(d1-d0)*411>18?10.5:9}" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
     });
   });
   parts.push(zoom?`<g class="seg" data-retour="1"><circle r="62" fill="${V('--page')}" stroke="${V('--rouge')}"/>`+lab(14,0,'↺',V('--rouge'),22)+lab(16,Math.PI,'tout voir',V('--gris'),13)+'</g>':`<circle r="62" fill="${V('--page')}" stroke="${V('--filet')}"/>`+lab(0,0,tot+' sorts',V('--encre'),18).replace('y="-0.0"','y="0"'));
@@ -249,7 +257,7 @@ function dessiner(){
 function fiche(){
   const el=$('fiche');
   if(f.spe){const[an,sp]=f.spe.split('|');const a=acaDe(an);if(a&&sp===GEN){const c=CURSUS[an]||{},g=GRADE[an]||{};
-    el.innerHTML=`<h2 style="color:${coulE(a.e)};filter:brightness(1.5)">Cursus général</h2><p class="note">${esc(a.n)} · ${esc(a.e)}</p>
+    el.innerHTML=`<h2 style="color:${titre(coulE(a.e))}">Cursus général</h2><p class="note">${esc(a.n)} · ${esc(a.e)}</p>
     <p>${esc(c.g||'')}</p><p class="note" style="margin-top:8px">Pas de sorts propres : le cursus général fait monter en grade.</p>
     <p><b>Apprenti</b> : les sorts communs de l’école et la bibliothèque.</p>
     <p><b>Compagnon</b> : le trait, le privilège et l’obligation ci-dessous, et une spécialité au choix.</p>
@@ -257,26 +265,26 @@ function fiche(){
     ${g.t?`<p style="margin-top:10px"><b>Trait</b> : ${esc(g.t)}</p><p><b>Privilège</b> : ${esc(g.p)}</p><p><b>Obligation</b> : ${esc(g.o)}</p>`:''}
     <div class="ecoles"><button class="pastille" data-aca="${esc(a.n)}">← ${esc(a.n)}</button></div>`;return}
   if(a){const ls=sortsDeSpe(an,sp);
-    el.innerHTML=`<h2 style="color:${coulE(a.e)};filter:brightness(1.5)">${esc(sp)}</h2><p class="note">Spécialité · ${esc(a.n)} · ${esc(a.e)}</p>
+    el.innerHTML=`<h2 style="color:${titre(coulE(a.e))}">${esc(sp)}</h2><p class="note">Spécialité · ${esc(a.n)} · ${esc(a.e)}</p>
     <p>Sorts uniques : un par niveau, réservés aux mages de ce cursus.</p>
     <div style="display:grid;gap:6px;margin-top:10px">${NIV.map(n=>{const x=ls.find(o=>o.s.Niveau===n);return`<div style="display:flex;align-items:center;gap:10px"><span style="width:28px;font:600 18px Cinzel,serif;color:var(--acc)">${n}</span>${x?`<span class="phares" style="margin:0"><button data-ci="${x.i}">${esc(x.s.Nom)}</button></span>`:`<span class="note">à écrire</span>`}</div>`}).join('')}</div>
     <div class="ecoles"><button class="pastille" data-aca="${esc(a.n)}">← ${esc(a.n)}</button></div>`;return}}
   if(f.aca){const a=acaDe(f.aca);if(a){const idx=n=>sorts.findIndex(s=>s.Nom===n);
-    el.innerHTML=`<h2 style="color:${coulE(a.e)};filter:brightness(1.5)">${esc(a.n)}</h2><p class="note">${a.ordre?'Ordre qui sert aussi d’académie':'Académie'} · ${esc(a.e)}<span class="statut ${a.c?'canon':''}">${a.c?'canon':'proposée'}</span></p>
+    el.innerHTML=`<h2 style="color:${titre(coulE(a.e))}">${esc(a.n)}</h2><p class="note">${a.ordre?'Ordre qui sert aussi d’académie':'Académie'} · ${esc(a.e)}<span class="statut ${a.c?'canon':''}">${a.c?'canon':'proposée'}</span></p>
     <p><i>${esc(a.ph)}</i></p>${a.st?`<p><b>Style</b> : ${esc(a.st)}</p>`:''}${a.pl?`<p><b>Place</b> : ${esc(a.pl)}</p>`:''}
     ${CURSUS[a.n]?`<p style="margin-top:10px"><b>Cursus</b></p><div class="phares"><button data-spe="${esc(a.n+'|'+GEN)}"><i>Cursus général</i></button>${CURSUS[a.n].sp.map(x=>{const nb=sortsDeSpe(a.n,x).length;return`<button data-spe="${esc(a.n+'|'+x)}">${esc(x)}${nb?` · ${nb} sorts`:''}</button>`}).join('')}</div>`:''}
     ${a.s?`<p style="margin-top:12px"><b>Sorts phares</b></p><div class="phares">${a.s.map(n=>{const i=idx(n);return i<0?`<span>${esc(n)}</span>`:`<button data-i="${i}">${esc(n)}</button>`}).join('')}</div>`:''}
     <div class="ecoles"><button class="pastille" data-ec="${esc(a.e)}">← École ${esc(a.e)}</button></div>`;return}}
   if(f.ec){const e=ecoles.find(x=>x.n===f.ec)||{};const d=DOM.find(x=>x.n===e.d)||{};const ls=sorts.filter(s=>s['École']===f.ec);
     const parNiv=NIV.map(n=>ls.filter(s=>s.Niveau===n).length);const mx=Math.max(1,...parNiv);
-    el.innerHTML=`<h2 style="color:${coulE(f.ec)};filter:brightness(1.4)">${esc(f.ec)}</h2><p class="note">École du domaine ${esc(e.d)}</p>
+    el.innerHTML=`<h2 style="color:${titre(coulE(f.ec))}">${esc(f.ec)}</h2><p class="note">École du domaine ${esc(e.d)}</p>
     <dl class="kv"><dt>Stat d’école</dt><dd>${esc(e.stat)}</dd><dt>Source</dt><dd>${esc(e.src)}</dd>${e.regle?`<dt>Règle</dt><dd>${esc(e.regle)}</dd>`:''}${e.all?`<dt>Allégeance</dt><dd>${esc(e.all)}</dd>`:''}</dl>
     <p style="margin-top:14px"><b>${ls.length} sorts</b></p>
     ${NIV.map((n,i)=>`<div style="display:flex;align-items:center;gap:8px;font-size:14px"><span style="width:28px">${n}</span><span style="height:12px;border-radius:4px;background:${coulE(f.ec)};width:${parNiv[i]/mx*70}%"></span><span class="note">${parNiv[i]}</span></div>`).join('')}
     <p style="margin-top:14px"><b>Académies</b></p>${(ACA[f.ec]||[]).length?`<div class="ecoles">${ACA[f.ec].map(a=>`<button class="pastille" data-aca="${esc(a.n)}"><i style="background:${coulE(f.ec)};opacity:${a.c?1:.45}"></i>${esc(a.n)}${a.c?'':' (proposée)'}</button>`).join('')}</div>`:`<p class="note">${esc(SANS_ACA[f.ec]||'Aucune académie.')}</p>`}
     <div class="ecoles"><button class="pastille" data-dom="${esc(e.d)}">← Domaine ${esc(e.d)}</button></div>`;
   }else if(f.dom){const d=DOM.find(x=>x.n===f.dom);const ec=ecoles.filter(e=>e.d===f.dom);
-    el.innerHTML=`<h2 style="color:${d.c};filter:brightness(1.3)">${esc(d.n)}</h2><p><i>${esc(d.loi)}</i></p>
+    el.innerHTML=`<h2 style="color:${titre(d.c)}">${esc(d.n)}</h2><p><i>${esc(d.loi)}</i></p>
     <dl class="kv"><dt>Stat forte</dt><dd>${d.stat} (0 à +5)</dd><dt>Stat faible</dt><dd>${d.faible} (−2 à +2)</dd><dt>Mouvement</dt><dd>${d.mv}</dd><dt>Bonus</dt><dd>${d.bon}</dd><dt>Malus</dt><dd>${d.mal}</dd></dl>
     <div class="ecoles">${ec.map(e=>`<button class="pastille" data-ec="${esc(e.n)}"><i style="background:${coulE(e.n)}"></i>${esc(e.n)} · ${sorts.filter(s=>s['École']===e.n).length}</button>`).join('')}</div>`;
   }else{
@@ -298,7 +306,7 @@ function matrice(){
   const base=filtrees('mat-ignore').filter(()=>true);
   const pool=sorts.filter(s=>(!f.niv.size||f.niv.has(s.Niveau)));
   let mx=1;const cnt={};pool.forEach(s=>{const k=s['École']+'|'+s.Type;cnt[k]=(cnt[k]||0)+1;mx=Math.max(mx,cnt[k])});
-  $('mat').innerHTML=`<thead><tr><th></th>${types.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${ecs.map(e=>`<tr><th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${coulE(e.n)};margin-right:6px"></span>${esc(e.n)}</th>${types.map(t=>{const n=cnt[e.n+'|'+t]||0;const sel=f.ec===e.n&&f.type===t;return n?`<td data-ec="${esc(e.n)}" data-type="${esc(t)}" class="${sel?'sel':''}" style="background:color-mix(in srgb,${coulE(e.n)} ${20+n/mx*80}%,${V('--page')});color:${n/mx>.45?'#fff':V('--encre')}">${n}</td>`:'<td class="vide">0</td>'}).join('')}</tr>`).join('')}</tbody>`;
+  $('mat').innerHTML=`<thead><tr><th></th>${types.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${ecs.map(e=>`<tr><th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${coulE(e.n)};margin-right:6px"></span>${esc(e.n)}</th>${types.map(t=>{const n=cnt[e.n+'|'+t]||0;const sel=f.ec===e.n&&f.type===t;return n?`<td data-ec="${esc(e.n)}" data-type="${esc(t)}" class="${sel?'sel':''}" style="background:color-mix(in srgb,${coulE(e.n)} ${20+n/mx*80}%,${V('--page')});color:${n/mx>.45?sur(coulE(e.n)):V('--encre')}">${n}</td>`:'<td class="vide">0</td>'}).join('')}</tr>`).join('')}</tbody>`;
   void base;
 }
 
