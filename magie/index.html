@@ -5,15 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magie — Registre des Archives</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<script>(function(){function lit(){var t=null;try{t=parent.document.documentElement.dataset.theme}catch(e){}if(!t){var m=document.cookie.match(/(?:^|; )arc_theme=([^;]*)/);t=m?m[1]:null;try{t=t||localStorage.getItem("theme")}catch(e){}}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair";return t}
+document.documentElement.dataset.theme=lit();window.__theme=lit;})();</script>
 <style>
-:root{color-scheme:dark;--bg:#0f1220;--pan:#171b2e;--pan2:#1f2440;--ink:#ece8dc;--mut:#a9a6b8;--line:#2c3256;--acc:#e8c36a}
+:root{color-scheme:light;--bg:#e7e4de;--pan:#fbfaf8;--pan2:#f6f5f2;--ink:#2b2722;--mut:#7a746a;--line:#d6d2ca;--acc:#8a2a22;
+  --fond:#e7e4de;--page:#fbfaf8;--filet:#d6d2ca;--encre:#2b2722;--gris:#7a746a;--rouge:#8a2a22}
+:root[data-theme="sombre"]{color-scheme:dark;--bg:#15130f;--pan:#1e1b16;--pan2:#24211b;--ink:#e9e2d5;--mut:#a0978a;--line:#3b362e;--acc:#e0907b;
+  --fond:#15130f;--page:#1e1b16;--filet:#3b362e;--encre:#e9e2d5;--gris:#a0978a;--rouge:#e0907b}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,5vw,48px)}
-h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 'Source Serif 4',Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,'Trajan Pro',serif;font-weight:600;line-height:1.15;margin:0;letter-spacing:.04em}
+h1{font-size:clamp(26px,3.6vw,34px)}
+h2{font-size:clamp(19px,2.2vw,23px);margin-bottom:12px}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 #etat{color:var(--mut);font-size:14px;margin-top:6px}
@@ -26,9 +31,17 @@ h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
 .phares button{font:inherit;font-size:14px;background:var(--pan2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
 .phares span{font-size:14px;border:1px dashed var(--line);border-radius:999px;padding:6px 12px;color:var(--mut)}
 #rosace text{font-family:Inter,sans-serif;pointer-events:none}
+.repli{border-top:1px solid var(--line)}
+.repli>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:12px;padding:6px 0}
+.repli>summary::-webkit-details-marker{display:none}
+.repli>summary h2{margin:0}
+.repli>summary::before{content:"▸";color:var(--acc);font-size:15px;transition:transform .15s}
+.repli[open]>summary::before{transform:rotate(90deg)}
+.repli>summary .note{margin-left:auto}
+.repli[open]>summary{margin-bottom:12px}
 #rosace .seg{cursor:pointer;transition:opacity .15s}
 #rosace .seg:hover{opacity:.85}
-.fiche{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:20px}
+.fiche{background:var(--pan);border:1px solid var(--line);border-radius:4px;padding:22px 24px;box-shadow:0 1px 2px rgba(60,40,10,.06)}
 .fiche p{margin:.4em 0}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;margin-top:10px}
 .kv dt{color:var(--mut)}.kv dd{margin:0}
@@ -41,8 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .filtres input,.filtres select{font:inherit;font-size:16px;background:var(--pan2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
 .filtres input{flex:1 1 220px}
 .niv{display:flex;gap:6px}
-.niv button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:600 16px "Cormorant Garamond",serif;cursor:pointer}
-.niv button[aria-pressed=true]{background:var(--acc);color:#1a1404;border-color:var(--acc)}
+.niv button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:600 16px Cinzel,serif;cursor:pointer}
+.niv button[aria-pressed=true]{background:var(--acc);color:var(--pan);border-color:var(--acc)}
 #raz{background:none;border:0;color:var(--acc);font:inherit;cursor:pointer;min-height:44px;text-decoration:underline}
 #compte{color:var(--mut);font-size:14px}
 .scroll{overflow-x:auto}
@@ -61,7 +74,7 @@ table.mat{border-collapse:separate;border-spacing:3px;font-size:14px}
 .carte small{display:block;color:var(--mut);font-size:13px}
 .carte .res{display:inline-block;font-size:13px;color:var(--acc);margin-top:2px}
 dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:640px;width:calc(100% - 32px);padding:0}
-dialog::backdrop{background:#0008}
+dialog::backdrop{background:#0006}
 .dlg{padding:22px;border-top:6px solid var(--c)}
 .dlg h2{margin-bottom:4px}
 .dlg .sous{color:var(--mut);font-size:15px}
@@ -75,7 +88,7 @@ dialog::backdrop{background:#0008}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <h1>Atlas de la magie</h1>
+  <h1>Magie des Arcanes</h1>
   <div id="etat">Les Archives ouvrent leurs registres…</div>
   <div class="haut">
     <svg id="rosace" viewBox="-480 -480 960 960" role="img" aria-label="Rosace des domaines, des écoles, des académies et de leurs spécialités"></svg>
@@ -83,14 +96,14 @@ dialog::backdrop{background:#0008}
   </div>
 </div></header>
 
-<section class="band" style="background:#12162a"><div class="wrap">
-  <h2>Types de sorts par école</h2>
+<section class="band" style="padding-top:0;padding-bottom:8px"><div class="wrap"><details class="repli">
+  <summary><h2>Types de sorts par école</h2></summary>
   <p class="note">Chaque case compte les sorts d’une école pour un type (colonne « Type » du Codex). Cliquez une case pour filtrer la liste.</p>
   <div class="scroll"><table class="mat" id="mat"></table></div>
-</div></section>
+</details></div></section>
 
-<section class="band"><div class="wrap">
-  <h2>Les sorts</h2>
+<section class="band" style="padding-top:0"><div class="wrap"><details class="repli" id="repli-sorts">
+  <summary><h2>Les sorts</h2><span class="note" id="compte-repli"></span></summary>
   <div class="filtres">
     <input id="q" type="search" placeholder="Chercher un sort, un effet…" aria-label="Chercher">
     <div class="niv" id="niv"></div>
@@ -101,7 +114,7 @@ dialog::backdrop{background:#0008}
     <span id="compte"></span>
   </div>
   <div class="niveaux" id="liste"></div>
-</div></section>
+</details></div></section>
 
 <dialog id="dlg"></dialog>
 
@@ -122,42 +135,41 @@ const NIV=['I','II','III','IV','V'];
 const ACA={
  Abjuration:[
   {n:'Complexe Aegis',c:1,ph:'On y apprend le bouclier et le siège.',pl:'Les Maisons Vanys et Raenehra y envoient leurs héritiers.'},
-  {n:'Maison des Seuils',ph:'« Ce qui n’est pas nommé n’entre pas. » Elle protège des lieux, pas des personnes.',st:'Lents rituels de porte et d’enceinte.',s:['Cercle de Bannissement',"Sanctuaire d'Airain",'Glyphe Gardien',"Renvoi d'Entité"],pl:'Elle scelle les portes de la Citadelle, les caveaux des Maisons et les cellules de l’Inquisition.'},
-  {n:'Hospice du Baume',ph:'Protéger, c’est d’abord réparer : un bouclier arrive toujours trop tard.',st:'Purification, guérison et levée des maux.',s:['Baume d’Aegis','Bannissement des Maux','Onde Purificatrice','Absolution'],pl:'Soigneurs des quartiers du port et des armées ; le Complexe le juge trop modeste.'}],
+  {n:'Maison des Seuils',c:1,ph:'« Ce qui n’est pas nommé n’entre pas. » Elle protège des lieux, pas des personnes.',st:'Lents rituels de porte et d’enceinte.',s:['Cercle de Bannissement',"Sanctuaire d'Airain",'Glyphe Gardien',"Renvoi d'Entité"],pl:'Elle scelle les portes de la Citadelle, les caveaux des Maisons et les cellules de l’Inquisition.'},
+  {n:'Hospice du Baume',c:1,ph:'Protéger, c’est d’abord réparer : un bouclier arrive toujours trop tard.',st:'Purification, guérison et levée des maux.',s:['Baume d’Aegis','Bannissement des Maux','Onde Purificatrice','Absolution'],pl:'Soigneurs des quartiers du port et des armées ; le Complexe le juge trop modeste.'}],
  Divination:[
   {n:'Oraculum',c:1,ph:'L’école du silence, des présages et de la lecture des échardes.',pl:'Il arbitre quand deux visions se contredisent.'},
   {n:'Temple du Grand Serpent',court:'Temple du Serpent',c:1,ordre:1,ph:'« La divination est une écoute. » On repère où le réel est déjà instable dans le rêve du Serpent, et l’on reste volontairement flou.',st:'Prêtres des Marées (mages de Divination) et Veilleurs : chants de marée, marche dans les flots, apaisement d’une créature.',pl:'Il occupe toute sa péninsule ; beaucoup d’élèves viennent des villages côtiers.'},
-  {n:'Cabinet des Augures',court:'Augures',ph:'« Le futur proche est une arme. » On n’y lit que la seconde qui vient.',st:'Divination de combat et de duel.',s:['Pressentiment','Lecture du Coup Suivant','Esquive Prescrite','Faille Révélée'],pl:'Gardes du corps et seconds de duel des Maisons ; l’Oraculum les dit trop bavards.'}],
+  {n:'Cabinet des Augures',court:'Augures',c:1,ph:'« Le futur proche est une arme. » On n’y lit que la seconde qui vient.',st:'Divination de combat et de duel.',s:['Pressentiment','Lecture du Coup Suivant','Esquive Prescrite','Faille Révélée'],pl:'Gardes du corps et seconds de duel des Maisons ; l’Oraculum les dit trop bavards.'}],
  Enchantement:[
   {n:'Temple du Flux',c:1,ph:'Sentir l’humeur d’une salle avant de la changer, et garder les esprits.',pl:'Il signale lui-même ceux qui franchissent la ligne de la domination.'},
-  {n:'Conservatoire de l’Hémicycle',court:'Conservatoire',ph:'On ne charme pas une personne, on accorde une foule.',st:'La voix, le chant et l’éloquence plutôt que le regard.',s:['Chant de la Volonté','Hymne de Bataille','Encouragement','Voix des Dix-Neuf'],pl:'Il forme les orateurs du Sénat et les chefs de troupe ; l’Inquisition le soupçonne de peser sur les votes.'}],
+  {n:'Conservatoire de l’Hémicycle',court:'Conservatoire',c:1,ph:'On ne charme pas une personne, on accorde une foule.',st:'La voix, le chant et l’éloquence plutôt que le regard.',s:['Chant de la Volonté','Hymne de Bataille','Encouragement','Voix des Dix-Neuf'],pl:'Il forme les orateurs du Sénat et les chefs de troupe ; l’Inquisition le soupçonne de peser sur les votes.'}],
  Rituel:[
   {n:'Académie des runes',c:1,ph:'On y trace des années avant de lancer.',pl:'Elle garde la grammaire sigilique et fait passer les examens de tracé ; ordre : les Sigiliques.'},
-  {n:'Arpenteurs de la Loi',court:'Arpenteurs',ph:'« La loi se défend. »',st:'Rituel armé, sigiles tracés vite et en mouvement.',s:['Arsenal des Sigils',"Trait de l'Axiome",'Armurerie du Géomètre','Lances de la Loi Supérieure'],pl:'Chasseurs de mages du Chaos aux côtés de l’Inquisition.'},
-  {n:'Chancellerie des Sceaux',court:'Chancellerie',ph:'Une loi écrite tient les hommes mieux qu’un mur.',st:'Rituel juridique : contrats, serments, chartes scellées.',s:['Charte de la Couronne','Constitution de l’Empire','Loi de Restauration','Sceau de Correction'],pl:'Elle scelle les traités du Sénat, les dettes de la Banque et les alliances des Maisons.'}],
+  {n:'Arpenteurs de la Loi',court:'Arpenteurs',c:1,ph:'« La loi se défend. »',st:'Rituel armé, sigiles tracés vite et en mouvement.',s:['Arsenal des Sigils',"Trait de l'Axiome",'Armurerie du Géomètre','Lances de la Loi Supérieure'],pl:'Chasseurs de mages du Chaos aux côtés de l’Inquisition.'},
+  {n:'Chancellerie des Sceaux',court:'Chancellerie',c:1,ph:'Une loi écrite tient les hommes mieux qu’un mur.',st:'Rituel juridique : contrats, serments, chartes scellées.',s:['Charte de la Couronne','Constitution de l’Empire','Loi de Restauration','Sceau de Correction'],pl:'Elle scelle les traités du Sénat, les dettes de la Banque et les alliances des Maisons.'}],
  Illusion:[
   {n:'Cour des Illusions',c:1,ph:'On y joue avant d’y lancer des sorts.',pl:'Les Maisons engagent ses diplômés pour leurs fêtes et leurs intrigues.'},
-  {n:'Maison sans Enseigne',court:'Sans Enseigne',ph:'Une illusion réussie, personne ne la voit.',st:'Infiltration, déguisement, effacement.',s:['Robe Mimétique','Mille Visages','Déguisement Parfait','Voile du Groupe'],pl:'Ni façade ni registre public ; on la dit liée aux Araignées.'}],
+  {n:'Maison sans Enseigne',court:'Sans Enseigne',c:1,ph:'Une illusion réussie, personne ne la voit.',st:'Infiltration, déguisement, effacement.',s:['Robe Mimétique','Mille Visages','Déguisement Parfait','Voile du Groupe'],pl:'Ni façade ni registre public ; on la dit liée aux Araignées.'}],
  Transmutation:[
   {n:'Forges de Transmutation',court:'Forges',c:1,ph:'La réparation d’abord, puis les alliages et la magie mécanique ; le corps en dernier, avec prudence.',pl:'Mévod et Raenar y sont honorés.'},
-  {n:'Jardins de Mue',ph:'« Rien n’est obligé de rester ce qu’il est. » Le vivant plutôt que la matière morte.',st:'Chair, greffes et régénération.',s:['Chair Recousue','Régénération','Mue',"Peau d'Écorce",'Forme Primale'],pl:'Chirurgiens-mages très demandés, surveillés par l’Inquisition.'}],
+  {n:'Jardins de Mue',c:1,ph:'« Rien n’est obligé de rester ce qu’il est. » Le vivant plutôt que la matière morte.',st:'Chair, greffes et régénération.',s:['Chair Recousue','Régénération','Mue',"Peau d'Écorce",'Forme Primale'],pl:'Chirurgiens-mages très demandés, surveillés par l’Inquisition.'}],
  Conjuration:[
-  {n:'Académie des Arches',court:'Arches',ph:'« Rien n’est loin. » Un passage mal tenu tue plus sûrement qu’une lame.',st:'Portails, déplacements et passages par la Lisière.',s:['Porte Brève','Portail de Repli','Porte Dimensionnelle','Échange d’Allié'],pl:'L’école du Hall des Portails, qui y recrute ses Portailleurs et ses Gardiens des Flux.'},
-  {n:'Cercle des Liens',ph:'Une invocation est un contrat, pas un esclavage.',st:'Invocation de bêtes, de gardiens et d’Élémentaires Liés.',s:['Appel de la Meute','Gardien Planaire',"Invocation d'Élémentaire Lié Mineur",'Bouclier Appelé'],pl:'Il dresse les gardiens des Maisons et des entrepôts.'}],
+  {n:'Académie des Arches',court:'Arches',c:1,ph:'« Rien n’est loin. » Un passage mal tenu tue plus sûrement qu’une lame.',st:'Portails, déplacements et passages par la Lisière.',s:['Porte Brève','Portail de Repli','Porte Dimensionnelle','Échange d’Allié'],pl:'L’école du Hall des Portails, qui y recrute ses Portailleurs et ses Gardiens des Flux.'},
+  {n:'Cercle des Liens',c:1,ph:'Une invocation est un contrat, pas un esclavage.',st:'Invocation de bêtes, de gardiens et d’Élémentaires Liés.',s:['Appel de la Meute','Gardien Planaire',"Invocation d'Élémentaire Lié Mineur",'Bouclier Appelé'],pl:'Il dresse les gardiens des Maisons et des entrepôts.'}],
  Chronomancie:[
   {n:'Tour de l’Éon',c:1,ph:'Peu de sorts, beaucoup de théorie.',pl:'Seule académie de l’école. Elle garde les textes de Thaemor et les fragments classés noirs ; ordre : l’Observatoire Infini.'}],
  'Évocation':[
-  {n:'Le Triangle',ph:'« Ce qui brûle éclaire. » La puissance se mérite par la discipline du corps.',st:'Entraînement physique, canalisation en groupe autour de fournaises.',s:['Coup de Foudre','Tempête de Flammes','Onde de Choc','Lance de Foudre Pure'],pl:'Elle fournit le Conclave de l’Orage, les Forges impériales et les armées.'},
-  {n:'La Lanterne',ph:'L’énergie sert la cité, pas la guerre.',st:'Lumière, chaleur et protection des quartiers.',s:['Dôme de Lumière','Aurore','Flamme Vivifiante','Paroi de Flammes'],pl:'Elle éclaire les rues et garde les quais avec les Gardiens des Côtes.'}],
+  {n:'Le Triangle',c:1,ph:'« Ce qui brûle éclaire. » La puissance se mérite par la discipline du corps.',st:'Entraînement physique, canalisation en groupe autour de fournaises.',s:['Coup de Foudre','Tempête de Flammes','Onde de Choc','Lance de Foudre Pure'],pl:'Elle fournit le Conclave de l’Orage, les Forges impériales et les armées.'},
+  {n:'La Lanterne',c:1,ph:'L’énergie sert la cité, pas la guerre.',st:'Lumière, chaleur et protection des quartiers.',s:['Dôme de Lumière','Aurore','Flamme Vivifiante','Paroi de Flammes'],pl:'Elle éclaire les rues et garde les quais avec les Gardiens des Côtes.'}],
  'Nécromancie':[
   {n:'Sanctum Ancestral',c:1,ph:'Trouver l’énergie des morts, la porter en reliques, respecter les rites.',pl:'Il n’accepte que les élèves que l’Ordre des Nécrons lui confie.'},
-  {n:'Le Reliquaire',ph:'« La mort se porte. » L’objet plutôt que le rite.',st:'Fabrication et soin des reliques.',s:['Chant des Reliques','Relique de Carnomancien','Main du Reliquaire','Sanctuaire des Reliques'],pl:'Dans l’Ordre ; il équipe les Gardiens Sépulcraux et les Prêtres des Cendres.'}]};
+  {n:'Le Reliquaire',c:1,ph:'« La mort se porte. » L’objet plutôt que le rite.',st:'Fabrication et soin des reliques.',s:['Chant des Reliques','Relique de Carnomancien','Main du Reliquaire','Sanctuaire des Reliques'],pl:'Dans l’Ordre ; il équipe les Gardiens Sépulcraux et les Prêtres des Cendres.'}]};
 // Grade de compagnon : trait, privilège et obligation (doc des académies, section « Grades et cursus général »).
 const GRADE={"Complexe Aegis": {"t": "Tant qu’il maintient un sort de Défense, le mage a +1 DEF.", "p": "Entrée dans les casernes et les forteresses de l’Empire, où il peut demander le gîte.", "o": "Répondre à l’appel de la Garde impériale quand une place est assiégée."}, "Maison des Seuils": {"t": "Le mage sent toute porte, tout glyphe et tout sceau magique à 9 m.", "p": "Les clés des caveaux scellés par la Maison ; on le paie pour sceller.", "o": "Ne jamais ouvrir un seuil scellé par un autre Portier sans l’accord de la Maison."}, "Hospice du Baume": {"t": "Ses sorts de Soin rendent 1 PV de plus par dé.", "p": "Soigné sans frais dans tout hospice ; respecté dans les quartiers du port.", "o": "Soigner quiconque le lui demande hors d’un combat, ami ou ennemi."}, "Oraculum": {"t": "Une fois par repos long, il relance un jet d’un sort d’Information.", "p": "Ses visions sont reçues comme témoignage devant les tribunaux.", "o": "Déclarer à l’Oraculum toute vision qui touche l’Empire ; ne jamais vendre un présage."}, "Temple du Grand Serpent": {"t": "Il a l’avantage aux sauvegardes contre toute Divination qui le vise.", "p": "Hospitalité dans les villages côtiers et passage gratuit sur les navires du Temple.", "o": "Rester flou : ne jamais donner de prophétie précise hors du Temple."}, "Cabinet des Augures": {"t": "+2 à l’initiative.", "p": "Les Maisons l’engagent comme second ou garde, et il entre armé chez elles.", "o": "Secret absolu sur ses employeurs."}, "Temple du Flux": {"t": "En entrant dans une salle, il sent l’humeur qui y domine : calme, peur, colère ou mensonge.", "p": "Entendu comme médiateur dans les querelles de quartier.", "o": "Déclarer au Temple tout charme posé sur un membre d’une Maison."}, "Conservatoire de l’Hémicycle": {"t": "Ses sorts qui demandent la voix ont une portée doublée.", "p": "Il peut parler dans les assemblées de quartier et servir de voix au Sénat.", "o": "Chanter ou parler aux cérémonies impériales quand on le convoque."}, "Académie des runes": {"t": "Une fois par repos court, un sort tracé à l’avance (10 minutes) se lance par une action bonus.", "p": "Il fait passer les examens de tracé ; son avis sigilique fait autorité.", "o": "Ne jamais enseigner la grammaire sigilique hors de l’Académie."}, "Arpenteurs de la Loi": {"t": "Il peut se déplacer de 3 m pendant qu’il lance un sort de Rituel, sans le gâcher.", "p": "Droit de poursuivre un mage du Chaos dans tout domaine, aux côtés de l’Inquisition.", "o": "Signaler tout usage du Chaos qu’il découvre."}, "Chancellerie des Sceaux": {"t": "Ses rituels qui ont une durée durent deux fois plus longtemps.", "p": "Son sceau fait foi devant la Banque et le Sénat.", "o": "Ne jamais sceller un acte où il a un intérêt."}, "Cour des Illusions": {"t": "Il a l’avantage pour tromper ou se déguiser quand il joue un rôle préparé.", "p": "Les Maisons l’engagent pour leurs fêtes ; il a accès à leurs salons.", "o": "Taire tout secret appris en servant une Maison."}, "Maison sans Enseigne": {"t": "Les sorts qui cherchent sa trace ou ses sorts passés ont le désavantage.", "p": "Un réseau de caches dans la cité.", "o": "Rendre un service sans poser de question quand la Maison le demande."}, "Forges de Transmutation": {"t": "Il répare un objet non magique en 1 minute ; ses transmutations d’objets durent deux fois plus longtemps.", "p": "Ateliers et matériaux des Forges au prix des artisans.", "o": "Un ouvrage par saison pour les Forges."}, "Jardins de Mue": {"t": "D’un regard, il sait si une créature a été transformée, et par quelle école.", "p": "Droit de cueillir dans les Jardins ; on lui confie les mutations à soigner.", "o": "Rapporter aux Jardins toute mutation du Chaos qu’il croise."}, "Académie des Arches": {"t": "Il sent un portail ou la Lisière à 18 m et a l’avantage aux sauvegardes contre leurs effets.", "p": "Il peut emprunter les arches fixes de l’Académie.", "o": "Refermer tout passage qu’il ouvre et l’inscrire au registre."}, "Cercle des Liens": {"t": "Ses créatures invoquées ont +1 aux attaques et aux sauvegardes.", "p": "Il peut garder une créature liée enregistrée, que la loi protège.", "o": "Il répond des dégâts que causent ses invocations."}, "Tour de l’Éon": {"t": "Une fois par repos long, il se rappelle exactement une scène qu’il a vue.", "p": "Il lit les textes de Thaemor dans la Tour.", "o": "Ne lancer aucun sort de Chronomancie sur l’histoire de l’Empire sans l’accord de la Tour."}, "Le Triangle": {"t": "Quand deux mages du Triangle frappent la même cible dans le même round, le second ajoute 1d6 aux dégâts.", "p": "Rang d’officier dans les troupes de l’Empire.", "o": "Servir quand l’Empire appelle aux armes."}, "La Lanterne": {"t": "Ses sorts de feu ou de lumière ne blessent jamais les alliés pris dans la zone.", "p": "Salaire de la cité pour garder les feux, et accès aux toits et aux quais.", "o": "Ne jamais tourner son feu contre les citoyens."}, "Sanctum Ancestral": {"t": "Une fois par repos, utiliser une relique lui coûte 1 Saturation de moins.", "p": "Accès aux nécropoles et aux rites ; l’Ordre des Nécrons le reconnaît.", "o": "Obéir à l’Ordre des Nécrons et taire ses rites."}, "Le Reliquaire": {"t": "Il peut porter une relique active de plus que la règle ne le permet.", "p": "Il entretient les reliques des Maisons et a accès à leurs trésors.", "o": "Rapporter au Reliquaire toute relique qu’il trouve."}};
 // Cursus général et spécialités de chaque académie (même document, section « Cursus et spécialités »).
 const CURSUS={"Complexe Aegis": {"g": "Boucliers personnels, sauvegardes, tenir sous les coups.", "sp": ["Rempart", "Escorte", "Brise-sort"]}, "Maison des Seuils": {"g": "Nommer, tracer une enceinte, sceller.", "sp": ["Portiers", "Bannisseurs", "Geôliers"]}, "Hospice du Baume": {"g": "Soins simples et purification.", "sp": ["Soigneurs du port", "Chirurgiens d’armée", "Leveurs de maux"]}, "Oraculum": {"g": "Le silence, puis les présages, les songes, les miroirs et les cartes.", "sp": ["Lecteurs d’échardes", "Songeurs", "Arbitres"]}, "Temple du Grand Serpent": {"g": "La doctrine de l’écoute et le rêve du Serpent.", "sp": ["Prêtres des Marées", "Veilleurs", "Gardiens de Résonance"]}, "Cabinet des Augures": {"g": "Lire la seconde qui vient.", "sp": ["Seconds de duel", "Gardes du corps", "Tacticiens"]}, "Temple du Flux": {"g": "Sentir l’humeur d’une salle ; apaisement, persuasion, peur et confiance.", "sp": ["Apaiseurs", "Gardiens de l’esprit", "Interrogateurs"]}, "Conservatoire de l’Hémicycle": {"g": "La voix, le souffle et l’éloquence.", "sp": ["Orateurs", "Chantres de guerre", "Chœurs"]}, "Académie des runes": {"g": "Le tracé, des années durant, et la grammaire sigilique.", "sp": ["Contre-sorciers", "Législateurs", "Gardiens des fêlures"]}, "Arpenteurs de la Loi": {"g": "Tracer vite et en mouvement.", "sp": ["Lames", "Chasseurs", "Coureurs de cercles"]}, "Chancellerie des Sceaux": {"g": "Écrire une loi et la sceller.", "sp": ["Notaires", "Diplomates", "Archivistes des chartes"]}, "Cour des Illusions": {"g": "Le jeu d’acteur, puis l’illusion visuelle et sonore.", "sp": ["Décorateurs", "Masques", "Leurres"]}, "Maison sans Enseigne": {"g": "Disparaître, ne laisser aucune trace.", "sp": ["Visages", "Effaceurs", "Faussaires"]}, "Forges de Transmutation": {"g": "La réparation, puis les alliages.", "sp": ["Alliagistes", "Mécaniciens", "Façonneurs du corps"]}, "Jardins de Mue": {"g": "Lire la forme intérieure du vivant.", "sp": ["Chirurgiens", "Greffeurs", "Formes"]}, "Académie des Arches": {"g": "La Lisière, ouvrir et refermer un passage sans danger.", "sp": ["Portailleurs", "Gardiens des Flux", "Éclaireurs"]}, "Cercle des Liens": {"g": "Appeler, négocier, renvoyer.", "sp": ["Dresseurs", "Gardiens", "Lieurs d’éléments"]}, "Tour de l’Éon": {"g": "La théorie de l’Ordre, dont le temps est un axe, et les textes de Thaemor.", "sp": ["Tacticiens du temps", "Mémorialistes", "Théoriciens"]}, "Le Triangle": {"g": "La discipline du corps et la canalisation en groupe.", "sp": ["Foudre", "Flamme", "Force"]}, "La Lanterne": {"g": "La lumière et la chaleur au service de la cité.", "sp": ["Allumeurs", "Gardiens des quais", "Flammes de soin"]}, "Sanctum Ancestral": {"g": "Trouver l’énergie des morts, la porter en reliques, respecter les rites.", "sp": ["Prêtres des Cendres", "Gardiens Sépulcraux", "Clergé"]}, "Le Reliquaire": {"g": "Fabriquer et entretenir une relique.", "sp": ["Reliquaires de combat", "Gardiens des reliques", "Chantres"]}};
 const MJ=/[?&]mj\b/.test(location.search);
-if(!MJ)for(const k in ACA)ACA[k]=ACA[k].filter(x=>x.c);
 const SANS_ACA={Chaos:'Aucune académie : le Chaos est une magie illégale.',Ombres:'Aucune académie : l’école a disparu des Arcanes.'};
 if(!MJ)delete SANS_ACA.Ombres;
 const acaDe=n=>{for(const[e,l]of Object.entries(ACA)){const a=l.find(x=>x.n===n);if(a)return{...a,e}}return null};
@@ -173,6 +185,7 @@ const f={dom:'',ec:'',aca:'',spe:'',niv:new Set(),type:'',tag:'',acces:'',q:''};
 try{const s=JSON.parse(localStorage.getItem('atlas-filtres')||'null');if(s){Object.assign(f,s,{niv:new Set(s.niv||[])})}}catch(e){}
 const garder=()=>{try{localStorage.setItem('atlas-filtres',JSON.stringify({...f,niv:[...f.niv]}))}catch(e){}};
 const domDe=e=>(ecoles.find(x=>x.n===e)||{}).d||'';
+const V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const coulE=e=>COUL[e]||'#888';
 
 function tableau(p){const v=p?.values||p?.content?.values||[];return v}
@@ -191,30 +204,30 @@ function rosace(){
     const n=o.ec.length||1,w=(a1-a0)/n;
     o.ec.forEach((e,j)=>{const b0=a0+j*w+.008,b1=a0+(j+1)*w-.008;const nb=sorts.filter(s=>s['École']===e.n).length;
       const on=f.ec===e.n,dimE=(f.ec&&!on)||dim;const m=(b0+b1)/2;
-      parts.push(`<path class="seg" data-ec="${esc(e.n)}" d="${arc(156,222,b0,b1)}" fill="${coulE(e.n)}" opacity="${dimE?.25:1}" stroke="${on?'#e8c36a':'none'}" stroke-width="3"/>`);
+      parts.push(`<path class="seg" data-ec="${esc(e.n)}" d="${arc(156,222,b0,b1)}" fill="${coulE(e.n)}" opacity="${dimE?.25:1}" stroke="${on?V('--rouge'):'none'}" stroke-width="3"/>`);
       {const x=189*Math.sin(m),y=-189*Math.cos(m);
        parts.push(`<text x="${x.toFixed(1)}" y="${(y-7).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="12">${esc(e.n.length>10?e.n.slice(0,9)+'.':e.n)}</text>`);
-       parts.push(`<text x="${x.toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#ffffffb0" font-size="11">${nb}</text>`);}
+       parts.push(`<text x="${x.toFixed(1)}" y="${(y+9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#ffffffd0" font-size="11">${nb}</text>`);}
       // Académies de l'école : anneau extérieur, un segment chacune (plein = canon, pâle et pointillé = proposée)
       const la=ACA[e.n]||[];
-      if(!la.length){parts.push(`<path d="${arc(228,345,b0,b1)}" fill="none" stroke="#2c3256" stroke-dasharray="4 4" opacity="${dimE?.4:1}"/>`);
+      if(!la.length){parts.push(`<path d="${arc(228,345,b0,b1)}" fill="none" stroke="${V('--filet')}" stroke-dasharray="4 4" opacity="${dimE?.4:1}"/>`);
         const deg=m*180/Math.PI,rot=m>Math.PI?deg+90:deg-90,x=286*Math.sin(m),y=-286*Math.cos(m);
-        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="#a9a6b8" font-size="10.5" font-style="italic">${e.n==='Chaos'?'magie illégale':'aucune académie'}</text>`);return}
+        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${V('--gris')}" font-size="10.5" font-style="italic">${e.n==='Chaos'?'magie illégale':'aucune académie'}</text>`);return}
       const k=la.length,wa=(b1-b0)/k;
       la.forEach((a,q)=>{const c0=b0+q*wa+.004,c1=b0+(q+1)*wa-.004,ma=(c0+c1)/2;const sel=f.aca===a.n,dimA=(f.aca&&!sel)||(f.ec&&f.ec!==e.n)||dim;
-        parts.push(`<path class="seg" data-aca="${esc(a.n)}" d="${arc(228,345,c0,c1)}" fill="${coulE(e.n)}" fill-opacity="${a.c?.95:.35}" opacity="${dimA?.25:1}" stroke="${sel?'#e8c36a':a.c?'none':coulE(e.n)}" stroke-width="${sel?3:1.2}" ${a.c?'':'stroke-dasharray="5 3"'}/>`);
+        parts.push(`<path class="seg" data-aca="${esc(a.n)}" d="${arc(228,345,c0,c1)}" fill="${coulE(e.n)}" fill-opacity="${a.c?.95:.35}" opacity="${dimA?.25:1}" stroke="${sel?V('--rouge'):a.c?'none':coulE(e.n)}" stroke-width="${sel?3:1.2}" ${a.c?'':'stroke-dasharray="5 3"'}/>`);
         const deg=ma*180/Math.PI,rot=ma>Math.PI?deg+90:deg-90,x=286*Math.sin(ma),y=-286*Math.cos(ma);
         parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="10.5">${esc(a.court||a.n)}</text>`);
         // Spécialités de l'académie : 4e anneau ; plus vif quand ses sorts uniques sont écrits
         const ls=CURSUS[a.n]?[GEN,...CURSUS[a.n].sp]:[],ks=ls.length;if(!ks)return;const ws=(c1-c0)/ks;
         ls.forEach((sp,z)=>{const d0=c0+z*ws+.003,d1=c0+(z+1)*ws-.003,md=(d0+d1)/2,cle=a.n+'|'+sp,selS=f.spe===cle;
           const nbS=sp===GEN?(GRADE[a.n]?1:0):sortsDeSpe(a.n,sp).length,dimS=(f.spe&&!selS)||(f.aca&&f.aca!==a.n)||(f.ec&&f.ec!==e.n)||dim;
-          parts.push(`<path class="seg" data-spe="${esc(cle)}" d="${arc(352,470,d0,d1)}" fill="${coulE(e.n)}" fill-opacity="${nbS?.85:.18}" opacity="${dimS?.25:1}" stroke="${selS?'#e8c36a':coulE(e.n)}" stroke-width="${selS?3:.8}"/>`);
+          parts.push(`<path class="seg" data-spe="${esc(cle)}" d="${arc(352,470,d0,d1)}" fill="${coulE(e.n)}" fill-opacity="${nbS?.85:.18}" opacity="${dimS?.25:1}" stroke="${selS?V('--rouge'):coulE(e.n)}" stroke-width="${selS?3:.8}"/>`);
           const dg=md*180/Math.PI,rs=md>Math.PI?dg+90:dg-90,xs=411*Math.sin(md),ys=-411*Math.cos(md);
-          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?'#fff':'#ffffffa0'}" font-size="9" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
+          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?'#fff':V('--gris')}" font-size="9" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
     });
   });
-  parts.push(`<circle r="62" fill="#1f2440"/>`+lab(0,0,tot+' sorts','#ece8dc',18).replace('y="-0.0"','y="0"'));
+  parts.push(`<circle r="62" fill="${V('--page')}" stroke="${V('--filet')}"/>`+lab(0,0,tot+' sorts',V('--encre'),18).replace('y="-0.0"','y="0"'));
   svg.innerHTML=parts.join('');
 }
 
@@ -231,7 +244,7 @@ function fiche(){
   if(a){const ls=sortsDeSpe(an,sp);
     el.innerHTML=`<h2 style="color:${coulE(a.e)};filter:brightness(1.5)">${esc(sp)}</h2><p class="note">Spécialité · ${esc(a.n)} · ${esc(a.e)}</p>
     <p>Sorts uniques : un par niveau, réservés aux mages de ce cursus.</p>
-    <div style="display:grid;gap:6px;margin-top:10px">${NIV.map(n=>{const x=ls.find(o=>o.s.Niveau===n);return`<div style="display:flex;align-items:center;gap:10px"><span style="width:28px;font:600 18px 'Cormorant Garamond',serif;color:var(--acc)">${n}</span>${x?`<span class="phares" style="margin:0"><button data-ci="${x.i}">${esc(x.s.Nom)}</button></span>`:`<span class="note">à écrire</span>`}</div>`}).join('')}</div>
+    <div style="display:grid;gap:6px;margin-top:10px">${NIV.map(n=>{const x=ls.find(o=>o.s.Niveau===n);return`<div style="display:flex;align-items:center;gap:10px"><span style="width:28px;font:600 18px Cinzel,serif;color:var(--acc)">${n}</span>${x?`<span class="phares" style="margin:0"><button data-ci="${x.i}">${esc(x.s.Nom)}</button></span>`:`<span class="note">à écrire</span>`}</div>`}).join('')}</div>
     <div class="ecoles"><button class="pastille" data-aca="${esc(a.n)}">← ${esc(a.n)}</button></div>`;return}}
   if(f.aca){const a=acaDe(f.aca);if(a){const idx=n=>sorts.findIndex(s=>s.Nom===n);
     el.innerHTML=`<h2 style="color:${coulE(a.e)};filter:brightness(1.5)">${esc(a.n)}</h2><p class="note">${a.ordre?'Ordre qui sert aussi d’académie':'Académie'} · ${esc(a.e)}<span class="statut ${a.c?'canon':''}">${a.c?'canon':'proposée'}</span></p>
@@ -252,7 +265,7 @@ function fiche(){
     <dl class="kv"><dt>Stat forte</dt><dd>${d.stat} (0 à +5)</dd><dt>Stat faible</dt><dd>${d.faible} (−2 à +2)</dd><dt>Mouvement</dt><dd>${d.mv}</dd><dt>Bonus</dt><dd>${d.bon}</dd><dt>Malus</dt><dd>${d.mal}</dd></dl>
     <div class="ecoles">${ec.map(e=>`<button class="pastille" data-ec="${esc(e.n)}"><i style="background:${coulE(e.n)}"></i>${esc(e.n)} · ${sorts.filter(s=>s['École']===e.n).length}</button>`).join('')}</div>`;
   }else{
-    el.innerHTML=`<h2>Six domaines, ${MJ?'douze':'onze'} écoles</h2><p>Chaque mage porte une écharde, et chaque écharde porte la loi d’un domaine. Le domaine joue le rôle de la race, l’école celui de la classe.</p><p class="note">Cliquez un domaine (anneau intérieur), une école (anneau du milieu, avec son nombre de sorts) une académie (3e anneau${MJ?' : plein = canon, pâle et pointillé = proposée':''}) ou une spécialité (anneau extérieur ; ✦ = ses sorts uniques sont écrits).</p>
+    el.innerHTML=`<h2>Six domaines, ${MJ?'douze':'onze'} écoles</h2><p>Chaque mage porte une écharde, et chaque écharde porte la loi d’un domaine. Le domaine joue le rôle de la race, l’école celui de la classe.</p><p class="note">Cliquez un domaine (anneau intérieur), une école (anneau du milieu, avec son nombre de sorts) une académie (3e anneau) ou une spécialité (anneau extérieur ; ✦ = ses sorts uniques sont écrits).</p>
     <div class="ecoles">${DOM.map(d=>`<button class="pastille" data-dom="${d.n}"><i style="background:${d.c}"></i>${d.n}</button>`).join('')}</div>`;
   }
 }
@@ -270,7 +283,7 @@ function matrice(){
   const base=filtrees('mat-ignore').filter(()=>true);
   const pool=sorts.filter(s=>(!f.niv.size||f.niv.has(s.Niveau)));
   let mx=1;const cnt={};pool.forEach(s=>{const k=s['École']+'|'+s.Type;cnt[k]=(cnt[k]||0)+1;mx=Math.max(mx,cnt[k])});
-  $('mat').innerHTML=`<thead><tr><th></th>${types.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${ecs.map(e=>`<tr><th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${coulE(e.n)};margin-right:6px"></span>${esc(e.n)}</th>${types.map(t=>{const n=cnt[e.n+'|'+t]||0;const sel=f.ec===e.n&&f.type===t;return n?`<td data-ec="${esc(e.n)}" data-type="${esc(t)}" class="${sel?'sel':''}" style="background:color-mix(in srgb,${coulE(e.n)} ${20+n/mx*80}%,#171b2e);color:#fff">${n}</td>`:'<td class="vide">0</td>'}).join('')}</tr>`).join('')}</tbody>`;
+  $('mat').innerHTML=`<thead><tr><th></th>${types.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${ecs.map(e=>`<tr><th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${coulE(e.n)};margin-right:6px"></span>${esc(e.n)}</th>${types.map(t=>{const n=cnt[e.n+'|'+t]||0;const sel=f.ec===e.n&&f.type===t;return n?`<td data-ec="${esc(e.n)}" data-type="${esc(t)}" class="${sel?'sel':''}" style="background:color-mix(in srgb,${coulE(e.n)} ${20+n/mx*80}%,${V('--page')});color:${n/mx>.45?'#fff':V('--encre')}">${n}</td>`:'<td class="vide">0</td>'}).join('')}</tr>`).join('')}</tbody>`;
   void base;
 }
 
@@ -285,7 +298,7 @@ function options(){
 
 function liste(){
   const ls=filtrees();
-  $('compte').textContent=ls.length+' sort'+(ls.length>1?'s':'');
+  $('compte').textContent=ls.length+' sort'+(ls.length>1?'s':'');$('compte-repli').textContent=$('compte').textContent;
   $('liste').innerHTML=NIV.map(n=>{const g=ls.filter(s=>s.Niveau===n);if(!g.length)return'';
     return`<div class="niveau"><h3>Niveau ${n} · ${g.length}</h3><div class="cartes">${g.map(s=>{const i=sorts.indexOf(s);const sp=s._cursus&&speDe(s);const acc=sp?`<span class="res">✦ ${esc(sp.sp)} · ${esc(sp.aca)}</span>`:s['Accès']&&s['Accès']!=='Tous'?`<span class="res">${esc(s['Accès'])}</span>`:'';
       return`<button class="carte" data-i="${i}" style="--c:${coulE(s['École'])}"><b>${esc(s.Nom)}</b><small>${esc(s['École'])} · ${esc(s.Type)} · ${esc(s.Incantation)}</small>${acc}</button>`}).join('')}</div></div>`}).join('')||'<p class="note">Aucun sort ne correspond.</p>';
@@ -306,7 +319,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.ci!==undefined){ouvrir(+t.dataset.ci,sortsCursus);return}
   if(t.dataset.i!==undefined){ouvrir(+t.dataset.i);return}
   if(t.dataset.niv){f.niv.has(t.dataset.niv)?f.niv.delete(t.dataset.niv):f.niv.add(t.dataset.niv)}
-  else if(t.dataset.type!==undefined&&t.tagName==='TD'){const same=f.ec===t.dataset.ec&&f.type===t.dataset.type;f.ec=same?'':t.dataset.ec;f.type=same?'':t.dataset.type;f.dom=f.ec?domDe(f.ec):f.dom}
+  else if(t.dataset.type!==undefined&&t.tagName==='TD'){$('repli-sorts').open=true;const same=f.ec===t.dataset.ec&&f.type===t.dataset.type;f.ec=same?'':t.dataset.ec;f.type=same?'':t.dataset.type;f.dom=f.ec?domDe(f.ec):f.dom}
   else if(t.dataset.spe){const[an]=t.dataset.spe.split('|');const a=acaDe(an);f.spe=f.spe===t.dataset.spe?'':t.dataset.spe;if(a){f.aca=an;f.ec=a.e;f.dom=domDe(a.e)}}
   else if(t.dataset.aca){f.spe='';const a=acaDe(t.dataset.aca);f.aca=f.aca===t.dataset.aca?'':t.dataset.aca;if(a){f.ec=a.e;f.dom=domDe(a.e)}}
   else if(t.dataset.ec){f.aca='';f.spe='';f.ec=f.ec===t.dataset.ec&&!t.classList.contains('pastille')?'':t.dataset.ec;if(f.ec)f.dom=domDe(f.ec)}
@@ -339,17 +352,18 @@ async function charger(){
     const reserve=r=>!MJ&&String(r['Accès']||'').trim()!==''&&!/^tous$/i.test(String(r['Accès']).trim());
     const tous=s.filter(r=>r['École']&&!cache(r['École']));
     sorts=tous.filter(r=>!creature(r)&&!reserve(r));const nbCreatures=tous.filter(creature).length;
-    sortsCursus=c.filter(r=>r['École']&&!cache(r['École'])).map(r=>({...r,_cursus:1})).filter(r=>{const x=speDe(r);return MJ||!x||(acaDe(x.aca)||{}).c});
+    sortsCursus=c.filter(r=>r['École']&&!cache(r['École'])).map(r=>({...r,_cursus:1}));
     // Les sorts de cursus comptent dans la rosace, le tableau et la liste ; ils restent marqués ✦.
     sorts=sorts.concat(sortsCursus);
     const ecs=new Set(sorts.map(r=>r['École']));
     ecoles.sort((a,b)=>DOM.findIndex(d=>d.n===a.d)-DOM.findIndex(d=>d.n===b.d));
     $('etat').textContent=MJ
-      ?`Vue MJ, lue en direct dans le Codex Arcana V2 : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} sorts de cursus ✦`:''}${nbCreatures?`, sans les ${nbCreatures} sorts de créatures magiques`:''}. Les académies en pointillé sont des propositions, cachées aux joueurs.`
+      ?`Vue MJ, lue en direct dans le Codex Arcana V2 : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} sorts de cursus ✦`:''}${nbCreatures?`, sans les ${nbCreatures} sorts de créatures magiques`:''}.`
       :`Ce que les Archives savent de la magie : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} enseignés par une seule académie ✦`:''}.`+(ecoles.some(x=>!ecs.has(x.n))?' Les écoles sans sort restent grises.':'');
     tout();
   }catch(err){$('etat').textContent='Lecture du Codex impossible : '+(err?.message||'erreur inconnue')+'.';}
 }
+try{new MutationObserver(()=>{const t=window.__theme();if(t!==document.documentElement.dataset.theme){document.documentElement.dataset.theme=t;tout()}}).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
 rosace();fiche();charger();
 }
 </script>
