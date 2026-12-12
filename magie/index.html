@@ -191,16 +191,31 @@ const coulE=e=>COUL[e]||'#888';
 function tableau(p){const v=p?.values||p?.content?.values||[];return v}
 function lire(vals){const h=vals[0]||[];return vals.slice(1).filter(r=>r[0]).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').toString().trim()])))}
 
+// Zoom : le domaine choisi s'étale sur tout le cercle (animation entre deux dispositions).
+let LAY=null,ANIM=0;
+function dispo(){const n=DOM.length,ti=DOM.findIndex(d=>d.n===f.dom);
+  return DOM.map((d,i)=>ti<0?[i*2*Math.PI/n,2*Math.PI/n]:i<ti?[0,0]:i>ti?[2*Math.PI,0]:[0,2*Math.PI])}
 function rosace(){
+  const cible=dispo();
+  if(!LAY)LAY=cible;
+  if(JSON.stringify(cible)!==JSON.stringify(LAY)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const de=LAY.map(x=>x.slice()),t0=performance.now(),id=++ANIM;
+    const pas=t=>{if(id!==ANIM)return;const k=Math.min(1,(t-t0)/450),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      LAY=de.map((x,i)=>[x[0]+(cible[i][0]-x[0])*e,x[1]+(cible[i][1]-x[1])*e]);dessiner();if(k<1)requestAnimationFrame(pas)};
+    requestAnimationFrame(pas);return}
+  LAY=cible;dessiner();
+}
+function dessiner(){
   const svg=$('rosace'),parts=[];const tot=sorts.length||1;
   const arc=(r0,r1,a0,a1)=>{const p=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(x=>x.toFixed(1));const g=a1-a0>Math.PI?1:0;const[a,b]=p(r1,a0),[c,d]=p(r1,a1),[e,g2]=p(r0,a1),[h,i]=p(r0,a0);return`M${a} ${b}A${r1} ${r1} 0 ${g} 1 ${c} ${d}L${e} ${g2}A${r0} ${r0} 0 ${g} 0 ${h} ${i}Z`};
   const lab=(r,a,t,cl,sz)=>{const x=r*Math.sin(a),y=-r*Math.cos(a);return`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}">${esc(t)}</text>`};
   const per=DOM.map(d=>({d,ec:ecoles.filter(e=>e.d===d.n)}));
-  const gap=0.02,part=(2*Math.PI)/6;
+  const zoom=!!f.dom;
   per.forEach((o,i)=>{
-    const a0=i*part+gap,a1=(i+1)*part-gap,dim=f.dom&&f.dom!==o.d.n;
+    const[st,sp]=LAY[i];if(sp<.004)return;const gap=Math.min(.02,sp*.1);
+    const a0=st+gap,a1=st+sp-gap,dim=f.dom&&f.dom!==o.d.n;
     parts.push(`<path class="seg" data-dom="${esc(o.d.n)}" d="${arc(70,150,a0,a1)}" fill="${o.d.c}" opacity="${dim?.25:1}"/>`);
-    parts.push(lab(112,(a0+a1)/2,o.d.n,'#fff',17));
+    if(!zoom)parts.push(lab(112,(a0+a1)/2,o.d.n,'#fff',17));else{for(const q of[0,1,2,3])parts.push(lab(112,a0+(q+.5)*(a1-a0)/4,o.d.n,'#ffffffd0',15))}
     const n=o.ec.length||1,w=(a1-a0)/n;
     o.ec.forEach((e,j)=>{const b0=a0+j*w+.008,b1=a0+(j+1)*w-.008;const nb=sorts.filter(s=>s['École']===e.n).length;
       const on=f.ec===e.n,dimE=(f.ec&&!on)||dim;const m=(b0+b1)/2;
@@ -217,17 +232,17 @@ function rosace(){
       la.forEach((a,q)=>{const c0=b0+q*wa+.004,c1=b0+(q+1)*wa-.004,ma=(c0+c1)/2;const sel=f.aca===a.n,dimA=(f.aca&&!sel)||(f.ec&&f.ec!==e.n)||dim;
         parts.push(`<path class="seg" data-aca="${esc(a.n)}" d="${arc(228,345,c0,c1)}" fill="${coulE(e.n)}" fill-opacity="${a.c?.95:.35}" opacity="${dimA?.25:1}" stroke="${sel?V('--rouge'):a.c?'none':coulE(e.n)}" stroke-width="${sel?3:1.2}" ${a.c?'':'stroke-dasharray="5 3"'}/>`);
         const deg=ma*180/Math.PI,rot=ma>Math.PI?deg+90:deg-90,x=286*Math.sin(ma),y=-286*Math.cos(ma);
-        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="10.5">${esc(a.court||a.n)}</text>`);
+        parts.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-size="${(c1-c0)*286>60?13:10.5}">${esc(a.court||a.n)}</text>`);
         // Spécialités de l'académie : 4e anneau ; plus vif quand ses sorts uniques sont écrits
         const ls=CURSUS[a.n]?[GEN,...CURSUS[a.n].sp]:[],ks=ls.length;if(!ks)return;const ws=(c1-c0)/ks;
         ls.forEach((sp,z)=>{const d0=c0+z*ws+.003,d1=c0+(z+1)*ws-.003,md=(d0+d1)/2,cle=a.n+'|'+sp,selS=f.spe===cle;
           const nbS=sp===GEN?(GRADE[a.n]?1:0):sortsDeSpe(a.n,sp).length,dimS=(f.spe&&!selS)||(f.aca&&f.aca!==a.n)||(f.ec&&f.ec!==e.n)||dim;
           parts.push(`<path class="seg" data-spe="${esc(cle)}" d="${arc(352,470,d0,d1)}" fill="${coulE(e.n)}" fill-opacity="${nbS?.85:.18}" opacity="${dimS?.25:1}" stroke="${selS?V('--rouge'):coulE(e.n)}" stroke-width="${selS?3:.8}"/>`);
           const dg=md*180/Math.PI,rs=md>Math.PI?dg+90:dg-90,xs=411*Math.sin(md),ys=-411*Math.cos(md);
-          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?'#fff':V('--gris')}" font-size="9" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
+          parts.push(`<text x="${xs.toFixed(1)}" y="${ys.toFixed(1)}" transform="rotate(${rs.toFixed(1)} ${xs.toFixed(1)} ${ys.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${nbS?'#fff':V('--gris')}" font-size="${(d1-d0)*411>30?12:(d1-d0)*411>18?10.5:9}" font-style="${sp===GEN?'italic':'normal'}">${esc(sp===GEN?'Général':sp)}${nbS&&sp!==GEN?' ✦':''}</text>`);});});
     });
   });
-  parts.push(`<circle r="62" fill="${V('--page')}" stroke="${V('--filet')}"/>`+lab(0,0,tot+' sorts',V('--encre'),18).replace('y="-0.0"','y="0"'));
+  parts.push(zoom?`<g class="seg" data-retour="1"><circle r="62" fill="${V('--page')}" stroke="${V('--rouge')}"/>`+lab(14,0,'↺',V('--rouge'),22)+lab(16,Math.PI,'tout voir',V('--gris'),13)+'</g>':`<circle r="62" fill="${V('--page')}" stroke="${V('--filet')}"/>`+lab(0,0,tot+' sorts',V('--encre'),18).replace('y="-0.0"','y="0"'));
   svg.innerHTML=parts.join('');
 }
 
@@ -315,7 +330,8 @@ function ouvrir(i,l=sorts){const s=l[i];if(!s)return;const d=$('dlg');
 function tout(){rosace();fiche();matrice();options();liste();garder();}
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-dom],[data-ec],[data-aca],[data-spe],[data-niv],[data-i],[data-ci]');if(!t)return;
+  const t=e.target.closest('[data-retour],[data-dom],[data-ec],[data-aca],[data-spe],[data-niv],[data-i],[data-ci]');if(!t)return;
+  if(t.dataset.retour){Object.assign(f,{dom:'',ec:'',aca:'',spe:''});tout();return}
   if(t.dataset.ci!==undefined){ouvrir(+t.dataset.ci,sortsCursus);return}
   if(t.dataset.i!==undefined){ouvrir(+t.dataset.i);return}
   if(t.dataset.niv){f.niv.has(t.dataset.niv)?f.niv.delete(t.dataset.niv):f.niv.add(t.dataset.niv)}
