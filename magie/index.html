@@ -261,7 +261,7 @@ function fiche(){
     <p>${esc(c.g||'')}</p><p class="note" style="margin-top:8px">Pas de sorts propres : le cursus général fait monter en grade.</p>
     <p><b>Apprenti</b> : les sorts communs de l’école et la bibliothèque.</p>
     <p><b>Compagnon</b> : le trait, le privilège et l’obligation ci-dessous, et une spécialité au choix.</p>
-    <p><b>Maître</b> : former des apprentis, siéger au conseil, apprendre une deuxième spécialité.</p>
+    <p><b>Maître</b> : former des apprentis, siéger au conseil, et un avantage au choix : une deuxième spécialité, un degré d’amplification offert sur ses sorts de cursus, ou 1 Saturation de moins sur ses sorts de cursus.</p>
     ${g.t?`<p style="margin-top:10px"><b>Trait</b> : ${esc(g.t)}</p><p><b>Privilège</b> : ${esc(g.p)}</p><p><b>Obligation</b> : ${esc(g.o)}</p>`:''}
     <div class="ecoles"><button class="pastille" data-aca="${esc(a.n)}">← ${esc(a.n)}</button></div>`;return}
   if(a){const ls=sortsDeSpe(an,sp);
