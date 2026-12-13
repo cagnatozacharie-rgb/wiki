@@ -134,7 +134,7 @@ const DOM=[
  {n:'Thyraios',c:'#c4433b',loi:'« L’énergie veut sortir. »',stat:'FOR',mv:'5 m',bon:'Dégâts +2',mal:'Contrôle de soi −2',faible:'SAG'},
  {n:'Morphos',c:'#8b5a2b',loi:'« Toute forme est provisoire. »',stat:'DEX',mv:'6 m',bon:'Esquive +2',mal:'Confiance −2',faible:'CHA'},
  {n:'Umbra',c:'#7d7f93',loi:'Une loi tournée vers ce qui n’est plus.',stat:'SAG',mv:'6 m',bon:'Discrétion +2',mal:'Endurance −2',faible:'FOR'}];
-const COUL={Abjuration:'#2b4a8c',Divination:'#3a62c9',Enchantement:'#2a8a9a',Rituel:'#c9a646',Illusion:'#a9825f',Transmutation:'#6b4226',Conjuration:'#2fae74',Chronomancie:'#2f6e52','Évocation':'#c23a4a',Chaos:'#8f1d24',Thymos:'#b5532e',Thyelon:'#7d4a78','Nécromancie':'#6e6a62',Ombres:'#3b3b44'};
+const COUL={Abjuration:'#2b4a8c',Divination:'#3a62c9',Enchantement:'#2a8a9a',Rituel:'#c9a646',Illusion:'#a9825f',Transmutation:'#6b4226',Conjuration:'#2fae74',Chronomancie:'#2f6e52',Xiphos:'#c23a4a',Chaos:'#8f1d24',Thymos:'#b5532e',Thyelon:'#7d4a78','Nécromancie':'#6e6a62',Ombres:'#3b3b44'};
 const NIV=['I','II','III','IV','V'];
 // Académies par école : document « Les académies des Arcanes, école par école » (12/12/2026).
 // c = canon (déjà dans le Registre) ; sinon proposition à valider.
@@ -165,7 +165,7 @@ const ACA={
   {n:'Cercle des Liens',c:1,ph:'Une invocation est un contrat, pas un esclavage.',st:'Invocation de bêtes, de gardiens et d’Élémentaires Liés.',s:['Appel de la Meute','Gardien Planaire',"Invocation d'Élémentaire Lié Mineur",'Bouclier Appelé'],pl:'Il dresse les gardiens des Maisons et des entrepôts.'}],
  Chronomancie:[
   {n:'Tour de l’Éon',c:1,ph:'Peu de sorts, beaucoup de théorie.',pl:'Seule académie de l’école. Elle garde les textes de Thaemor et les fragments classés noirs ; ordre : l’Observatoire Infini.'}],
- 'Évocation':[
+ Xiphos:[
   {n:'Le Triangle',c:1,ph:'« Ce qui brûle éclaire. » La puissance se mérite par la discipline du corps.',st:'Entraînement physique, canalisation en groupe autour de fournaises.',s:['Coup de Foudre','Tempête de Flammes','Onde de Choc','Lance de Foudre Pure'],pl:'Elle fournit le Conclave de l’Orage, les Forges impériales et les armées.'},
   {n:'La Lanterne',c:1,ph:'L’énergie sert la cité, pas la guerre.',st:'Lumière, chaleur et protection des quartiers.',s:['Dôme de Lumière','Aurore','Flamme Vivifiante','Paroi de Flammes'],pl:'Elle éclaire les rues et garde les quais avec les Gardiens des Côtes.'}],
  Thymos:[
@@ -443,14 +443,17 @@ async function onglet(nom,oblige){
 async function charger(){
   try{
     // Sorts interdits : vue MJ seule.
-    const [e,s,c,x]=await Promise.all([onglet('Écoles',1),onglet('Sorts',1),onglet('Sorts de cursus (brouillon)',0),MJ?onglet('Sorts interdits (brouillon)',0):Promise.resolve([])]);
+    const [e,s0,c,x,th]=await Promise.all([onglet('Écoles',1),onglet('Sorts',1),onglet('Sorts de cursus (brouillon)',0),MJ?onglet('Sorts interdits (brouillon)',0):Promise.resolve([]),onglet('Sorts du Thyraios (brouillon)',0)]);
+    // Sorts de Xiphos, Thymos et Thyelon (onglet à part du Codex). Les sorts d'une école retirée (Évocation) sont mis de côté.
+    const s=s0.concat(th.filter(r=>r.Nom));
     // Vue joueurs : ni l'école des Ombres, ni les sorts réservés (Empereurs, personnages), ni les académies proposées.
     const cache=n=>!MJ&&/^ombres$/i.test(n||'');
     ecoles=e.filter(r=>r['École']&&!cache(r['École'])).map(r=>({n:r['École'],d:r.Domaine,stat:r["Stat d'école"],src:r["Source d'énergie"],regle:r['Règle spéciale'],all:r['Allégeance imposée']}));
     // Sorts réservés aux créatures magiques : hors de l'Atlas pour l'instant (ni affichés ni comptés).
     const creature=r=>/^cr[ée]atures? magiques?$/i.test(r['Accès']||'');
     const reserve=r=>!MJ&&String(r['Accès']||'').trim()!==''&&!/^tous$/i.test(String(r['Accès']).trim());
-    const tous=s.filter(r=>r['École']&&!cache(r['École']));
+    const noms=new Set(ecoles.map(x=>x.n));
+    const tous=s.filter(r=>r['École']&&!cache(r['École'])&&(noms.has(r['École'])||/^[—–-]+$/.test(r['École'].trim())));
     sorts=tous.filter(r=>!creature(r)&&!reserve(r));const nbCreatures=tous.filter(creature).length;
     sortsCursus=c.filter(r=>r['École']&&!cache(r['École'])).map(r=>({...r,_cursus:1}));
     // Les sorts de cursus comptent dans la rosace, le tableau et la liste ; ils restent marqués ✦.
