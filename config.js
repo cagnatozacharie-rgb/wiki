@@ -33,8 +33,6 @@ window.REGISTRE_CONFIG = {
     sections: "Registre · Sections",
     cartouche: "Registre · Cartouche",
     liens: "Registre · Liens",
-    sources: "Registre · Sources",
-    historique: "Registre · Historique",
     palettes: "Registre · Palettes",
     accueil: "Registre · Accueil",
     parametres: "Registre · Paramètres",

@@ -96,7 +96,7 @@ function objets(lignes, colonneCle) {
   if (colonneCle && tete.indexOf(colonneCle) < 0) return [];   // onglet absent ou autre onglet renvoyé
   return lignes.slice(1).map(l => { const o = {}; tete.forEach((h, i) => { if (h) o[h] = l[i] == null ? "" : String(l[i]); }); return o; });
 }
-const CLES = {articles: "Id", sections: "Article", cartouche: "Clé", liens: "Cible", sources: "Article", historique: "Séance",
+const CLES = {articles: "Id", sections: "Article", cartouche: "Clé", liens: "Cible",
   palettes: "Palette", accueil: "Rubrique", parametres: "Paramètre", images: "Image", frise: "Début", plans: "Plan", reperes: "X", personnages: "Clé", cartes: "Fichier", frises: "Échelle"};
 if (!ONG.cartes) ONG.cartes = "Registre · Cartes";
 if (!ONG.frises) ONG.frises = "Registre · Frises";
@@ -148,7 +148,7 @@ function modele(F) {
       portrait: image(r["Portrait"]), bandeau: band.indexOf("sceau") >= 0 || band.indexOf("contest") >= 0 ? "contest" : band.indexOf("ebauche") >= 0 ? "ebauche" : "",
       hat: String(r["Homonymie"] || ""), palette: String(r["Palette"] || "").trim(), cats: liste(r["Catégories"]),
       carte: String(r["Lieu sur la carte"] || ""), mj: String(r["Notes MJ"] || ""), maj: String(r["Mis à jour"] || ""),
-      sections: [], info: [], voir: [], sources: [], hist: [], images: [], plans: []
+      sections: [], info: [], voir: [], images: [], plans: []
     };
     ordre.push(id);
   });
@@ -156,10 +156,8 @@ function modele(F) {
   F.sections.forEach(r => { const a = par(r); if (a) a.sections.push({ordre: num(r["Ordre"]), t: String(r["Titre"] || ""), rev: etat(r["État"]), txt: String(r["Texte"] || "")}); });
   F.cartouche.forEach(r => { const a = par(r); if (a) a.info.push({ordre: num(r["Ordre"]), k: String(r["Clé"] || ""), v: String(r["Valeur"] || ""), rev: etat(r["État"])}); });
   F.liens.forEach(r => { const a = par(r); if (a) a.voir.push({cible: String(r["Cible"] || "").trim(), nature: String(r["Nature"] || ""), rev: etat(r["État"])}); });
-  F.sources.forEach(r => { const a = par(r); if (a) a.sources.push({n: num(r["N°"]), livre: String(r["Livre"] || "").trim(), chap: String(r["Chapitre"] || "").trim(), titre: String(r["Titre affiché"] || r["Livre"] || ""), rev: etat(r["État"])}); });
   F.images.forEach(r => { const a = par(r); if (a) a.images.push({ordre: num(r["Ordre"]), src: image(r["Image"]), leg: String(r["Légende"] || ""), rev: etat(r["État"])}); });
-  F.historique.forEach(r => { const a = par(r); if (a) a.hist.push({seance: String(r["Séance"] || ""), section: String(r["Section"] || ""), texte: String(r["Inscription"] || ""), date: String(r["Date réelle"] || "")}); });
-  ordre.forEach(id => { const a = arts[id]; ["sections", "info", "images"].forEach(k => a[k].sort((x, y) => x.ordre - y.ordre)); a.sources.sort((x, y) => x.n - y.n); });
+  ordre.forEach(id => { const a = arts[id]; ["sections", "info", "images"].forEach(k => a[k].sort((x, y) => x.ordre - y.ordre)); });
 
   const plans = {};
   F.plans.forEach(r => {
@@ -178,10 +176,11 @@ function modele(F) {
     if (!palettes[id]) palettes[id] = {t: String(r["Titre"] || id), g: []};
     palettes[id].g.push([String(r["Groupe"] || ""), liste(String(r["Articles"] || "").replace(/,/g, ";"))]);
   });
-  const acc = {une: "", saviez: [], actu: []};
+  const acc = {une: "", unes: [], saviez: [], actu: [], commencer: []};
   F.accueil.slice().sort((x, y) => num(x["Ordre"]) - num(y["Ordre"])).forEach(r => {
     const rub = slug(r["Rubrique"] || ""), art = String(r["Article"] || "").trim(), txt = String(r["Texte"] || "");
-    if (rub.indexOf("une") >= 0) { if (art) acc.une = art; }
+    if (rub.indexOf("commencer") >= 0) { if (art) acc.commencer.push({art, txt, grp: String(r["Rubrique"] || "").split("·").slice(1).join("·").trim()}); }
+    else if (rub.indexOf("une") >= 0) { if (art) { acc.unes.push(art); if (!acc.une) acc.une = art; } }
     else if (rub.indexOf("saviez") >= 0) acc.saviez.push({art, txt});
     else if (rub.indexOf("actu") >= 0) acc.actu.push({art, txt});
   });
@@ -225,25 +224,20 @@ function filtrer(T) {
     if (!vis[a.id]) return;
     const base = {id: a.id, type: a.type, titre: a.titre, sous: a.sous, rev: a.rev, alias: a.alias, blason: a.blason, portrait: a.portrait, cats: a.cats, palette: a.palette, mj: "", maj: ""};
     if (a.rev === "scelle") {
-      Object.assign(base, {chapo: "", sections: [], info: [], voir: [], sources: [], cit: "", hat: "", bandeau: "", carte: "", images: [], plans: [], hist: a.hist.filter(h => !h.section)});
+      Object.assign(base, {chapo: "", sections: [], info: [], voir: [], cit: "", hat: "", bandeau: "", carte: "", images: [], plans: []});
       articles.push(base); return;
     }
-    const srcVis = a.sources.filter(s => s.rev === "connu"), n = {};
-    srcVis.forEach((s, i) => n[s.n] = i + 1);
-    const texte = t => liens(t).replace(/\{\{(\d+)\}\}/g, (m, k) => n[k] ? "{{" + n[k] + "}}" : "");
+    const texte = t => liens(t).replace(/\{\{\d+\}\}/g, "");
     const imgs = a.images.filter(im => im.rev === "connu" && im.src);
     const imgOk = new Set(imgs.map(im => String(im.ordre)));
     const nettoie = t => texte(t).replace(/\[\[image:([^\]|]+)((?:\|[^\]]*)*)\]\]/g, (m, k) => (/^https?:/.test(k.trim()) || imgOk.has(k.trim())) ? m : "")
       .replace(/\[\[plan:([^\]|]+)\]\]/g, (m, k) => plansVis[k.trim()] ? m : "");
-    const secCachees = new Set(a.sections.filter(s => s.rev === "cache").map(s => s.t));
     Object.assign(base, {cit: a.cit, hat: texte(a.hat), bandeau: a.bandeau, carte: a.carte, chapo: nettoie(a.chapo),
       sections: a.sections.filter(s => s.rev !== "cache").map(s => s.rev === "scelle" ? {t: s.t, rev: "scelle", txt: ""} : {t: s.t, rev: "connu", txt: nettoie(s.txt)}),
       info: a.info.filter(r => r.rev !== "cache").map(r => r.rev === "scelle" ? {k: r.k, v: "", rev: "scelle"} : {k: r.k, v: texte(r.v), rev: "connu"}),
       voir: a.voir.filter(v => v.rev === "connu" && vis[v.cible]).map(v => ({cible: v.cible, nature: v.nature, rev: "connu"})),
       images: imgs.map(im => ({ordre: im.ordre, src: im.src, leg: texte(im.leg), rev: "connu"})),
-      plans: a.plans.filter(id => plansVis[id]),
-      sources: srcVis.map((s, i) => ({n: i + 1, livre: s.livre, chap: s.chap, titre: s.titre, rev: "connu"})),
-      hist: a.hist.filter(h => !h.section || !secCachees.has(h.section))});
+      plans: a.plans.filter(id => plansVis[id])});
     articles.push(base);
   });
   const palettes = {};
@@ -252,7 +246,8 @@ function filtrer(T) {
     if (g.length) palettes[k] = {t: T.palettes[k].t, g};
   });
   const accueil = {
-    une: lisibleId(T.accueil.une) ? T.accueil.une : "",
+    une: lisibleId(T.accueil.une) ? T.accueil.une : "", unes: T.accueil.unes.filter(lisibleId),
+    commencer: T.accueil.commencer.filter(x => lisibleId(x.art)).map(x => ({...x, txt: liens(x.txt)})),
     saviez: T.accueil.saviez.filter(x => !x.art || lisibleId(x.art)).map(x => ({art: x.art, txt: liens(x.txt)})),
     actu: T.accueil.actu.filter(x => !x.art || vis[x.art]).map(x => ({art: vis[x.art] ? x.art : "", txt: liens(x.txt)}))
   };
@@ -295,14 +290,8 @@ function inline(txt, art) {
     if (!visible(a)) return label;
     return `<a class="lien ${a.rev === "cache" ? "cache" : ""}" data-id="${esc(id)}" href="${hrefArt(id)}">${label}</a>`;
   });
-  if (!art) return h.replace(/\{\{\d+\}\}/g, "");
-  return h.replace(/\{\{(\d+)\}\}/g, (m, n) => {
-    const k = numNote(art, Number(n)); if (!k) return "";
-    return `<sup class="ref"><a href="#note-${k}" data-note="${k}">[${k}]</a></sup>`;
-  });
+  return h.replace(/\{\{\d+\}\}/g, "");
 }
-function sourcesVisibles(art) { return art.sources.filter(s => mjActif() || s.rev === "connu"); }
-function numNote(art, n) { const l = sourcesVisibles(art); const i = l.findIndex(s => s.n === n); return i < 0 ? 0 : i + 1; }
 
 function figure(spec, art) {
   const p = spec.split("|"), ref = p[0].trim(), leg = (p[1] || "").trim(), pos = slug(p[2] || "droite");
@@ -474,7 +463,7 @@ function bandeauMj() {
   b.className = "bandeau-mj";
   b.innerHTML = vueJoueur
     ? `<div><b>VUE JOUEUR</b><span>Ce que voient les joueurs.</span><button type="button" data-act="vue">Revenir à la vue MJ</button></div>`
-    : `<div><b>MODE MJ</b><span>Tout est visible : pastilles d’état, liens violets vers les articles cachés, notes du MJ. Les modifications se font dans la feuille.</span><button type="button" data-act="vue">Voir comme un joueur</button><button type="button" data-act="recharger">Recharger la feuille</button>${window.BIB && TOUT ? window.BIB.choixMj(TOUT.persos) : ""}</div>`;
+    : `<div><b>MODE MJ</b><span>Tout est visible : pastilles d’état, liens violets vers les articles cachés, notes du MJ. Les modifications se font dans la feuille.</span><a class="btn-mj" href="#/relecture">Relecture</a><button type="button" data-act="vue">Voir comme un joueur</button><button type="button" data-act="recharger">Recharger la feuille</button>${window.BIB && TOUT ? window.BIB.choixMj(TOUT.persos) : ""}</div>`;
 }
 
 /* ---------- pages ---------- */
@@ -490,25 +479,27 @@ function regnes() { return D.frise.filter(x => x.frise === "couronnes" && x.type
 function fAn(a) { return a < 0 ? "–" + Math.abs(a).toLocaleString("fr-FR") : a.toLocaleString("fr-FR").replace(/\s/g, "") + " AR"; }
 function imageFrise(x) { return x.src || (byId[x.art] && byId[x.art].portrait) || ""; }
 
+function uneDuJour(lis) {
+  const riche = a => a.portrait && a.chapo && a.type !== "maison" && a.sections.length >= 2;
+  const pool = [...new Set([...(D.accueil.unes || []).map(id => byId[id]).filter(a => a && lisible(a)), ...lis.filter(riche)])];
+  if (!pool.length) return lis[0];
+  return pool[Math.floor(Date.now() / 864e5) % pool.length];
+}
 function rendreAccueil() {
   menuActif("accueil"); titrePage("");
   const lis = D.articles.filter(lisible);
-  let une = byId[D.accueil.une];
-  if (!une || !lisible(une)) une = lis.filter(a => a.portrait && a.chapo)[0] || lis[0];
-  let ins = inscriptions().slice(0, 5), titreIns = "Dernières inscriptions";
-  if (!ins.length) {   // historique vide : les derniers articles mis à jour
-    const k = s => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || ""); return m ? Number(m[3]) * 1e4 + Number(m[2]) * 100 + Number(m[1]) : 0; };
-    const majs = TOUT.articles.filter(a => byId[a.id] && lisible(byId[a.id]) && k(a.maj)).sort((x, y) => k(y.maj) - k(x.maj)).slice(0, 5);
-    ins = majs.map(a => ["Mis à jour le " + a.maj, byId[a.id], byId[a.id].sous]); titreIns = "Derniers articles";
-  }
+  const une = uneDuJour(lis);
   let h = `<div class="cadre"><section class="une-ligne">`;
   if (une) h += `<article class="une"><div class="une-img">${une.portrait ? `<img src="${esc(une.portrait)}" alt="" referrerpolicy="no-referrer">` : blason(une, 180)}</div>
     <div class="une-txt"><span class="rubrique">Article à la une</span><h1>${esc(une.titre)}</h1>${une.sous ? `<p class="sous">${esc(une.sous)}</p>` : ""}
     <div>${bloc(une.chapo, une)}</div>
     <div class="pastilles">${une.cats.slice(0, 3).map(c => `<a class="pastille" href="#/cat/${slug(c)}">${esc(c)}</a>`).join("")}${imagesVisibles(une).length ? `<span class="pastille">${imagesVisibles(une).length} image${imagesVisibles(une).length > 1 ? "s" : ""}</span>` : ""}</div>
     <a class="btn" href="${hrefArt(une.id)}">Lire l’article</a></div></article>`;
-  h += `<aside class="cote"><div class="boite"><h2 class="rubrique">${titreIns}</h2>`;
-  h += ins.length ? `<ul class="liste-ins">${ins.map(([d, a, t]) => `<li><a data-id="${esc(a.id)}" href="${hrefArt(a.id)}">${esc(a.titre)}</a><br><span class="muted">${esc(d)}${t ? " · " + esc(t) : ""}</span></li>`).join("")}</ul><a class="petit" href="#/inscriptions" style="display:block;margin-top:14px">Tout l’historique →</a>` : `<p class="muted petit">Rien pour l’instant.</p>`;
+  h += `<aside class="cote"><div class="boite"><h2 class="rubrique">Pour jouer</h2><ul class="liste-ins">
+    <li><a href="#/commencer">Par où commencer</a><br><span class="muted">Les articles à lire avant d’entrer dans l’Empire</span></li>
+    <li><a href="#/magie">Magie</a><br><span class="muted">Domaines, écoles, académies et cursus</span></li>
+    <li><a href="#/origines">Origines</a><br><span class="muted">Les sept groupes et leurs voies</span></li>
+    <li><a href="#/personnage">Personnage</a><br><span class="muted">Créer ou imprimer une fiche</span></li></ul>`;
   h += `</div>`;
   if (D.accueil.saviez.length) {
     const x = D.accueil.saviez[Math.floor(Date.now() / 864e5) % D.accueil.saviez.length];
@@ -533,14 +524,7 @@ function rendreAccueil() {
   if (window.BIB) window.BIB.blocAccueil(document.getElementById("bib-accueil"));
 }
 
-function inscriptions() {
-  const out = [];
-  D.articles.filter(lisible).forEach(a => a.hist.forEach(x => out.push([x.seance, a, x.texte, x.date])));
-  const k = s => { const m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s || ""); return m ? (Number(m[3] || 0) * 10000 + Number(m[2]) * 100 + Number(m[1])) : 0; };
-  return out.sort((x, y) => (k(y[3]) || k(y[0])) - (k(x[3]) || k(x[0])));
-}
-
-function rendreArticle(id, onglet) {
+function rendreArticle(id) {
   const a = byId[id];
   if (!a || !visible(a)) return rendreIntrouvable(id);
   menuActif(""); titrePage(a.titre); retenir(a.id);
@@ -556,21 +540,14 @@ function rendreArticle(id, onglet) {
     secs.forEach((s, i) => toc += `<li><a class="${s.rev !== "connu" && !m ? "sc" : ""}" href="#s-${i}" data-sec="s-${i}">${esc(s.t)}${s.rev === "scelle" && !m ? " · scellé" : ""}</a></li>`);
     if (plansAuto.length) toc += `<li><a href="#plans" data-sec="plans">Plans</a></li>`;
     if (imgs.length) toc += `<li><a href="#images" data-sec="images">Images (${imgs.length})</a></li>`;
-    if (sourcesVisibles(a).length) toc += `<li><a href="#sources" data-sec="sources">Sources</a></li>`;
     if (vs.length) toc += `<li><a href="#liens" data-sec="liens">Liens</a></li>`;
   }
   toc += `</ol></nav>`;
   let h = `<div class="art-cadre">${toc}<article class="article" id="haut">
     <p class="ariane"><a href="#/">Accueil</a> › <a href="#/type/${a.type}">${esc(T.pl)}</a>${a.cats[0] ? ` › <a href="#/cat/${slug(a.cats[0])}">${esc(a.cats[0])}</a>` : ""}${pastille(a.rev)}</p>
     <h1>${esc(a.titre)}</h1>${a.sous ? `<p class="sous">${esc(a.sous)}</p>` : ""}
-    <div class="onglets"><a class="${onglet !== "hist" ? "on" : ""}" href="${hrefArt(a.id)}">Article</a><a class="${onglet === "hist" ? "on" : ""}" href="#/hist/${encodeURIComponent(a.id)}">Historique</a><button class="droite" type="button" data-act="copier">Copier le lien</button></div>`;
+    <div class="onglets"><a class="on" href="${hrefArt(a.id)}">Article</a><button class="droite" type="button" data-act="copier">Copier le lien</button></div>`;
   if (REDIR.depuis && REDIR.cible === a.id) h += `<p class="redir">(Redirigé depuis « ${esc(REDIR.depuis)} »)</p>`;
-  if (onglet === "hist") {
-    h += `<div class="corps"><div class="texte"><p class="muted">Ce que le Registre a appris sur ce sujet, séance après séance.</p><ul class="hist">`;
-    const hs = a.hist.slice().reverse();
-    h += hs.length ? hs.map(x => `<li><span class="d">${esc(x.seance)}</span><span>${esc(x.texte)}${x.section ? ` <i class="muted">(${esc(x.section)})</i>` : ""}</span></li>`).join("") : `<li><span class="muted">Aucune inscription.</span></li>`;
-    vue().innerHTML = h + `</ul></div></div></article></div>`; return apres();
-  }
   if (scelle) {
     vue().innerHTML = h + `<div class="corps"><div class="texte"><div class="scelle-box"><span class="sceau petit">A</span>Cet article est scellé par les Archives. Vous savez qu’il existe, rien de plus.</div></div></div></article></div>`; return apres();
   }
@@ -601,12 +578,6 @@ function rendreArticle(id, onglet) {
     imgs.forEach((im, k) => h += `<button type="button" data-zoom="${esc(a.id)}" data-k="${k}"><img src="${esc(im.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">${im.leg ? `<span>${esc(plain(im.leg))}</span>` : ""}${m && im.rev !== "connu" ? pastille(im.rev) : ""}</button>`);
     h += `</div>`;
   }
-  const srcs = sourcesVisibles(a);
-  if (srcs.length) {
-    h += `<div class="texte"><h2 id="sources">Sources</h2><ol class="notes">`;
-    srcs.forEach((s, i) => h += `<li id="note-${i + 1}">${s.livre ? `<a class="lien livre" href="${esc(lienLivre(s.livre, s.chap))}">${esc(s.titre)}</a>, à la Bibliothèque des Archives` : esc(s.titre)}${s.chap ? ` (${esc(s.chap)})` : ""}${pastille(s.rev)}</li>`);
-    h += `</ol></div>`;
-  }
   if (vs.length) {
     h += `<div class="texte"><h2 id="liens">Liens</h2></div><div class="liens-art"><div class="pastilles">`;
     vs.forEach(v => { const b = byId[v.cible]; h += `<a class="lienp ${b.rev === "cache" ? "cache" : ""}" data-id="${esc(b.id)}" href="${hrefArt(b.id)}">${esc(b.titre)}${v.nature ? ` <i>· ${esc(v.nature)}</i>` : ""}${m && v.rev !== "connu" ? pastille(v.rev) : ""}</a>`; });
@@ -622,8 +593,7 @@ function rendreArticle(id, onglet) {
     });
     h += `</div>`;
   }
-  const der = a.hist.length ? a.hist[a.hist.length - 1].seance : "";
-  h += `<p class="pied-art">${a.cats.length ? "Catégories : " + a.cats.map(c => `<a href="#/cat/${slug(c)}">${esc(c)}</a>`).join(" · ") : ""}${der ? ` · Dernière inscription : ${esc(der)}` : ""}${m && a.maj ? ` · Modifié le ${esc(a.maj)}` : ""}</p>`;
+  h += `<p class="pied-art">${a.cats.length ? "Catégories : " + a.cats.map(c => `<a href="#/cat/${slug(c)}">${esc(c)}</a>`).join(" · ") : ""}${m && a.maj ? ` · Modifié le ${esc(a.maj)}` : ""}</p>`;
   vue().innerHTML = h + `</article></div>`;
   apres();
 }
@@ -653,12 +623,55 @@ function rendreCategorie(s) {
   pageListe("Catégorie", nom, "", D.articles.filter(a => visible(a) && a.cats.some(c => slug(c) === s)));
 }
 function rendreIndex() { menuActif("index"); titrePage("Index"); pageListe("Index", "Index de A à Z", "Tous les articles que vos personnages connaissent.", D.articles.filter(visible)); }
-function rendreInscriptions() {
-  menuActif(""); titrePage("Dernières inscriptions");
-  const ins = inscriptions();
-  let h = `<div class="cadre"><div class="article" style="max-width:none"><p class="ariane"><a href="#/">Accueil</a> › Registre</p><h1>Dernières inscriptions</h1><p class="sous">Tout ce qui est entré au Registre, de la plus récente à la plus ancienne.</p><ul class="hist" style="margin-top:20px">`;
-  h += ins.length ? ins.map(([d, a, t]) => `<li><span class="d">${esc(d)}</span><span><a data-id="${esc(a.id)}" href="${hrefArt(a.id)}">${esc(a.titre)}</a>${t ? " · " + esc(t) : ""}</span></li>`).join("") : `<li><span class="muted">Rien pour l’instant.</span></li>`;
-  vue().innerHTML = h + `</ul></div></div>`; window.scrollTo(0, 0);
+/* ---------- par où commencer ---------- */
+function carteArt(a, txt) {
+  return `<a class="lecture" data-id="${esc(a.id)}" href="${hrefArt(a.id)}"><span class="lec-img">${a.portrait ? `<img src="${esc(a.portrait)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : blason(a, 56)}</span>
+    <span class="lec-t"><b>${esc(a.titre)}</b>${a.sous ? `<i>${esc(a.sous)}</i>` : ""}${txt ? `<span>${inline(txt)}</span>` : ""}</span></a>`;
+}
+function rendreCommencer() {
+  menuActif("commencer"); titrePage("Par où commencer");
+  const L = (D.accueil.commencer || []).filter(x => lisible(byId[x.art]));
+  let h = `<div class="cadre"><div class="article" style="max-width:none"><p class="ariane"><a href="#/">Accueil</a> › Par où commencer</p><h1>Par où commencer</h1>
+    <p class="sous">Quelques articles pour comprendre l’Empire avant d’y jouer. Lisez-les dans l’ordre, ou piochez.</p>`;
+  if (!L.length) h += `<p class="muted">Les Archives n’ont pas encore préparé de parcours.</p>`;
+  const grps = [];
+  L.forEach(x => { let g = grps.find(y => y.t === x.grp); if (!g) grps.push(g = {t: x.grp, l: []}); g.l.push(x); });
+  grps.forEach(g => {
+    h += `<section class="section-acc">${g.t ? `<h2 class="h-section">${esc(g.t)}</h2>` : ""}<div class="lectures">${g.l.map(x => carteArt(byId[x.art], x.txt)).join("")}</div></section>`;
+  });
+  h += `<section class="section-acc"><h2 class="h-section">Et pour créer votre personnage</h2><div class="portails">
+    <a class="portail" href="#/origines"><span class="pn">Origines</span><span class="pd">D’où vient votre personnage : les sept groupes et leurs voies.</span></a>
+    <a class="portail" href="#/magie"><span class="pn">Magie</span><span class="pd">Domaines, écoles, académies et cursus.</span></a>
+    <a class="portail" href="#/personnage"><span class="pn">Personnage</span><span class="pd">Créer ou imprimer une fiche.</span></a></div></section>`;
+  vue().innerHTML = h + `</div></div>`; window.scrollTo(0, 0);
+}
+
+/* ---------- relecture (MJ) ---------- */
+const MOTS_INTERDITS = [[/Sanité/i, "Sanité"], [/(^|[^\p{L}])Éteints?(?!\p{L})/u, "Éteints"], [/morts?[- ]vivants?/i, "morts-vivants"], [/(^|[^\p{L}])spectres?(?!\p{L})/iu, "spectre"]];
+function rendreRelecture() {
+  if (!mjActif()) return rendreIntrouvable("relecture");
+  menuActif(""); titrePage("Relecture");
+  const A = TOUT.articles, hors = A.filter(a => a.type !== "maison");
+  const textes = a => [a.chapo, a.hat, ...a.sections.map(s => s.txt), ...a.info.map(r => r.v)].join("\n");
+  const cites = new Set();
+  A.forEach(a => { (textes(a).match(/\[\[[a-z0-9-]+/g) || []).forEach(m => { const id = m.slice(2); if (id !== a.id) cites.add(id); }); });
+  const groupes = [
+    ["Notes MJ encore à valider", "La note du MJ contient « à valider » ou « pas encore validé ».", A.filter(a => /à valider|pas encore valid|non valid/i.test(a.mj))],
+    ["Mots retirés du lore", "Le texte emploie un mot que le MJ a retiré (Sanité, Éteints, morts-vivants, spectres).", A.map(a => { const t = textes(a); const m = MOTS_INTERDITS.filter(([r]) => r.test(t)).map(x => x[1]); return m.length ? Object.assign(Object.create(a), {_note: m.join(", ")}) : null; }).filter(Boolean)],
+    ["Ébauches (hors maisons)", "Bandeau « Ébauche » en tête de l’article.", hors.filter(a => a.bandeau === "ebauche")],
+    ["Articles sans aucune section", "Seulement un chapô (les maisons ne sont pas comptées).", hors.filter(a => !a.sections.length)],
+    ["Jamais cités ailleurs", "Aucun autre article n’y renvoie par un lien [[…]] dans son texte.", hors.filter(a => !cites.has(a.id))],
+    ["Sans lien vers un autre article", "Le texte ne contient aucun lien [[…]].", hors.filter(a => !/\[\[[a-z0-9-]+/.test(textes(a)))],
+    ["Personnages, lieux et objets sans image", "Ni portrait ni image dans l’onglet Images.", hors.filter(a => ["personnage", "lieu", "objet"].includes(a.type) && !a.portrait && !a.images.length)]
+  ];
+  let h = `<div class="cadre"><div class="article" style="max-width:none"><p class="ariane"><a href="#/">Accueil</a> › Relecture</p><h1>Relecture du Registre</h1>
+    <p class="sous">Ce qui reste à valider, à écrire ou à relier. Page réservée au MJ ; les corrections se font dans la feuille.</p><div class="relecture">`;
+  groupes.forEach(([t, d, l]) => {
+    h += `<details class="boite claire"${l.length && l.length < 40 ? " open" : ""}><summary><b>${esc(t)}</b> <span class="compte">${l.length}</span></summary><p class="muted">${esc(d)}</p>`;
+    h += l.length ? `<ul class="rel-liste">${l.slice().sort((x, y) => x.titre.localeCompare(y.titre, "fr")).map(a => `<li><a class="lien ${a.rev === "cache" ? "cache" : ""}" data-id="${esc(a.id)}" href="${hrefArt(a.id)}">${esc(a.titre)}</a>${pastille(a.rev)}${a._note ? ` <span class="muted">· ${esc(a._note)}</span>` : ""}</li>`).join("")}</ul>` : `<p>Rien à signaler.</p>`;
+    h += `</details>`;
+  });
+  vue().innerHTML = h + `</div></div></div>`; window.scrollTo(0, 0);
 }
 
 /* ---------- frises ---------- */
@@ -1137,7 +1150,7 @@ function route() {
   const [p, ...reste] = h.split("/"), arg = reste.join("/");
   if (!p) rendreAccueil();
   else if (p === "a") rendreArticle(arg);
-  else if (p === "hist") rendreArticle(arg, "hist");
+  else if (p === "hist") location.replace(hrefArt(arg));
   else if (p === "frise") routeFrise(arg);
   else if (p === "liens") rendreLiens(arg);
   else if (p === "b" && window.BIB) window.BIB.route(arg);
@@ -1152,7 +1165,8 @@ function route() {
   else if (p === "index") rendreIndex();
   else if (p === "type") rendreType(arg);
   else if (p === "cat") rendreCategorie(arg);
-  else if (p === "inscriptions") rendreInscriptions();
+  else if (p === "commencer") rendreCommencer();
+  else if (p === "relecture") rendreRelecture();
   else if (p === "hasard") { const l = D.articles.filter(lisible); if (l.length) location.replace(hrefArt(l[Math.floor(Math.random() * l.length)].id)); }
   else if (byId[h]) location.replace(hrefArt(h));   // ancien lien direct vers un id
   else rendreIntrouvable(h);
@@ -1177,8 +1191,7 @@ document.addEventListener("click", e => {
   const fc = t.closest("[data-fcat]"); if (fc) { const k = FRISE_ID + "|" + fc.dataset.fcat; FRISE_OFF[k] = !FRISE_OFF[k]; rendreFrise(); return; }
   const fz = t.closest("[data-fzoom]"); if (fz) { FRISE_ZOOM[FRISE_ID] = Math.max(1, Math.min(32, (FRISE_ZOOM[FRISE_ID] || 1) * Number(fz.dataset.fzoom))); rendreFrise(); return; }
   const g = t.closest("[data-groupe]"); if (g) { LIENS_OFF[g.dataset.groupe] = !LIENS_OFF[g.dataset.groupe]; route(); return; }
-  const n = t.closest("[data-note]"); if (n) { e.preventDefault(); const el = document.getElementById("note-" + n.dataset.note); if (el) el.scrollIntoView({behavior: "smooth", block: "center"}); return; }
-  const s = t.closest(".sommaire a, a[href^='#s-'], a[href='#haut'], a[href='#images'], a[href='#sources'], a[href='#liens'], a[href='#plans']");
+  const s = t.closest(".sommaire a, a[href^='#s-'], a[href='#haut'], a[href='#images'], a[href='#liens'], a[href='#plans']");
   if (s && s.getAttribute("href").length > 1 && !s.getAttribute("href").startsWith("#/")) { e.preventDefault(); const el = document.getElementById(s.getAttribute("href").slice(1)); if (el) el.scrollIntoView({behavior: "smooth"}); return; }
   const act = t.closest("[data-act]"); if (!act) return;
   const k = act.dataset.act;

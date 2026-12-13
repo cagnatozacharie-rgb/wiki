@@ -8,5 +8,6 @@ Les données viennent de la feuille Google « Archives des Arcanes » : on écri
 - `blasons.js` : dessins des blasons (RegistreBlasons).
 - `carte/` : carte interactive de l'île.
 - `origines/` : onglet Origines (groupes, origines, voies, passé lourd), lu en direct dans les onglets « Origines » et « Voies d’Origine » du Codex Arcana V2 ; `?mj` ajoute l’ancienne origine reprise et le tableau de correspondance.
+- `#/commencer` : parcours « Par où commencer » (lignes « Par où commencer · Groupe » de l’onglet Accueil) ; `?mj#/relecture` : page de relecture du MJ.
 - `config.js` : réglages (feuille, mot de passe MJ, Bibliothèque).
 - `_headers` : pas de cache, pour que chaque mise à jour soit vue tout de suite.
