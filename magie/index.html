@@ -46,6 +46,9 @@ h2{font-size:clamp(19px,2.2vw,23px);margin-bottom:12px}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;margin-top:10px}
 .kv dt{color:var(--mut)}.kv dd{margin:0}
 .lien-reg{margin-top:12px}.lien-reg a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:12px}
+.mode button{font:600 14px Inter,sans-serif;background:var(--pan);color:var(--ink);border:0;padding:7px 18px;cursor:pointer;min-height:36px}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--pan)}
 .ecoles{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .pastille{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;min-height:40px}
 .pastille i{width:12px;height:12px;border-radius:50%;flex:none}
@@ -91,6 +94,7 @@ dialog::backdrop{background:#0006}
 <header class="band"><div class="wrap">
   <h1>Magie des Arcanes</h1>
   <div id="etat">Les Archives ouvrent leurs registres…</div>
+  <div class="mode" role="group" aria-label="Mode du diagramme"><button data-mode="ordre" aria-pressed="true">Ordre</button><button data-mode="chaos" aria-pressed="false">Chaos</button></div>
   <div class="haut">
     <svg id="rosace" viewBox="-480 -480 960 960" role="img" aria-label="Rosace des domaines, des écoles, des académies et de leurs spécialités"></svg>
     <div class="fiche" id="fiche"></div>
@@ -129,7 +133,7 @@ const DOM=[
  {n:'Tempus',c:'#2f9a6e',loi:'« Chaque chose a sa place dans l’espace et le temps. »',stat:'INT',mv:'5 m',bon:'Stratégie +2',mal:'Dégâts physiques −2',faible:'CON'},
  {n:'Thyraios',c:'#c4433b',loi:'« L’énergie veut sortir. »',stat:'FOR',mv:'5 m',bon:'Dégâts +2',mal:'Contrôle de soi −2',faible:'SAG'},
  {n:'Umbra',c:'#7d7f93',loi:'Une loi tournée vers ce qui n’est plus.',stat:'SAG',mv:'6 m',bon:'Discrétion +2',mal:'Endurance −2',faible:'FOR'}];
-const COUL={Abjuration:'#2b4a8c',Divination:'#3a62c9',Enchantement:'#2a8a9a',Rituel:'#c9a646',Illusion:'#a9825f',Transmutation:'#6b4226',Conjuration:'#2fae74',Chronomancie:'#2f6e52','Évocation':'#c23a4a',Chaos:'#8f1d24','Nécromancie':'#6e6a62',Ombres:'#3b3b44'};
+const COUL={Abjuration:'#2b4a8c',Divination:'#3a62c9',Enchantement:'#2a8a9a',Rituel:'#c9a646',Illusion:'#a9825f',Transmutation:'#6b4226',Conjuration:'#2fae74',Chronomancie:'#2f6e52','Évocation':'#c23a4a',Chaos:'#8f1d24',Thymos:'#b5532e',Thyelon:'#7d4a78','Nécromancie':'#6e6a62',Ombres:'#3b3b44'};
 const NIV=['I','II','III','IV','V'];
 // Académies par école : document « Les académies des Arcanes, école par école » (12/12/2026).
 // c = canon (déjà dans le Registre) ; sinon proposition à valider.
@@ -174,7 +178,19 @@ const MJ=/[?&]mj\b/.test(location.search);
 // Pages du Registre (feuille Archives, palettes des académies) : académie, cursus général (g), spécialités.
 const PAGES={"Complexe Aegis": {"a": "complexe-aegis", "g": "cursus-general-du-complexe-aegis", "Rempart": "cursus-rempart", "Escorte": "cursus-escorte", "Brise-sort": "cursus-brise-sort"}, "Maison des Seuils": {"a": "maison-des-seuils", "g": "cursus-general-de-la-maison-des-seuils", "Portiers": "cursus-portiers", "Bannisseurs": "cursus-bannisseurs", "Geôliers": "cursus-geoliers"}, "Hospice du Baume": {"a": "hospice-du-baume", "g": "cursus-general-de-l-hospice-du-baume", "Soigneurs du port": "cursus-soigneurs-du-port", "Chirurgiens d’armée": "cursus-chirurgiens-d-armee", "Leveurs de maux": "cursus-leveurs-de-maux"}, "Oraculum": {"a": "oraculum", "g": "cursus-general-de-l-oraculum", "Lecteurs d’échardes": "cursus-lecteurs-d-echardes", "Songeurs": "cursus-songeurs", "Arbitres": "cursus-arbitres"}, "Temple du Grand Serpent": {"a": "temple-du-grand-serpent", "g": "cursus-general-du-temple-du-grand-serpent", "Prêtres des Marées": "cursus-pretres-des-marees", "Veilleurs": "cursus-veilleurs", "Gardiens de Résonance": "cursus-gardiens-de-resonance"}, "Cabinet des Augures": {"a": "cabinet-des-augures", "g": "cursus-general-du-cabinet-des-augures", "Seconds de duel": "cursus-seconds-de-duel", "Gardes du corps": "cursus-gardes-du-corps", "Tacticiens": "cursus-tacticiens"}, "Temple du Flux": {"a": "temple-du-flux", "g": "cursus-general-du-temple-du-flux", "Apaiseurs": "cursus-apaiseurs", "Gardiens de l’esprit": "cursus-gardiens-de-l-esprit", "Interrogateurs": "cursus-interrogateurs"}, "Conservatoire de l’Hémicycle": {"a": "conservatoire-de-l-hemicycle", "g": "cursus-general-du-conservatoire-de-l-hemicycle", "Orateurs": "cursus-orateurs", "Chantres de guerre": "cursus-chantres-de-guerre", "Chœurs": "cursus-choeurs"}, "Académie des runes": {"a": "academie-des-runes", "g": "cursus-general-de-l-academie-des-runes", "Contre-sorciers": "cursus-contre-sorciers", "Législateurs": "cursus-legislateurs", "Gardiens des fêlures": "cursus-gardiens-des-felures"}, "Arpenteurs de la Loi": {"a": "arpenteurs-de-la-loi", "g": "cursus-general-des-arpenteurs-de-la-loi", "Lames": "cursus-lames", "Chasseurs": "cursus-chasseurs", "Coureurs de cercles": "cursus-coureurs-de-cercles"}, "Chancellerie des Sceaux": {"a": "chancellerie-des-sceaux", "g": "cursus-general-de-la-chancellerie-des-sceaux", "Notaires": "cursus-notaires", "Diplomates": "cursus-diplomates", "Archivistes des chartes": "cursus-archivistes-des-chartes"}, "Cour des Illusions": {"a": "cour-des-illusions", "g": "cursus-general-de-la-cour-des-illusions", "Décorateurs": "cursus-decorateurs", "Masques": "cursus-masques", "Leurres": "cursus-leurres"}, "Maison sans Enseigne": {"a": "maison-sans-enseigne", "g": "cursus-general-de-la-maison-sans-enseigne", "Visages": "cursus-visages", "Effaceurs": "cursus-effaceurs", "Faussaires": "cursus-faussaires"}, "Forges de Transmutation": {"a": "forges-de-transmutation", "g": "cursus-general-des-forges-de-transmutation", "Alliagistes": "cursus-alliagistes", "Mécaniciens": "cursus-mecaniciens", "Façonneurs du corps": "cursus-faconneurs-du-corps"}, "Jardins de Mue": {"a": "jardins-de-mue", "g": "cursus-general-des-jardins-de-mue", "Chirurgiens": "cursus-chirurgiens", "Greffeurs": "cursus-greffeurs", "Formes": "cursus-formes"}, "Académie des Arches": {"a": "academie-des-arches", "g": "cursus-general-de-l-academie-des-arches", "Portailleurs": "cursus-portailleurs", "Gardiens des Flux": "cursus-gardiens-des-flux", "Éclaireurs": "cursus-eclaireurs"}, "Cercle des Liens": {"a": "cercle-des-liens", "g": "cursus-general-du-cercle-des-liens", "Dresseurs": "cursus-dresseurs", "Gardiens": "cursus-gardiens-du-cercle", "Lieurs d’éléments": "cursus-lieurs-d-elements"}, "Tour de l’Éon": {"a": "tour-de-l-eon", "g": "cursus-general-de-la-tour-de-l-eon", "Tacticiens du temps": "cursus-tacticiens-du-temps", "Mémorialistes": "cursus-memorialistes", "Théoriciens": "cursus-theoriciens"}, "Le Triangle": {"a": "le-triangle", "g": "cursus-general-du-triangle", "Foudre": "cursus-foudre", "Flamme": "cursus-flamme", "Force": "cursus-force"}, "La Lanterne": {"a": "la-lanterne", "g": "cursus-general-de-la-lanterne", "Allumeurs": "cursus-allumeurs", "Gardiens des quais": "cursus-gardiens-des-quais", "Flammes de soin": "cursus-flammes-de-soin"}, "Sanctum Ancestral": {"a": "sanctum-ancestral", "g": "cursus-general-du-sanctum-ancestral", "Prêtres des Cendres": "cursus-pretres-des-cendres", "Gardiens Sépulcraux": "cursus-gardiens-sepulcraux", "Clergé": "cursus-clerge"}, "Le Reliquaire": {"a": "le-reliquaire", "g": "cursus-general-du-reliquaire", "Reliquaires de combat": "cursus-reliquaires-de-combat", "Gardiens des reliques": "cursus-gardiens-des-reliques", "Chantres": "cursus-chantres-du-reliquaire"}};
 const lienReg=(id,t)=>id?`<p class="lien-reg"><a href="../#/a/${encodeURIComponent(id)}" target="_top" data-reg="${esc(id)}">${esc(t)} →</a></p>`:'';
-const SANS_ACA={Chaos:'Aucune académie : le Chaos est une magie illégale.',Ombres:'Aucune académie : l’école a disparu des Arcanes.'};
+// Le Chaos, domaine dont personne ne naît : une école par domaine, sa loi corrompue (décisions du 13/12/2026).
+const CHAOS={
+ Aegis:{n:'Rhuynar',q:'Dissolution',loi:'« Plus rien ne doit tenir. »',fait:'Plus rien ne tient : briser un sort en cours, ronger un sceau, faire céder une armure ou un mur.'},
+ Arcana:{n:'Profaenar',q:'Profanation',loi:'« La loi se retourne contre qui l’écrit. »',fait:'Rituels inversés, glyphes qui contaminent, lois écrites qui se retournent contre leur auteur.'},
+ Morphos:{n:'Mutaghûr',q:'Corruption de la forme',loi:'« Aucune forme ne s’arrête. »',fait:'La forme ne s’arrête plus : mutations de la chair et des objets.'},
+ Tempus:{n:'Dislokhar',q:'Dislocation',loi:'« Rien n’est plus à sa place. »',fait:'Rien n’est plus à sa place : déplacements imprévus, failles, instants qui bégaient.'},
+ Thyraios:{n:'Fulgûr',q:'Déferlement',loi:'« L’énergie sort sans frein. »',fait:'L’énergie sort sans frein : la magie brute, puissante et imprévisible de l’ancienne école de Chaos.'},
+ Umbra:{n:'Vorax',q:'Dévoration',loi:'« Ce qui est pris aux morts est pris aux vivants. »',fait:'Voler un sort, de la Saturation, de la vie. Plus on dévore, plus il faut dévorer.'}};
+const coulC=d=>{const a=rgb((DOM.find(x=>x.n===d)||{}).c||'#888888'),b=rgb('#6e0f1a');return hex(a.map((v,i)=>v*.38+b[i]*.62))};
+// Nouvelles écoles de Thyraios (13/12/2026), ajoutées tant que le Codex ne les a pas.
+const NOUVELLES=[{n:'Thymos',d:'Thyraios',stat:'FOR',src:'Le corps du mage',regle:'L’énergie libérée dans le corps : force, vitesse, coups chargés, rage maîtrisée. Le mage combattant au contact.'},
+ {n:'Thyelon',d:'Thyraios',stat:'FOR',src:'L’air et le ciel',regle:'Vents, orages, grêle : une magie de champ de bataille et de mer.'}];
+const SANS_ACA={Chaos:'Aucune académie : le Chaos est une magie illégale.',Thymos:'Aucune académie pour l’instant : l’école est nouvelle.',Thyelon:'Aucune académie pour l’instant : l’école est nouvelle.',Ombres:'Aucune académie : l’école a disparu des Arcanes.'};
 if(!MJ)delete SANS_ACA.Ombres;
 const acaDe=n=>{for(const[e,l]of Object.entries(ACA)){const a=l.find(x=>x.n===n);if(a)return{...a,e}}return null};
 
@@ -185,8 +201,9 @@ let ecoles=[],sorts=[],sortsCursus=[],sortsInterdits=[];
 const speDe=s=>{const m=String(s['Accès']||'').match(/^\s*cursus\s*:\s*(.+?)\s*\((.+)\)\s*$/i);return m?{sp:m[1],aca:m[2]}:null};
 const GEN='Cursus général';
 const sortsDeSpe=(aca,sp)=>sortsCursus.map((s,i)=>({s,i})).filter(({s})=>{const x=speDe(s);return x&&x.aca===aca&&x.sp===sp});
-const f={dom:'',ec:'',aca:'',spe:'',niv:new Set(),type:'',tag:'',acces:'',q:''};
+const f={chaos:false,cx:'',dom:'',ec:'',aca:'',spe:'',niv:new Set(),type:'',tag:'',acces:'',q:''};
 try{const s=JSON.parse(localStorage.getItem('atlas-filtres')||'null');if(s){Object.assign(f,s,{niv:new Set(s.niv||[])})}}catch(e){}
+f.chaos=false;f.cx='';
 const garder=()=>{try{localStorage.setItem('atlas-filtres',JSON.stringify({...f,niv:[...f.niv]}))}catch(e){}};
 const domDe=e=>(ecoles.find(x=>x.n===e)||{}).d||'';
 const V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -217,7 +234,32 @@ function rosace(){
     requestAnimationFrame(pas);return}
   LAY=cible;dessiner();
 }
+function dessinerChaos(){
+  const svg=$('rosace'),parts=[],n=DOM.length;
+  const arc=(r0,r1,a0,a1)=>{const p=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(x=>x.toFixed(1));const g=a1-a0>Math.PI?1:0;const[a,b]=p(r1,a0),[c,d]=p(r1,a1),[e,g2]=p(r0,a1),[h,i]=p(r0,a0);return`M${a} ${b}A${r1} ${r1} 0 ${g} 1 ${c} ${d}L${e} ${g2}A${r0} ${r0} 0 ${g} 0 ${h} ${i}Z`};
+  const tx=(r,a,t,cl,sz,ex='')=>{const x=r*Math.sin(a),y=-r*Math.cos(a),dg=a*180/Math.PI,rot=a>Math.PI?dg+90:dg-90;return`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}" ${ex}>${esc(t)}</text>`};
+  const lab=(r,a,t,cl,sz)=>{const x=r*Math.sin(a),y=-r*Math.cos(a);return`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}">${esc(t)}</text>`};
+  DOM.forEach((d,i)=>{const c=CHAOS[d.n];if(!c)return;const a0=i*2*Math.PI/n+.02,a1=(i+1)*2*Math.PI/n-.02,m=(a0+a1)/2,on=f.cx===d.n,dim=f.cx&&!on,col=coulC(d.n);
+    // Anneau intérieur : l'école du Chaos remplace le domaine
+    parts.push(`<path class="seg" data-cx="${esc(d.n)}" d="${arc(70,222,a0,a1)}" fill="${col}" opacity="${dim?.3:1}" stroke="${on?V('--rouge'):'none'}" stroke-width="3"/>`);
+    // Trois lignes empilées autour d'un même point, lisibles quel que soit l'angle
+    const cxp=148*Math.sin(m),cyp=-148*Math.cos(m),ligne=(dy,t,cl,sz,ex='')=>`<text x="${cxp.toFixed(1)}" y="${(cyp+dy).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}" ${ex}>${esc(t)}</text>`;
+    parts.push(ligne(-19,'écharde '+(/^[AEIOUY]/.test(d.n)?'d’':'de ')+d.n,sur(col)+'b0',11));
+    parts.push(ligne(0,c.n,sur(col),19,'font-family="Cinzel,serif" font-weight="600"'));
+    parts.push(ligne(19,c.q,sur(col)+'d0',12));
+    // Anneau suivant : les écoles que l'écharde corrompue a perdues
+    const ec=ecoles.filter(e=>e.d===d.n),k=ec.length||1,w=(a1-a0)/k;
+    ec.forEach((e,j)=>{const b0=a0+j*w+.006,b1=a0+(j+1)*w-.006,mb=(b0+b1)/2;
+      parts.push(`<path class="seg" data-cx="${esc(d.n)}" d="${arc(228,345,b0,b1)}" fill="${coulE(e.n)}" fill-opacity=".14" stroke="${coulE(e.n)}" stroke-dasharray="4 4" opacity="${dim?.3:1}"/>`);
+      parts.push(tx(286,mb,e.n,V('--gris'),(b1-b0)*286>70?13:10.5,'text-decoration="line-through"'));});
+    parts.push(`<path d="${arc(352,470,a0,a1)}" fill="none" stroke="${V('--filet')}" stroke-dasharray="4 4" opacity="${dim?.3:1}"/>`);
+    parts.push(tx(411,m,'magie illégale',V('--gris'),11,'font-style="italic"'));
+  });
+  parts.push(`<circle r="62" fill="${V('--page')}" stroke="${V('--rouge')}"/>`+lab(0,0,'Chaos',V('--rouge'),20).replace('<text','<text font-family="Cinzel,serif" font-weight="600"'));
+  svg.innerHTML=parts.join('');
+}
 function dessiner(){
+  if(f.chaos){dessinerChaos();return}
   const svg=$('rosace'),parts=[];const tot=sorts.length||1;
   const arc=(r0,r1,a0,a1)=>{const p=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(x=>x.toFixed(1));const g=a1-a0>Math.PI?1:0;const[a,b]=p(r1,a0),[c,d]=p(r1,a1),[e,g2]=p(r0,a1),[h,i]=p(r0,a0);return`M${a} ${b}A${r1} ${r1} 0 ${g} 1 ${c} ${d}L${e} ${g2}A${r0} ${r0} 0 ${g} 0 ${h} ${i}Z`};
   const lab=(r,a,t,cl,sz)=>{const x=r*Math.sin(a),y=-r*Math.cos(a);return`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}">${esc(t)}</text>`};
@@ -258,8 +300,24 @@ function dessiner(){
   svg.innerHTML=parts.join('');
 }
 
+function ficheChaos(el){
+  const FELURE=`<p style="margin-top:12px"><b>La fêlure</b> : l’écharde se corrompt après une lune entière à Corruption 10, ou dès 5 points de Corruption au-delà de 10.</p>
+    <p><b>Quand elle cède</b> : le domaine reste, avec sa stat forte, mais n’ouvre plus que son école du Chaos. L’ancienne école est perdue : ses sorts restent écrits au grimoire mais ne se lancent plus, les sorts de cursus non plus. L’académie l’exclut ; les Lecteurs d’échardes et les Chasseurs le sentent. La Corruption retombe à 0. Il n’y a pas de retour.</p>`;
+  const nbC=sorts.filter(s=>s['École']==='Chaos').length;
+  if(f.cx&&CHAOS[f.cx]){const c=CHAOS[f.cx],col=coulC(f.cx),ec=ecoles.filter(e=>e.d===f.cx);
+    el.innerHTML=`<h2 style="color:${titre(col)}">${esc(c.n)}</h2><p class="note">École du Chaos · ${esc(c.q)} · écharde ${/^[AEIOUY]/.test(f.cx)?'d’':'de '}${esc(f.cx)} corrompue</p>
+    <p><i>${esc(c.loi)}</i></p><p>${esc(c.fait)}</p>
+    <p style="margin-top:10px"><b>Écoles perdues</b> : ${ec.map(e=>esc(e.n)).join(', ')||'—'}.</p>
+    <p><b>Sorts</b> : à écrire.${nbC?` Les ${nbC} sorts de l’ancienne école de Chaos seront répartis entre les six écoles.`:''}</p>
+    <p class="note">Seul un mage dont l’écharde ${/^[AEIOUY]/.test(f.cx)?'d’':'de '}${esc(f.cx)} s’est corrompue accède à cette école.</p>
+    <div class="ecoles"><button class="pastille" data-cx="">← Le Chaos</button></div>`;return}
+  el.innerHTML=`<h2 style="color:${titre('#8f1d24')}">Le Chaos</h2><p><i>« Rien ne doit tenir. »</i></p>
+    <p>Personne ne naît dans le Chaos. Une écharde s’y corrompt, de gré ou de force, et sa loi se retourne : chaque domaine a son école du Chaos, et un mage corrompu n’accède qu’à celle de son domaine. C’est une magie illégale.</p>${FELURE}
+    <div class="ecoles">${DOM.filter(d=>CHAOS[d.n]).map(d=>`<button class="pastille" data-cx="${esc(d.n)}"><i style="background:${coulC(d.n)}"></i>${esc(CHAOS[d.n].n)} · ${esc(d.n)}</button>`).join('')}</div>`;
+}
 function fiche(){
   const el=$('fiche');
+  if(f.chaos){ficheChaos(el);return}
   if(f.spe){const[an,sp]=f.spe.split('|');const a=acaDe(an);if(a&&sp===GEN){const c=CURSUS[an]||{},g=GRADE[an]||{};
     el.innerHTML=`<h2 style="color:${titre(coulE(a.e))}">Cursus général</h2><p class="note">${esc(a.n)} · ${esc(a.e)}</p>
     <p>${esc(c.g||'')}</p><p class="note" style="margin-top:8px">Pas de sorts propres : le cursus général fait monter en grade.</p>
@@ -295,7 +353,7 @@ function fiche(){
     <dl class="kv"><dt>Stat forte</dt><dd>${d.stat} (0 à +5)</dd><dt>Stat faible</dt><dd>${d.faible} (−2 à +2)</dd><dt>Mouvement</dt><dd>${d.mv}</dd><dt>Bonus</dt><dd>${d.bon}</dd><dt>Malus</dt><dd>${d.mal}</dd></dl>
     <div class="ecoles">${ec.map(e=>`<button class="pastille" data-ec="${esc(e.n)}"><i style="background:${coulE(e.n)}"></i>${esc(e.n)} · ${sorts.filter(s=>s['École']===e.n).length}</button>`).join('')}</div>`;
   }else{
-    el.innerHTML=`<h2>Six domaines, ${MJ?'douze':'onze'} écoles</h2><p>Chaque mage porte une écharde, et chaque écharde porte la loi d’un domaine. Le domaine joue le rôle de la race, l’école celui de la classe.</p><p class="note">Cliquez un domaine (anneau intérieur), une école (anneau du milieu, avec son nombre de sorts) une académie (3e anneau) ou une spécialité (anneau extérieur ; ✦ = ses sorts uniques sont écrits).</p>
+    el.innerHTML=`<h2>Six domaines, ${ecoles.filter(e=>DOM.some(d=>d.n===e.d)).length} écoles</h2><p>Chaque mage porte une écharde, et chaque écharde porte la loi d’un domaine. Le domaine joue le rôle de la race, l’école celui de la classe.</p><p class="note">Cliquez un domaine (anneau intérieur), une école (anneau du milieu, avec son nombre de sorts) une académie (3e anneau) ou une spécialité (anneau extérieur ; ✦ = ses sorts uniques sont écrits).</p>
     <div class="ecoles">${DOM.map(d=>`<button class="pastille" data-dom="${d.n}"><i style="background:${d.c}"></i>${d.n}</button>`).join('')}</div>`;
   }
 }
@@ -346,6 +404,8 @@ function tout(){rosace();fiche();matrice();options();liste();garder();}
 
 document.addEventListener('click',e=>{
   const r=e.target.closest('[data-reg]');if(r){if(window.parent!==window){e.preventDefault();window.parent.postMessage({carte:'registre',nom:r.dataset.reg},'*')}return}
+  const md=e.target.closest('[data-mode]');if(md){f.chaos=md.dataset.mode==='chaos';f.cx='';document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===md)));tout();return}
+  const cx=e.target.closest('[data-cx]');if(cx){f.cx=f.cx===cx.dataset.cx?'':cx.dataset.cx;tout();return}
   const t=e.target.closest('[data-retour],[data-dom],[data-ec],[data-aca],[data-spe],[data-niv],[data-i],[data-ci]');if(!t)return;
   if(t.dataset.retour){Object.assign(f,{dom:'',ec:'',aca:'',spe:''});tout();return}
   if(t.dataset.ci!==undefined){ouvrir(+t.dataset.ci,sortsCursus);return}
@@ -390,6 +450,9 @@ async function charger(){
     sorts=sorts.concat(sortsCursus);
     sortsInterdits=x.filter(r=>r.Nom&&r['Accès']).map(r=>({...r,_interdit:1}));
     sorts=sorts.concat(sortsInterdits);
+    // Le Chaos est devenu un domaine à part (mode Chaos) : son école quitte Thyraios ; ses sorts restent dans la liste.
+    ecoles.forEach(x=>{if(x.n==='Chaos')x.d='Chaos'});
+    for(const nv of NOUVELLES)if(!ecoles.some(x=>x.n===nv.n))ecoles.push({...nv,all:''});
     const ecs=new Set(sorts.map(r=>r['École']));
     ecoles.sort((a,b)=>DOM.findIndex(d=>d.n===a.d)-DOM.findIndex(d=>d.n===b.d));
     $('etat').textContent=MJ
