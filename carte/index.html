@@ -770,6 +770,10 @@ function drawIcon(id,cx,cy,r,kind){
   case 'thymorium': // poing
     ctx.beginPath(); ctx.moveTo(-6,-3); ctx.lineTo(-6,-6); ctx.quadraticCurveTo(-6,-8,-4,-8); ctx.lineTo(5,-8); ctx.quadraticCurveTo(7,-8,7,-6); ctx.lineTo(7,2); ctx.quadraticCurveTo(7,5,4,6); ctx.lineTo(4,9); ctx.lineTo(-4,9); ctx.lineTo(-4,6); ctx.quadraticCurveTo(-8,4,-8,0); ctx.lineTo(-8,-2); ctx.quadraticCurveTo(-8,-3,-6,-3); ctx.closePath(); ctx.fill();
     hole(()=>{ ctx.lineWidth=1; ctx.beginPath(); for(const x of [-2,1.5,4.5]){ ctx.moveTo(x,-8); ctx.lineTo(x,-4); } ctx.moveTo(-6,-3); ctx.quadraticCurveTo(-1,-2,1,1); ctx.stroke(); }); break;
+  case 'tar-khelun': // une pierre sur une main ouverte
+    ctx.fillRect(-6,-9,12,7);
+    ctx.beginPath(); ctx.moveTo(-9,0); ctx.lineTo(-7,0); ctx.quadraticCurveTo(0,3,7,0); ctx.lineTo(9,0); ctx.quadraticCurveTo(9,8,0,8); ctx.quadraticCurveTo(-9,8,-9,0); ctx.closePath(); ctx.fill();
+    hole(()=>{ ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(-4,-5.5); ctx.lineTo(4,-5.5); ctx.stroke(); }); break;
   case 'procellarium': // trois traits de vent
     ctx.lineWidth=2; ctx.beginPath();
     ctx.moveTo(-8,-4); ctx.lineTo(3,-4); ctx.arc(3,-6.5,2.5,Math.PI/2,-Math.PI*0.9,true);
@@ -1077,7 +1081,7 @@ addEventListener('keydown',e=>{ if(mjOn&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTARE
 addEventListener('resize',resize);
 resize(); fit(bounds,40,false); kmin=v.k*.7;
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ groups.forEach(g=>g.w100=0); requestDraw(); });
-window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','maison-des-seuils','conservatoire-hemicycle','chancellerie-sceaux','cabinet-augures','hospice-baume','lanterne','academie-arches','arpenteurs-loi','jardins-mue','cercle-liens','triangle','reliquaire','thymorium','procellarium','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
+window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','maison-des-seuils','conservatoire-hemicycle','chancellerie-sceaux','cabinet-augures','hospice-baume','lanterne','academie-arches','arpenteurs-loi','jardins-mue','cercle-liens','triangle','reliquaire','thymorium','procellarium','tar-khelun','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
 
 
 /* ---------- liaison avec le Registre (site des Archives) ---------- */
