@@ -176,7 +176,7 @@ const acaDe=n=>{for(const[e,l]of Object.entries(ACA)){const a=l.find(x=>x.n===n)
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-let ecoles=[],sorts=[],sortsCursus=[];
+let ecoles=[],sorts=[],sortsCursus=[],sortsInterdits=[];
 // Spécialité d'un sort de cursus : Accès « Cursus : Rempart (Complexe Aegis) ».
 const speDe=s=>{const m=String(s['Accès']||'').match(/^\s*cursus\s*:\s*(.+?)\s*\((.+)\)\s*$/i);return m?{sp:m[1],aca:m[2]}:null};
 const GEN='Cursus général';
@@ -295,9 +295,9 @@ function fiche(){
 
 function filtrees(sauf){
   const q=f.q.toLowerCase();
-  return sorts.filter(s=>(sauf==='ec'||!f.ec||s['École']===f.ec)&&(sauf==='ec'||f.ec||!f.dom||domDe(s['École'])===f.dom)&&(sauf==='niv'||!f.niv.size||f.niv.has(s.Niveau))&&(sauf==='type'||!f.type||s.Type===f.type)&&(!f.tag||tagsDe(s).includes(f.tag))&&(!f.acces||(f.acces===CURS?!!s._cursus:f.acces===SANS_CURS?!s._cursus:(s['Accès']||'Tous')===f.acces))&&(!q||(s.Nom+' '+s.Effet+' '+s.Tags).toLowerCase().includes(q)));
+  return sorts.filter(s=>(sauf==='ec'||!f.ec||s['École']===f.ec)&&(sauf==='ec'||f.ec||!f.dom||domDe(s['École'])===f.dom)&&(sauf==='niv'||!f.niv.size||f.niv.has(s.Niveau))&&(sauf==='type'||!f.type||s.Type===f.type)&&(!f.tag||tagsDe(s).includes(f.tag))&&(!f.acces||(f.acces===INTER?!!s._interdit:f.acces===CURS?!!s._cursus:f.acces===SANS_CURS?!s._cursus:(s['Accès']||'Tous')===f.acces))&&(!q||(s.Nom+' '+s.Effet+' '+s.Tags).toLowerCase().includes(q)));
 }
-const CURS='✦ Sorts de cursus',SANS_CURS='Sorts communs (hors cursus)';
+const CURS='✦ Sorts de cursus',SANS_CURS='Sorts communs (hors cursus)',INTER='Sorts interdits (tous)';
 const tagsDe=s=>(s.Tags||s.Type||'').split(',').map(t=>t.trim()).filter(Boolean);
 
 function matrice(){
@@ -314,7 +314,7 @@ function options(){
   const fill=(id,lab,vals,cur)=>{$(id).innerHTML=`<option value="">${lab}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')};
   fill('type','Tous les types',[...new Set(sorts.map(s=>s.Type).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')),f.type);
   fill('tag','Tous les tags',[...new Set(sorts.flatMap(tagsDe))].sort((a,b)=>a.localeCompare(b,'fr')),f.tag);
-  fill('acces','Tous les accès',[...(sortsCursus.length?[CURS,SANS_CURS]:[]),...[...new Set(sorts.filter(s=>!s._cursus).map(s=>s['Accès']||'Tous'))].sort((a,b)=>a.localeCompare(b,'fr'))],f.acces);
+  fill('acces','Tous les accès',[...(sortsCursus.length?[CURS,SANS_CURS]:[]),...(sortsInterdits.length?[INTER]:[]),...[...new Set(sorts.filter(s=>!s._cursus).map(s=>s['Accès']||'Tous'))].sort((a,b)=>a.localeCompare(b,'fr'))],f.acces);
   $('niv').innerHTML=NIV.map(n=>`<button data-niv="${n}" aria-pressed="${f.niv.has(n)}">${n}</button>`).join('');
   $('q').value=f.q;
 }
@@ -328,7 +328,7 @@ function liste(){
 }
 
 function ouvrir(i,l=sorts){const s=l[i];if(!s)return;const d=$('dlg');
-  const kv=[['Niveau',s.Niveau],['DD',s.DD],['Saturation',s.Saturation],['Incantation',s.Incantation],['Portée',s['Portée']],['Durée',s['Durée']],['Concentration',s.Concentration],['Jet',s.Jet],['Dégâts / soins',s['Dégâts / Soins']],['Degrés max',s['Degrés max']],['Verbe sigilique',s['Verbe sigilique']],['Accès',s['Accès']||'Tous']].filter(([,v])=>v&&v!=='—');
+  const kv=[['Niveau',s.Niveau],['DD',s.DD],['Saturation',s.Saturation],['Incantation',s.Incantation],['Portée',s['Portée']],['Durée',s['Durée']],['Concentration',s.Concentration],['Jet',s.Jet],['Dégâts / soins',s['Dégâts / Soins']],['Degrés max',s['Degrés max']],['Verbe sigilique',s['Verbe sigilique']],['Accès',s['Accès']||'Tous'],['Condition',s["Condition d'apprentissage"]],['Prix',String(s.Prix||'').replace(/^'/,'')]].filter(([,v])=>v&&v!=='—');
   const amp=Object.keys(s).find(k=>k.startsWith('Amplification'));
   d.innerHTML=`<div class="dlg" style="--c:${coulE(s['École'])}"><button class="fermer" id="fermer" aria-label="Fermer">×</button><h2>${esc(s.Nom)}</h2><div class="sous">${esc(s['École'])} · ${esc(domDe(s['École']))} · ${esc(s.Type)}</div>
   <p class="eff">${esc(s.Effet)}</p>${amp&&s[amp]?`<p><b>Amplification</b> (+2 DD, +1 Saturation par degré) : ${esc(s[amp])}</p>`:''}
@@ -367,7 +367,8 @@ async function onglet(nom,oblige){
 }
 async function charger(){
   try{
-    const [e,s,c]=await Promise.all([onglet('Écoles',1),onglet('Sorts',1),onglet('Sorts de cursus (brouillon)',0)]);
+    // Sorts interdits : vue MJ seule.
+    const [e,s,c,x]=await Promise.all([onglet('Écoles',1),onglet('Sorts',1),onglet('Sorts de cursus (brouillon)',0),MJ?onglet('Sorts interdits (brouillon)',0):Promise.resolve([])]);
     // Vue joueurs : ni l'école des Ombres, ni les sorts réservés (Empereurs, personnages), ni les académies proposées.
     const cache=n=>!MJ&&/^ombres$/i.test(n||'');
     ecoles=e.filter(r=>r['École']&&!cache(r['École'])).map(r=>({n:r['École'],d:r.Domaine,stat:r["Stat d'école"],src:r["Source d'énergie"],regle:r['Règle spéciale'],all:r['Allégeance imposée']}));
@@ -379,10 +380,12 @@ async function charger(){
     sortsCursus=c.filter(r=>r['École']&&!cache(r['École'])).map(r=>({...r,_cursus:1}));
     // Les sorts de cursus comptent dans la rosace, le tableau et la liste ; ils restent marqués ✦.
     sorts=sorts.concat(sortsCursus);
+    sortsInterdits=x.filter(r=>r.Nom&&r['Accès']).map(r=>({...r,_interdit:1}));
+    sorts=sorts.concat(sortsInterdits);
     const ecs=new Set(sorts.map(r=>r['École']));
     ecoles.sort((a,b)=>DOM.findIndex(d=>d.n===a.d)-DOM.findIndex(d=>d.n===b.d));
     $('etat').textContent=MJ
-      ?`Vue MJ, lue en direct dans le Codex Arcana V2 : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} sorts de cursus ✦`:''}${nbCreatures?`, sans les ${nbCreatures} sorts de créatures magiques`:''}.`
+      ?`Vue MJ, lue en direct dans le Codex Arcana V2 : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} sorts de cursus ✦`:''}${sortsInterdits.length?`, et ${sortsInterdits.length} sorts interdits`:''}${nbCreatures?`, sans les ${nbCreatures} sorts de créatures magiques`:''}.`
       :`Ce que les Archives savent de la magie : ${ecoles.length} écoles, ${sorts.length} sorts${sortsCursus.length?`, dont ${sortsCursus.length} enseignés par une seule académie ✦`:''}.`+(ecoles.some(x=>!ecs.has(x.n))?' Les écoles sans sort restent grises.':'');
     tout();
   }catch(err){$('etat').textContent='Lecture du Codex impossible : '+(err?.message||'erreur inconnue')+'.';}
