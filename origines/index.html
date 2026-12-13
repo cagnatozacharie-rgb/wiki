@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Origines — Registre des Archives</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<script>(function(){function lit(){var t=null;try{t=parent.document.documentElement.dataset.theme}catch(e){}if(!t){var m=document.cookie.match(/(?:^|; )arc_theme=([^;]*)/);t=m?m[1]:null;try{t=t||localStorage.getItem("theme")}catch(e){}}if(t==='dark')t='sombre';if(t==='light')t='clair';if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair";return t}
+document.documentElement.dataset.theme=lit();window.__theme=lit;})();</script>
+<style>
+:root{color-scheme:light;--bg:#e7e4de;--pan:#fbfaf8;--pan2:#f6f5f2;--ink:#2b2722;--mut:#6f695f;--line:#d6d2ca;--acc:#8a2a22}
+:root[data-theme="sombre"]{color-scheme:dark;--bg:#15130f;--pan:#1e1b16;--pan2:#24211b;--ink:#e9e2d5;--mut:#a0978a;--line:#3b362e;--acc:#e0907b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 'Source Serif 4',Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,'Trajan Pro',serif;font-weight:600;line-height:1.15;margin:0;letter-spacing:.04em}
+h1{font-size:clamp(26px,3.6vw,34px)}
+h2{font-size:clamp(19px,2.2vw,23px);margin-bottom:8px}
+h3{font-size:17px;margin:16px 0 6px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+#etat{color:var(--mut);font-size:14px;margin-top:6px}
+.haut{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
+@media(max-width:860px){.haut{grid-template-columns:minmax(0,1fr)}}
+#rosace{width:100%;aspect-ratio:1;max-height:780px;display:block}
+#rosace text{font-family:Inter,sans-serif;pointer-events:none}
+#rosace .seg{cursor:pointer;transition:opacity .15s}
+#rosace .seg:hover{opacity:.85}
+.fiche{background:var(--pan);border:1px solid var(--line);border-radius:4px;padding:22px 24px;box-shadow:0 1px 2px rgba(60,40,10,.06)}
+.fiche p{margin:.4em 0}
+.note{color:var(--mut);font-size:14px}
+.pastilles{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pastille{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;min-height:40px}
+.pastille i{width:12px;height:12px;border-radius:50%;flex:none}
+.comp{display:inline-block;font:500 14px Inter,sans-serif;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px 4px 2px 0}
+.neuve{display:inline-block;font:600 13px Inter,sans-serif;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle;letter-spacing:0}
+ul.lourd{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+ul.lourd li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;border-left:3px solid var(--acc);padding-left:10px}
+ul.lourd small{color:var(--mut);font-size:14px}
+ol.voie{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}
+ol.voie li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+ol.voie .r{font:600 15px Cinzel,serif;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--pan2)}
+ol.voie b{display:block}
+ol.voie .vide{color:var(--acc);font-style:italic}
+details.ancienne{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+details.ancienne summary{cursor:pointer;font:500 15px Inter,sans-serif;color:var(--mut);min-height:32px}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.repli{border-top:1px solid var(--line)}
+.repli>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:12px;padding:6px 0}
+.repli>summary::-webkit-details-marker{display:none}
+.repli>summary h2{margin:0}
+.repli>summary::before{content:"▸";color:var(--acc);font-size:15px;transition:transform .15s}
+.repli[open]>summary::before{transform:rotate(90deg)}
+.repli[open]>summary{margin-bottom:12px}
+table.corr{border-collapse:collapse;width:100%;font-size:15px}
+.corr th,.corr td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.corr th{font:500 13px Inter,sans-serif;color:var(--mut)}
+.corr i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Origines des Arcanes</h1>
+  <div id="etat">Lecture du Codex…</div>
+  <div class="haut">
+    <svg id="rosace" viewBox="-480 -480 960 960" role="img" aria-label="Rosace des groupes d'origines, des origines et de leurs compétences"></svg>
+    <div class="fiche" id="fiche"></div>
+  </div>
+</div></header>
+
+<section class="band" id="bloc-corr" style="padding-top:0" hidden><div class="wrap"><details class="repli">
+  <summary><h2>Où vont les anciennes origines</h2></summary>
+  <p class="note">Les 24 origines actuelles du Codex et ce qu’elles deviennent.</p>
+  <div style="overflow-x:auto"><table class="corr" id="corr"></table></div>
+</details></div></section>
+
+<script>
+{
+const ID='1FlvOi2eEkCDeOMOqZ-LfDpxrC7yNySreptoCaKu6msc';
+const GR=[
+ {n:'Le sang',c:'#9b3550',d:'Né dans une Grande Maison.',jeu:'Un nom, un blason, des obligations envers la famille.'},
+ {n:'L’Empire',c:'#3a5ba6',d:'Enfant de l’appareil impérial.',jeu:'Des portes ouvertes dans les institutions, mais un devoir d’obéissance.'},
+ {n:'Les ordres',c:'#6a4c99',d:'Élevé dans un temple ou un ordre.',jeu:'Les rites, un savoir caché, une hiérarchie qui garde un œil sur lui.'},
+ {n:'Les guildes',c:'#4b6b7c',d:'Famille de métier organisée.',jeu:'Un savoir-faire, du crédit, un réseau commercial.'},
+ {n:'Le pavé',c:'#9a4a35',d:'Grandi dans la rue.',jeu:'La débrouille, la foule, les informateurs.'},
+ {n:'Les franges',c:'#3a7a4c',d:'Les bords de la ville-île.',jeu:'La survie, des lieux oubliés, un savoir ancien.'},
+ {n:'L’écharde',c:'#2a7f8a',d:'Une enfance façonnée par le don lui-même.',jeu:'Le seul groupe directement lié à la magie.'}];
+// Version enregistrée, remplacée par la lecture du Codex : [nom, groupe, description, ancienne origine reprise ('' = nouvelle)]
+let O=[
+ ['Héritier','Le sang','Destiné à porter le nom et la place de sa maison.','Sang Noble'],
+ ['Cadet','Le sang','Né trop tard pour hériter : le nom sans la part.','Sang Noble'],
+ ['Bâtard','Le sang','Enfant illégitime d’une grande maison, reconnu en secret par un parent puissant.','Enfant Illégitime'],
+ ['Pupille','Le sang','Otage d’une maison, élevé chez sa rivale.',''],
+ ['Branche déchue','Le sang','Famille noble ruinée qui garde les apparences.','Maison Déchue'],
+ ['Caserne','L’Empire','Enfant de soldats ou de gardes, élevé à la caserne.','Garnison'],
+ ['Greffe','L’Empire','Enfant de scribes, de greffiers du Sénat ou d’archivistes : lois, registres, procédures.','Greffiers du Sénat'],
+ ['Forges impériales','L’Empire','Grandi parmi les artisans et les ingénieurs des Forges.',''],
+ ['Palais','L’Empire','Enfant de la domesticité impériale ou d’une grande demeure, témoin de ses secrets.','Domesticité'],
+ ['Oblat','Les ordres','Confié enfant au Temple du Grand Serpent.',''],
+ ['Veilleur','Les ordres','Élevé près de la Nécropole, parmi les gardiens des rites funéraires.','Enfant des Cryptes'],
+ ['Défroqué','Les ordres','A quitté un temple ou une académie avant la fin de sa formation.','Novice Défroqué'],
+ ['Enfant trouvé','Les ordres','Abandonné, recueilli et soigné par un ordre ou ses hospices.','Hospices'],
+ ['Docks','Les guildes','Enfant du port : marins, dockers, pêcheurs.','Docks'],
+ ['Ateliers','Les guildes','Famille d’artisans ou de bâtisseurs d’une guilde.','Ateliers'],
+ ['Comptoirs','Les guildes','Famille de marchands, d’échoppes et de comptoirs.','Marchés'],
+ ['Galeries','Les guildes','Grandi dans les galeries de la Ligue des Extracteurs.','Mines'],
+ ['Insulae','Le pavé','Grandi dans les immeubles pauvres de la ville, à se débrouiller seul.','Bas-Quartiers'],
+ ['Pègre','Le pavé','Élevé par le milieu : vols, trafics, dettes d’honneur.',''],
+ ['Saltimbanques','Le pavé','Théâtres et spectacles de rue, proches de la Cour des Illusions.','Saltimbanques'],
+ ['Coursiers','Le pavé','Porteur de lettres et de colis dans toute la ville.','Messagers'],
+ ['Rivages','Les franges','Pêcheurs des côtes sauvages, près du Léviathan endormi.','Villages Côtiers'],
+ ['Souterrains','Les franges','Grandi dans les tunnels où dorment les sentinelles runiques.','Enfant des Souterrains'],
+ ['Ruines','Les franges','Grandi parmi les vestiges de la civilisation première.',''],
+ ['Éveil précoce','L’écharde','L’écharde s’est déclarée trop tôt, par un accident dont on parle encore.',''],
+ ['Lignée illustre','L’écharde','Descendant d’une lignée de mages ou de savants célèbres : un don attendu, un nom à tenir.','Lignée d’Érudits'],
+ ['Écharde ancienne','L’écharde','Une écharde qui charrie des souvenirs qui ne sont pas les siens.',''],
+ ['Prodige','L’écharde','À la Lecture, vers 7 ans, ton écharde s’est révélée exceptionnelle. Une académie de ton école t’a pris très tôt, et elle attend beaucoup de toi.','']
+].map(([n,g,d,old])=>({n,g,d,old}));
+// Voies enregistrées (remplacées par la lecture du Codex)
+let VAL=/*VAL*/{"Éveil précoce": {"c": ["Arcanes", "Intimidation"], "v": [["Don sauvage", "1 sort de niveau I de plus, hors limite du grimoire. Le MJ fixe ce que l'accident a détruit."], ["Réflexe", "une fois par combat, quand tu es touché ou que tu rates une sauvegarde, tu lances un sort de niveau I en réaction."], ["Habitude du flux", "[rang] fois par repos long, un sort te coûte 1 Saturation de moins."], ["Fièvre domptée", "une fois par combat, tu amplifies un sort d'un degré sans hausser le DD."], ["Débordement", "3 fois par repos long, un sort ne te coûte aucune Saturation, mais la magie déborde et se voit de loin."]]}, "Lignée illustre": {"c": ["Histoire", "Arcanes"], "v": [["Nom attendu", "tu lis les langues anciennes ; avantage en Politique & Étiquette face aux mages et aux académies."], ["Grimoire familial", "à volonté, après 10 minutes dans les notes de ta lignée, avantage en Arcanes ou en Histoire sur un sort, une relique ou un lieu magique."], ["Savant", "+[rang] en Histoire, Arcanes et Cultes."], ["Tracé hérité", "un sort de ta lignée, d'un niveau débloqué, hors limite du grimoire, toujours amplifié d'un degré sans hausser le DD."], ["Mémoire de la lignée", "2 fois par repos long, tu lances un sort de ton école que tu ne connais pas, d'un niveau débloqué."]]}, "Écharde ancienne": {"c": ["Histoire", "Intuition"], "v": [["Échos", "tu comprends les langues anciennes sans les avoir apprises."], ["Vision", "à volonté, en touchant un lieu ou un objet ancien pendant 1 minute, tu vois un fragment de son passé (une fois par objet)."], ["Mains d'un autre", "[rang] fois par repos long, tu fais un jet de compétence comme si tu la maîtrisais."], ["Plusieurs voix", "avantage contre le charme et la domination ; une fois par combat, tu relances une sauvegarde d'INT ou de SAG ratée."], ["Souvenir entier", "une fois par repos long, un ancien porteur prend le dessus pour une scène : tu maîtrises toutes les compétences, mais le MJ peut lui faire dire une réplique."]]}, "Prodige": {"c": ["Investigation", "Politique & Étiquette"], "v": [["Lu jeune", "un maître de ton académie te suit depuis l'enfance ; avantage en Politique & Étiquette quand tu parles à des érudits."], ["Œil exercé", "à volonté, quand un sort est lancé devant toi, tu sais son école, son niveau et son DD."], ["Sang-froid", "+[rang] aux sauvegardes pour garder ta concentration."], ["Coup de génie", "une fois par combat, tu relances un jet de lancement raté."], ["Virtuose", "sur tes jets de lancement, un 19 naturel compte comme un 20 (réussite et Critique)."]]}, "Héritier": {"c": ["Politique & Étiquette", "Intimidation"], "v": [["Nom porté", "on te reçoit dans les salons ; avantage en Politique & Étiquette face aux nobles."], ["Suite", "un domestique ou un garde de ta maison t'accompagne et t'obéit (pas un combattant de premier plan)."], ["Autorité", "+[rang] en Intimidation et en Persuasion face aux roturiers, aux gardes et aux subordonnés."], ["Ordre donné", "une fois par combat, en action bonus, un allié qui t'entend se déplace ou attaque aussitôt, en réaction."], ["Sceau familial", "une fois par séance, ta parole engage ta maison : une porte, une audience ou une faveur t'est accordée, et le MJ fixe ce que ta maison exigera en retour."]]}, "Cadet": {"c": ["Athlétisme", "Persuasion"], "v": [["Rien à perdre", "avantage aux sauvegardes contre la peur."], ["Éducation de rechange", "maîtrise d'une compétence de plus, au choix."], ["Se faire un nom", "+[rang] à l'initiative."], ["Coup d'éclat", "une fois par combat, quand ton attaque ou ton sort touche, il inflige 2d6 dégâts de plus."], ["Sans chaînes", "2 fois par repos long, quand tu rates une sauvegarde, tu la réussis à la place."]]}, "Bâtard": {"c": ["Tromperie", "Intuition"], "v": [["Sang caché", "avantage en Tromperie pour cacher qui tu es vraiment."], ["Ressemblance", "tu peux te faire passer pour un membre de ta maison de sang ; gardes et serviteurs te traitent comme tel."], ["Deux mondes", "+[rang] en Intuition et en Tromperie."], ["Coup bas", "une fois par combat, avantage à une attaque ou un sort contre une cible qu'un allié menace au contact."], ["Reconnaissance", "une fois par séance, ton parent t'obtient une audience, un laissez-passer ou un service. Chaque usage met le secret un peu plus en danger."]]}, "Pupille": {"c": ["Perception", "Politique & Étiquette"], "v": [["Deux maisons", "tu connais les usages, les blasons et les petits secrets de ta maison et de celle qui t'a élevé."], ["Toujours surveillé", "tu sais quand on t'observe ; avantage en Perception pour repérer un espion ou un piège dans une demeure."], ["Masque poli", "+[rang] en Perception et en Politique & Étiquette."], ["Otage précieux", "une fois par combat, une créature qui veut t'attaquer doit réussir une sauvegarde de SAG, sinon elle choisit une autre cible."], ["Double allégeance", "une fois par séance, l'une des deux maisons te donne une information, un refuge ou une médiation."]]}, "Branche déchue": {"c": ["Politique & Étiquette", "Tromperie"], "v": [["Façade", "avantage en Politique & Étiquette ; on te reçoit encore dans les salons."], ["Vieux alliés", "dans chaque grand quartier, un ancien allié de ta famille te loge ou te fait un petit crédit."], ["Emprunteur", "+[rang] en Persuasion pour négocier un prêt, un délai ou un prix."], ["Orgueil blessé", "une fois par combat, quand un ennemi te touche, tu as l'avantage à ta prochaine attaque ou ton prochain sort contre lui."], ["Revanche", "avantage à tous les jets contre la maison ou l'institution qui a ruiné ta famille ; une fois par séance, tu apprends l'un de ses secrets."]]}, "Caserne": {"c": ["Athlétisme", "Intimidation"], "v": [["Copains de caserne", "la garde te connaît ; tu entres dans les casernes, et les gardes te parlent franchement."], ["Au rang", "à volonté, tant qu'un allié est à 2 m de toi, vous avez tous les deux +1 en DEF."], ["Endurci", "+[rang] aux sauvegardes de CON."], ["Réflexe de soldat", "une fois par combat, tu fais une attaque d'opportunité sans dépenser ta réaction, et si elle touche, la cible s'arrête."], ["Rappel", "une fois par séance, une patrouille de la garde vient à ton aide."]]}, "Greffe": {"c": ["Investigation", "Politique & Étiquette"], "v": [["Registres", "avantage en Investigation dans les archives et les documents officiels."], ["Plume officielle", "à volonté, en 1 heure, tu rédiges ou modifies un document officiel crédible."], ["Procédure", "+[rang] en Persuasion et en Politique & Étiquette face à la justice et aux institutions."], ["Lire le dossier", "une fois par combat, en action bonus, tu étudies un ennemi : tu apprends sa DEF et une résistance ou une faiblesse, et le prochain allié qui l'attaque a l'avantage."], ["Couloirs du Sénat", "une fois par séance, tu obtiens une information politique fiable, ou tu fais basculer une petite décision administrative."]]}, "Forges impériales": {"c": ["Athlétisme", "Investigation"], "v": [["Mains d'artisan", "maîtrise des outils de forgeron ; tu répares armes et armures deux fois plus vite."], ["Œil du métier", "à volonté, tu connais la qualité, l'origine et le défaut d'une arme, d'une armure ou d'une relique que tu tiens."], ["Habitué de la forge", "résistance au feu ; +[rang] aux sauvegardes contre la chaleur et la fatigue."], ["Point faible", "une fois par combat, ton attaque ignore la DEF que donne l'armure de la cible, ou brise un bouclier ordinaire."], ["Chef-d'œuvre", "tu portes une arme ou une armure de ta main (+1 à l'attaque ou en DEF), et à chaque repos long, tu règles l'équipement d'un allié : +1 à l'attaque ou en DEF jusqu'au repos long suivant."]]}, "Palais": {"c": ["Intuition", "Discrétion"], "v": [["Invisible", "en habit de service, avantage en Discrétion en public."], ["Couloirs de service", "à volonté, dans une demeure noble, tu trouves les passages de service et les entrées discrètes."], ["Main experte", "+[rang] en Escamotage et en Discrétion."], ["Au bon moment", "une fois par combat, en action bonus, tu tends un objet à un allié à portée, et il peut s'en servir aussitôt."], ["Ragots", "une fois par séance, le personnel d'une maison te révèle un secret, t'ouvre ses portes ou te prévient d'un danger."]]}, "Oblat": {"c": ["Cultes", "Nature"], "v": [["Enfant du Temple", "tu connais les rites du Grand Serpent et les présages de la mer ; tu nages à ta vitesse normale."], ["Marées", "à volonté, tu sais l'heure de la marée, le temps de la journée, et si les eaux sont anormalement agitées."], ["Calme des profondeurs", "+[rang] aux sauvegardes de SAG."], ["Étreinte", "une fois par combat, en réaction, tu réduis de 2d6 les dégâts que subit un allié à 9 m."], ["Présage", "3 fois par repos long, après avoir vu le d20 d'un allié ou d'un ennemi à 18 m, tu lui ajoutes ou lui retires 2 : tu l'avais vu venir."]]}, "Veilleur": {"c": ["Médecine", "Perception"], "v": [["Nyctalope", "vision dans le noir jusqu'à 9 m ; les lieux funèbres ne t'effraient pas."], ["Fossoyeur", "à volonté, tu trouves ton chemin dans les cryptes, les catacombes et les passages sous la ville."], ["Veille", "+[rang] en Perception la nuit et pendant les tours de garde ; 4 heures de sommeil te suffisent."], ["Dernier souffle", "une fois par combat, un allié qui tombe à 0 PV à 9 m de toi est stabilisé et reprend 2d6 PV."], ["Murmures funèbres", "une fois par séance, en te recueillant près d'une tombe ou d'un mort, tu apprends ce qu'il savait de plus important."]]}, "Défroqué": {"c": ["Cultes", "Histoire"], "v": [["Savoir interdit", "tu connais un secret de ton ancien temple ou de ton ancienne académie ; avantage en Cultes."], ["Rites connus", "à volonté, tu peux te faire passer pour un religieux ; tu connais les rites des grands cultes."], ["Esprit libre", "+[rang] aux sauvegardes contre le charme et la manipulation."], ["Briser le rite", "une fois par combat, tu imposes le désavantage au jet d'un prêtre, d'un mage d'ordre ou d'un fanatique à 18 m."], ["Ancien maître", "une fois par séance, ton ancien maître répond à une question, même s'il te désapprouve, et sa réponse révèle la faiblesse d'un ordre, d'un rite ou d'une créature."]]}, "Enfant trouvé": {"c": ["Médecine", "Intuition"], "v": [["Soigneur", "tu stabilises un allié à 0 PV sans jet."], ["Petit peuple", "dans les quartiers pauvres, les gens te protègent et te renseignent."], ["Remèdes", "quand tu soignes quelqu'un (sort, potion ou capacité), il récupère [rang] PV de plus."], ["Antidote", "une fois par combat, en action bonus, tu mets fin à l'empoisonnement ou à la maladie d'un allié au contact."], ["Miracle", "2 fois par repos long, un allié qui tomberait à 0 PV ou subirait une blessure grave reste à 1 PV à la place."]]}, "Docks": {"c": ["Athlétisme", "Perception"], "v": [["Pied marin", "tu nages à ta vitesse normale, tu n'as jamais le mal de mer, et tu sais piloter un bateau."], ["Quais", "à volonté, au port, marins et dockers te disent ce qui est arrivé et parti dans la journée."], ["Poigne", "+[rang] en Athlétisme pour grimper, porter et agripper."], ["Bagarreur", "une fois par combat, en action bonus, tu agrippes ou renverses une créature au contact."], ["Équipage", "une fois par séance, un navire et son équipage te rendent service : transport, cachette ou aide en mer."]]}, "Ateliers": {"c": ["Investigation", "Escamotage"], "v": [["Plans", "en entrant dans un bâtiment, tu devines son plan général : ses pièces, ses issues, ses étages cachés."], ["Œil du bâtisseur", "à volonté, tu repères un passage caché, un défaut de structure ou un mécanisme."], ["Mécanismes", "+[rang] pour désamorcer un piège, crocheter une serrure ou bloquer un mécanisme."], ["Couvert", "une fois par combat, en réaction quand on t'attaque, tu te glisses derrière un élément du décor : +5 en DEF contre cette attaque."], ["Maître des lieux", "dans un bâtiment dont tu as deviné le plan, ni toi ni tes alliés ne pouvez être surpris, et tu as l'avantage à l'initiative."]]}, "Comptoirs": {"c": ["Persuasion", "Intuition"], "v": [["Flair", "tu estimes toujours un prix ; avantage en Intuition pour repérer une arnaque."], ["Clients fidèles", "dans chaque marché, quelqu'un te fait crédit ou te loge."], ["Marchandage", "+[rang] en Persuasion pour acheter, vendre ou négocier."], ["Offre alléchante", "une fois par combat, en action bonus, tu lances une offre à un ennemi qui t'entend : il a le désavantage à sa prochaine attaque."], ["Fournisseur", "en une heure, tu trouves n'importe quel objet non magique, même rare ; une fois par séance, un objet magique mineur au prix normal."]]}, "Galeries": {"c": ["Athlétisme", "Survie"], "v": [["Mineur", "sous terre, tu vois dans le noir jusqu'à 18 m et tu ne te perds jamais."], ["Sens de la roche", "à volonté, tu sens les failles, les risques d'éboulement, l'air vicié et les passages cachés."], ["Endurance", "+[rang] aux sauvegardes de CON contre l'épuisement, le poison et l'air vicié."], ["Coup de masse", "une fois par combat, ton attaque au marteau, à la masse ou à mains nues renverse la cible si elle touche."], ["Roc", "+1 au modificateur de CON, pour toujours (si la CON est déjà au maximum du domaine, le +1 va à la FOR)."]]}, "Insulae": {"c": ["Discrétion", "Escamotage"], "v": [["Débrouille", "dans les quartiers pauvres, tu trouves toujours un abri et un repas."], ["Gamins", "à volonté, les enfants des rues te disent qui est passé dans une rue dans l'heure."], ["Coriace", "+[rang] aux sauvegardes contre le poison et la maladie."], ["Filer à l'anglaise", "une fois par combat, en action bonus, tu te désengages, et tu te caches si un obstacle te couvre."], ["Foule amie", "une fois par séance, la foule des bas-quartiers te cache, bloque tes poursuivants ou se soulève pour toi."]]}, "Pègre": {"c": ["Intimidation", "Tromperie"], "v": [["Codes du milieu", "tu reconnais les criminels et leurs signes, et le milieu te parle plus facilement."], ["Recel", "à volonté, tu sais où vendre ou acheter un objet volé, et à quel prix."], ["Sale coup", "+[rang] aux dégâts contre une cible surprise ou qui ne t'a pas vu."], ["Lame cachée", "une fois par combat, en action bonus, tu frappes avec une arme légère dissimulée, avec l'avantage."], ["Parrain", "une fois par séance, une famille du milieu te rend service : planque, homme de main ou information."]]}, "Saltimbanques": {"c": ["Représentation", "Acrobaties"], "v": [["Sur scène", "avantage en Représentation ; tu gagnes ta vie en jouant n'importe où."], ["Mille rôles", "à volonté, tu te déguises en 10 minutes avec presque rien."], ["Acrobate", "+[rang] en Acrobaties, et tu tombes de [rang] × 2 m sans dégâts."], ["Diversion", "une fois par combat, en action bonus, tu attires l'attention d'une créature à 9 m : jusqu'à ton prochain tour, elle a le désavantage pour remarquer tes alliés et pour les attaquer."], ["Présence", "+1 au modificateur de CHA, pour toujours (sinon à la DEX)."]]}, "Coursiers": {"c": ["Acrobaties", "Persuasion"], "v": [["Jambes rapides", "vitesse +3 m."], ["Partout en ville", "à volonté, tes trajets en ville prennent moitié moins de temps."], ["Course", "+[rang] aux jets de poursuite et d'Acrobaties."], ["Esquive", "une fois par combat, en réaction quand une attaque te vise, tu te déplaces de la moitié de ta vitesse, et l'attaque a le désavantage."], ["Vif", "+1 au modificateur de DEX, pour toujours (sinon au CHA)."]]}, "Rivages": {"c": ["Survie", "Nature"], "v": [["Lire la mer", "tu sens venir les tempêtes et les courants ; tu nages à ta vitesse normale."], ["Superstitions", "à volonté, avantage en Nature et en Cultes pour tout ce qui touche à la mer et à ses créatures."], ["Peau tannée", "+[rang] aux sauvegardes de CON contre le froid, la noyade et le climat."], ["Filet", "une fois par combat, tu lances un filet ou une corde sur une créature à 6 m : elle est entravée si elle rate une sauvegarde de DEX (DD 14)."], ["Instinct", "+1 au modificateur de SAG, pour toujours (sinon à la CON)."]]}, "Souterrains": {"c": ["Discrétion", "Arcanes"], "v": [["Tunnelier", "vision dans le noir jusqu'à 9 m ; tu te repères toujours sous la ville."], ["Passages oubliés", "à volonté, en 10 minutes, tu trouves un passage souterrain vers un quartier voisin (le MJ dit où il débouche)."], ["Runes", "+[rang] en Arcanes sur les runes, les sceaux et les sentinelles runiques ; tu sens les runes actives à 18 m."], ["Pénombre", "une fois par combat, en action bonus, tu te caches dans l'ombre, même si on te regarde."], ["Gardien endormi", "une sentinelle runique te reconnaît ; une fois par séance, elle te laisse passer ou te protège pendant une scène."]]}, "Ruines": {"c": ["Histoire", "Investigation"], "v": [["Fouilleur", "tu reconnais les vestiges anciens et leurs dangers ; avantage en Investigation dans les ruines."], ["Pierre vivante", "à volonté, tu sens à 18 m un Lithos, une loi fixée dans la pierre ou un plan replié."], ["Prudence", "+[rang] aux sauvegardes contre les pièges et les effets des lieux anciens."], ["Abri de pierre", "une fois par combat, en réaction quand un sort te vise, tu as l'avantage à ta sauvegarde et tu ne subis que la moitié des dégâts."], ["Relique", "tu portes une relique de la civilisation première trouvée enfant, mineure mais unique ; le MJ fixe son pouvoir, et elle s'éveille un peu plus à chaque palier important de ton histoire."]]}}/*FIN*/;
+// Passé lourd : un poids au départ, ajouté à n'importe quelle origine contre un petit avantage
+let LOURD=[
+ ['Famille condamnée','1 Soupçon','Enfant de Disgracié','Avantage en Intuition face aux enquêteurs ; tu sens quand on te surveille.'],
+ ['Ancien détenu','1 Soupçon','Ancien Détenu','Tu crochettes les serrures et les entraves ; avantage pour te libérer d’une prise ou de liens.'],
+ ['Endetté','1 Dette','Maison Déchue','Tu démarres avec ce que la dette a payé : une arme, une armure ou un objet de bonne qualité (le MJ fixe le créancier et le montant).'],
+ ['Survivant d’un Déferlement','1 Corruption','Rescapé d’Incursion','Résistance aux dégâts du Chaos ; tu sens la magie du Chaos à 18 m.']];
+// Les 24 origines actuelles du Codex : [nom, compétences]
+const ANC=[['Bas-Quartiers','Discrétion, Escamotage'],['Docks','Athlétisme, Perception'],['Ateliers','Investigation, Nature'],['Lignée d’Érudits','Histoire, Arcanes'],['Garnison','Athlétisme, Intimidation'],['Sang Noble','Politique & Étiquette, Persuasion'],['Marchés','Persuasion, Intuition'],['Enfant des Cryptes','Cultes, Médecine'],['Maison Déchue','Politique & Étiquette, Tromperie'],['Enfant de Disgracié','Intuition, Discrétion'],['Rescapé d’Incursion','Survie, Arcanes'],['Domesticité','Intuition, Discrétion'],['Mines','Athlétisme, Survie'],['Villages Côtiers','Survie, Nature'],['Terres de l’Intérieur','Nature, Dressage'],['Quartier des Portails','Perception, Persuasion'],['Saltimbanques','Représentation, Acrobaties'],['Hospices','Médecine, Intuition'],['Enfant Illégitime','Tromperie, Intuition'],['Ancien Détenu','Intimidation, Survie'],['Novice Défroqué','Cultes, Histoire'],['Greffiers du Sénat','Investigation, Politique & Étiquette'],['Enfant des Souterrains','Discrétion, Arcanes'],['Messagers','Acrobaties, Persuasion']];
+const COMP=Object.fromEntries(ANC);
+const NOTE_ANC={'Terres de l’Intérieur':'Non reprise : à garder seulement si l’île a des campagnes.','Quartier des Portails':'Non reprise : ses capacités peuvent nourrir Coursiers ou Comptoirs.'};
+let VOIES={},LU=false;const f={g:'',o:''};
+const MJ=/[?&]mj\b/.test(location.search);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).replace(/[’']/g,"'").trim();
+const V=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const rgb=h=>{h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+const lum=h=>{const a=rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*a[0]+.7152*a[1]+.0722*a[2]};
+const sur=c=>lum(c)>.3?'#1d1a16':'#ffffff';
+const sombre=()=>document.documentElement.dataset.theme==='sombre';
+const titre=c=>sombre()?'#'+rgb(c).map(v=>Math.round(v+(255-v)*.45).toString(16).padStart(2,'0')).join(''):c;
+
+let LAY=null,ANIM=0;
+function dispo(){const tot=O.length,ti=GR.findIndex(g=>g.n===f.g);let a=0;
+  return GR.map((g,i)=>{const k=O.filter(o=>o.g===g.n).length,st=ti<0?a:i<=ti?0:2*Math.PI,sp=ti<0?k/tot*2*Math.PI:i===ti?2*Math.PI:0;a+=k/tot*2*Math.PI;return[st,sp]})}
+function rosace(){const cible=dispo();if(!LAY)LAY=cible;
+  if(JSON.stringify(cible)!==JSON.stringify(LAY)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const de=LAY.map(x=>x.slice()),t0=performance.now(),id=++ANIM;
+    const pas=t=>{if(id!==ANIM)return;const k=Math.min(1,(t-t0)/450),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      LAY=de.map((x,i)=>[x[0]+(cible[i][0]-x[0])*e,x[1]+(cible[i][1]-x[1])*e]);dessiner();if(k<1)requestAnimationFrame(pas)};
+    requestAnimationFrame(pas);return}
+  LAY=cible;dessiner()}
+function dessiner(){
+  const parts=[],zoom=!!f.g;
+  const arc=(r0,r1,a0,a1)=>{const p=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(x=>x.toFixed(1));const g=a1-a0>Math.PI?1:0;const[a,b]=p(r1,a0),[c,d]=p(r1,a1),[e,g2]=p(r0,a1),[h,i]=p(r0,a0);return`M${a} ${b}A${r1} ${r1} 0 ${g} 1 ${c} ${d}L${e} ${g2}A${r0} ${r0} 0 ${g} 0 ${h} ${i}Z`};
+  const lab=(x,y,t,cl,sz,ex='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}" ${ex}>${esc(t)}</text>`;
+  const rad=(r,a,t,cl,sz,ex='')=>{const x=r*Math.sin(a),y=-r*Math.cos(a),dg=a*180/Math.PI,rot=a>Math.PI?dg+90:dg-90;return`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" fill="${cl}" font-size="${sz}" ${ex}>${esc(t)}</text>`};
+  const CIN='font-family="Cinzel,serif" font-weight="600"';
+  GR.forEach((g,i)=>{const[st,sp]=LAY[i];if(sp<.004)return;const gap=Math.min(.012,sp*.1),a0=st+gap,a1=st+sp-gap,m=(a0+a1)/2,dim=zoom&&f.g!==g.n;
+    parts.push(`<path class="seg" data-g="${esc(g.n)}" d="${arc(70,170,a0,a1)}" fill="${g.c}" opacity="${dim?.25:1}"/>`);
+    const nom=(ang,sz)=>{const x=120*Math.sin(ang),y=-120*Math.cos(ang),w=g.n.split(' ');
+      if(w.length>1){const h=Math.ceil(w.length/2);return lab(x,y-9,w.slice(0,h).join(' '),sur(g.c),sz,CIN)+lab(x,y+9,w.slice(h).join(' '),sur(g.c),sz,CIN)}
+      return lab(x,y,g.n,sur(g.c),sz,CIN)};
+    if(!zoom)parts.push(nom(m,14));else for(const q of[0,1,2,3])parts.push(nom(a0+(q+.5)*(a1-a0)/4,15));
+    const os=O.filter(o=>o.g===g.n),w=(a1-a0)/os.length;
+    os.forEach((o,j)=>{const b0=a0+j*w+.005,b1=a0+(j+1)*w-.005,mb=(b0+b1)/2,on=f.o===o.n,dimO=dim||(f.o&&!on);
+      parts.push(`<path class="seg" data-o="${esc(o.n)}" d="${arc(176,330,b0,b1)}" fill="${g.c}" fill-opacity=".88" opacity="${dimO?.25:1}" stroke="${on?V('--acc'):'none'}" stroke-width="3"/>`);
+      parts.push(rad(253,mb,o.n,sur(g.c),(b1-b0)*253>40?13.5:11.5));
+      const va=VAL[o.n];
+      if(va){const cw=(b1-b0)/2;va.c.forEach((c,z)=>{const c0=b0+z*cw+.002,c1=b0+(z+1)*cw-.002,mc=(c0+c1)/2;
+        parts.push(`<path class="seg" data-o="${esc(o.n)}" d="${arc(336,470,c0,c1)}" fill="${g.c}" fill-opacity=".22" stroke="${g.c}" stroke-width=".8" opacity="${dimO?.25:1}"/>`);
+        parts.push(rad(403,mc,c,V('--ink'),(c1-c0)*403>24?12:10))})}
+      else{parts.push(`<path class="seg" data-o="${esc(o.n)}" d="${arc(336,470,b0,b1)}" fill="none" stroke="${g.c}" stroke-width=".8" stroke-dasharray="4 3" opacity="${dimO?.25:1}"/>`);
+        parts.push(rad(403,mb,'à écrire',V('--mut'),(b1-b0)*403>40?12:10.5,'font-style="italic"'))}
+    });
+  });
+  parts.push(zoom?`<g class="seg" data-retour="1"><circle r="62" fill="${V('--pan')}" stroke="${V('--acc')}"/>`+lab(0,-12,'↺',V('--acc'),22)+lab(0,16,'tout voir',V('--mut'),13)+'</g>'
+    :`<circle r="62" fill="${V('--pan')}" stroke="${V('--line')}"/>`+lab(0,-10,O.length,V('--ink'),26,CIN)+lab(0,18,'origines',V('--mut'),13));
+  $('rosace').innerHTML=parts.join('');
+}
+function voieHTML(nom){const v=VOIES[norm(nom)];
+  if(!v)return`<p class="note">Ancienne voie absente du Codex.</p>`;
+  return`<ol class="voie">${[1,2,3,4,5].map(r=>{const x=v[r];return`<li><span class="r">${r}</span><div>${x?`<b>${esc(x.cap)}</b>${esc(x.eff)}`:`<span class="vide">Rang à écrire.</span>`}</div></li>`}).join('')}</ol>`}
+const lourdHTML=()=>`<ul class="lourd">${LOURD.map(([n,p,a,av])=>`<li><b>${esc(n)}</b>${p?`<span>${esc(p)} au départ</span>`:''}${MJ&&a?`<small>reprend ${esc(a)}</small>`:''}<span style="flex-basis:100%">${esc(av)}</span></li>`).join('')}</ul>`;
+function fiche(){const el=$('fiche');
+  if(f.o){const o=O.find(x=>x.n===f.o),g=GR.find(x=>x.n===o.g);
+    el.innerHTML=`<h2 style="color:${titre(g.c)}">${esc(o.n)}${MJ&&!o.old?'<span class="neuve">nouvelle</span>':''}</h2>
+    <p class="note">${esc(g.n)} · ${esc(g.d)}</p><p>${esc(o.d)}</p>
+    ${VAL[o.n]?`<p>${VAL[o.n].c.map(c=>`<span class="comp" style="border-color:${g.c}">${esc(c)}</span>`).join('')}<span class="note"> · compétences maîtrisées</span></p>
+    <h3>Voie d’origine</h3><p class="note">« [rang] » : le rang atteint dans cette voie.</p><ol class="voie">${VAL[o.n].v.map(([cap,eff],i)=>`<li><span class="r">${i+1}</span><div><b>${esc(cap)}</b>${esc(eff)}</div></li>`).join('')}</ol>`
+    :'<p class="note">Compétences et voie : à écrire.</p>'}
+    ${MJ&&o.old?`<details class="ancienne"><summary>Ce qu’elle reprend : ${esc(o.old)}</summary>
+      <p>${(COMP[o.old]||'').split(', ').map(c=>`<span class="comp" style="border-color:${g.c}">${esc(c)}</span>`).join('')}</p>${voieHTML(o.old)}</details>`:''}
+    <div class="pastilles"><button class="pastille" data-g="${esc(g.n)}"><i style="background:${g.c}"></i>← ${esc(g.n)}</button></div>`;return}
+  if(f.g){const g=GR.find(x=>x.n===f.g),os=O.filter(o=>o.g===g.n);
+    el.innerHTML=`<h2 style="color:${titre(g.c)}">${esc(g.n)}</h2><p>${esc(g.d)}</p><p><b>En jeu :</b> ${esc(g.jeu)}</p>
+    <div class="pastilles">${os.map(o=>`<button class="pastille" data-o="${esc(o.n)}"><i style="background:${g.c}"></i>${esc(o.n)}</button>`).join('')}</div>
+    <div class="pastilles"><button class="pastille" data-retour="1">← Tous les groupes</button></div>`;return}
+  el.innerHTML=`<h2>Les origines</h2>
+  <p>L’origine dit <b>ce qui a élevé le personnage</b> : une des grandes forces de l’île. Elle se choisit avec l’allégeance et ne touche pas au domaine, qui vient de l’école.</p>
+  <div class="pastilles">${GR.map(g=>`<button class="pastille" data-g="${esc(g.n)}"><i style="background:${g.c}"></i>${esc(g.n)} · ${O.filter(o=>o.g===g.n).length}</button>`).join('')}</div>
+  <h3>Passé lourd</h3>
+  <p>Une option, pas un groupe : à la création, n’importe quelle origine peut prendre un poids au départ, contre un petit avantage en plus. Un seul par personnage. Le poids peut disparaître en jeu, l’avantage reste.</p>${lourdHTML()}
+  <p class="note" style="margin-top:12px">Anneau extérieur : les deux compétences maîtrisées que donne chaque origine. Un clic sur un groupe ou une origine l’ouvre.</p>`}
+function corr(){const ou=a=>{const os=O.filter(o=>o.old===a),l=LOURD.find(x=>x[2]===a);const r=[];
+    os.forEach(o=>r.push(`<i style="background:${GR.find(g=>g.n===o.g).c}"></i>${esc(o.n)} <span class="note">(${esc(o.g)})</span>`));
+    if(l)r.push(`<i style="background:var(--acc)"></i>${esc(l[0])} <span class="note">(passé lourd)</span>`);
+    return r.length?r.join('<br>'):`<span class="note">${esc(NOTE_ANC[a]||'Non reprise.')}</span>`};
+  $('corr').innerHTML=`<thead><tr><th>Ancienne origine</th><th>Devient</th></tr></thead><tbody>${ANC.map(([a])=>a).sort((x,y)=>x.localeCompare(y,'fr')).map(a=>`<tr><td>${esc(a)}</td><td>${ou(a)}</td></tr>`).join('')}</tbody>`}
+function tout(){rosace();fiche();corr();if(MJ)$('bloc-corr').hidden=false;
+  $('etat').textContent=MJ?`Vue MJ${LU?', lue en direct dans le Codex Arcana V2':''} : ${O.length} origines en ${GR.length} groupes, ${LOURD.length} passés lourds, ${Object.keys(VAL).length} voies.`
+    :`Ce que les Archives savent des origines : ${O.length} origines en ${GR.length} groupes, et ${LOURD.length} passés lourds.`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-g],[data-o],[data-retour]');if(!t)return;
+  if(t.dataset.retour){f.g='';f.o=''}
+  else if(t.dataset.o){const o=O.find(x=>x.n===t.dataset.o);f.o=f.o===o.n?'':o.n;f.g=o.g}
+  else{const dansSvg=!!t.closest('svg');f.g=dansSvg&&f.g===t.dataset.g&&!f.o?'':t.dataset.g;f.o=''}
+  rosace();fiche()});
+// Lecture du Codex Arcana V2 par son lien de partage (comme l'onglet Magie).
+function csv(t){const L=[];let r=[],c='',q=false;for(let k=0;k<t.length;k++){const ch=t[k];
+  if(q){if(ch==='"'){if(t[k+1]==='"'){c+='"';k++}else q=false}else c+=ch}
+  else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'){r.push(c);L.push(r);r=[];c=''}else if(ch!=='\r')c+=ch}
+  if(c!==''||r.length){r.push(c);L.push(r)}return L}
+const lire=L=>{const h=(L[0]||[]).map(x=>x.trim());return L.slice(1).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').trim()])))};
+async function onglet(nom,oblige){
+  const rep=await fetch(`https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(nom)}`);const t=await rep.text();
+  if(!rep.ok||/^\s*</.test(t)){if(oblige)throw new Error('le Codex Arcana V2 n’est pas partagé « Tous les utilisateurs disposant du lien »');return[]}
+  return lire(csv(t));
+}
+const sansApo=x=>String(x||'').replace(/^'/,'');
+async function charger(){
+  try{
+    const [o,v,va]=await Promise.all([onglet('Origines',1),onglet("Voies d'Origine",1),MJ?onglet("Voies d'Origine (ancien)",0):Promise.resolve([])]);
+    const groupes=new Set(GR.map(g=>g.n.replace(/[’']/g,"'")));
+    const memeG=x=>x.replace(/[’']/g,"'");
+    const jouables=o.filter(r=>r.Origine&&groupes.has(memeG(r.Groupe||'')));
+    if(jouables.length){
+      O=jouables.map(r=>({n:r.Origine,g:GR.find(g=>memeG(g.n)===memeG(r.Groupe)).n,d:r.Description,old:/^nouvelle$/i.test(r.Reprend||'')?'':(r.Reprend||'')}));
+      const lourds=o.filter(r=>r.Origine&&/^pass[ée] lourd$/i.test(r.Groupe||''));
+      if(lourds.length)LOURD=lourds.map(r=>[r.Origine,'',r.Reprend||'',r.Description]);
+      VAL={};
+      for(const r of jouables){const vs=v.filter(x=>x.Origine===r.Origine).sort((a,b)=>+a.Rang-+b.Rang);
+        if(vs.length)VAL[r.Origine]={c:String(r['Compétences maîtrisées']||'').split(',').map(x=>x.trim()).filter(Boolean),v:vs.map(x=>[x['Capacité'],sansApo(x.Effet)])}}
+    }
+    VOIES={};va.forEach(r=>{if(!r.Origine)return;const k=norm(r.Origine);(VOIES[k]=VOIES[k]||{})[+r.Rang]={cap:r['Capacité']||'',eff:r.Effet||''}});
+    LU=true;tout();
+  }catch(err){$('etat').textContent='Lecture du Codex impossible : '+(err?.message||'erreur inconnue')+'. Version enregistrée affichée.';}
+}
+try{new MutationObserver(()=>{const t=window.__theme();if(t!==document.documentElement.dataset.theme){document.documentElement.dataset.theme=t;tout()}}).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
+tout();charger();
+}
+</script>
+</body>
+</html>
