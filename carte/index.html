@@ -727,6 +727,46 @@ function drawIcon(id,cx,cy,r,kind){
   case 'sanctum-ancestral': // flamme
     ctx.beginPath(); ctx.moveTo(0,-9); ctx.bezierCurveTo(5,-3,7,1,5,5); ctx.quadraticCurveTo(3,8.5,0,8.5); ctx.quadraticCurveTo(-3,8.5,-5,5); ctx.bezierCurveTo(-7,1,-3,-1,-2,-4); ctx.quadraticCurveTo(-1,-1,0,-1); ctx.quadraticCurveTo(1,-5,0,-9); ctx.fill();
     hole(()=>{ ctx.beginPath(); ctx.moveTo(0,1); ctx.bezierCurveTo(3,3,3,7,0,7); ctx.bezierCurveTo(-3,7,-2.5,4,0,1); ctx.fill(); }); break;
+  case 'maison-des-seuils': // clé
+    ctx.lineWidth=2; ctx.beginPath(); ctx.arc(-4.5,-4.5,3.6,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2,-2); ctx.lineTo(7.5,7.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4,4); ctx.lineTo(6.5,1.5); ctx.moveTo(6,6); ctx.lineTo(8.5,3.5); ctx.stroke(); break;
+  case 'conservatoire-hemicycle': // lyre
+    ctx.lineWidth=1.9; ctx.beginPath(); ctx.moveTo(-6,-8); ctx.quadraticCurveTo(-8.5,-2,-4.5,3); ctx.lineTo(-4,7); ctx.lineTo(4,7); ctx.lineTo(4.5,3); ctx.quadraticCurveTo(8.5,-2,6,-8); ctx.stroke();
+    ctx.fillRect(-6.5,-5.2,13,1.5); ctx.lineWidth=1; ctx.beginPath(); for(const x of [-2,0,2]){ ctx.moveTo(x,-4); ctx.lineTo(x,6.5); } ctx.stroke(); break;
+  case 'chancellerie-sceaux': // sceau barré d’une plume
+    ctx.beginPath(); ctx.arc(-1,1,7,0,7); ctx.fill(); hole(()=>{ ctx.lineWidth=1; ctx.beginPath(); ctx.arc(-1,1,4.8,0,7); ctx.stroke(); });
+    ctx.lineWidth=1.6; ctx.strokeStyle=INK; ctx.beginPath(); ctx.moveTo(-6,9); ctx.lineTo(8,-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8.5,-9); ctx.quadraticCurveTo(9,-2,3,-1); ctx.quadraticCurveTo(3,-7,8.5,-9); ctx.fill(); break;
+  case 'cabinet-augures': // épées croisées
+    ctx.lineWidth=1.9; ctx.beginPath(); ctx.moveTo(-7.5,-7.5); ctx.lineTo(6,6); ctx.moveTo(7.5,-7.5); ctx.lineTo(-6,6); ctx.stroke();
+    ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(2.5,6.5); ctx.lineTo(6.5,2.5); ctx.moveTo(-2.5,6.5); ctx.lineTo(-6.5,2.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(7.5,7.5,1.5,0,7); ctx.arc(-7.5,7.5,1.5,0,7); ctx.fill(); break;
+  case 'hospice-baume': // coupe
+    ctx.beginPath(); ctx.moveTo(-7,-7); ctx.lineTo(7,-7); ctx.quadraticCurveTo(7,1,1,2); ctx.lineTo(1,5.5); ctx.lineTo(5,7); ctx.lineTo(5,8.2); ctx.lineTo(-5,8.2); ctx.lineTo(-5,7); ctx.lineTo(-1,5.5); ctx.lineTo(-1,2); ctx.quadraticCurveTo(-7,1,-7,-7); ctx.fill();
+    hole(()=>{ ctx.fillRect(-0.7,-5.5,1.4,5); ctx.fillRect(-2.5,-3.7,5,1.4); }); break;
+  case 'lanterne': // lanterne
+    ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,-8,1.6,0,7); ctx.stroke(); P([-5,-5.5,5,-5.5,3,-7,-3,-7]); ctx.fill();
+    ctx.beginPath(); ctx.rect(-4.5,-5,9,10.5); ctx.stroke(); ctx.fillRect(-5.5,5.5,11,2.2);
+    ctx.beginPath(); ctx.moveTo(0,-3.5); ctx.quadraticCurveTo(3,0,1.5,3); ctx.quadraticCurveTo(0,4,-1.5,3); ctx.quadraticCurveTo(-3,0,0,-3.5); ctx.fill(); break;
+  case 'academie-arches': // arche
+    ctx.beginPath(); ctx.moveTo(-8,8); ctx.lineTo(-8,-1); ctx.arc(0,-1,8,Math.PI,0); ctx.lineTo(8,8); ctx.lineTo(4.5,8); ctx.lineTo(4.5,-1); ctx.arc(0,-1,4.5,0,Math.PI,true); ctx.lineTo(-4.5,8); ctx.closePath(); ctx.fill();
+    hole(()=>{ ctx.fillRect(-0.6,-9,1.2,2.6); }); break;
+  case 'arpenteurs-loi': // lame dans un cercle
+    ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,0,8,0,7); ctx.stroke();
+    P([0,-6.5,1.5,-4,1.2,3,-1.2,3,-1.5,-4]); ctx.fill(); ctx.fillRect(-3.8,3,7.6,1.5); ctx.fillRect(-0.8,4.5,1.6,3); break;
+  case 'jardins-mue': // feuille
+    ctx.beginPath(); ctx.moveTo(-7,7); ctx.bezierCurveTo(-8,-4,0,-8,8,-8); ctx.bezierCurveTo(8,0,4,8,-7,7); ctx.fill();
+    hole(()=>{ ctx.lineWidth=1.1; ctx.beginPath(); ctx.moveTo(-5,5); ctx.quadraticCurveTo(1,-1,6,-6); ctx.moveTo(-1,1); ctx.lineTo(-1,-3); ctx.moveTo(2,-2); ctx.lineTo(4,1); ctx.stroke(); }); break;
+  case 'cercle-liens': // deux anneaux liés
+    ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(-3.2,0,5.2,0,7); ctx.stroke(); ctx.beginPath(); ctx.arc(3.2,0,5.2,0,7); ctx.stroke();
+    hole(()=>{ ctx.lineWidth=3.4; ctx.beginPath(); ctx.arc(3.2,0,5.2,Math.PI*0.62,Math.PI*0.78); ctx.stroke(); });
+    ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(-3.2,0,5.2,Math.PI*1.62,Math.PI*1.78); ctx.stroke(); break;
+  case 'triangle': // triangle
+    P([0,-8.5,8.5,7,-8.5,7]); ctx.fill(); hole(()=>{ P([0,-2.5,3.6,4,-3.6,4]); ctx.fill(); }); break;
+  case 'reliquaire': // anneau dans une urne
+    ctx.beginPath(); ctx.moveTo(-3,-8); ctx.lineTo(3,-8); ctx.lineTo(2.5,-5.5); ctx.quadraticCurveTo(8,-3,7,3); ctx.quadraticCurveTo(6,7,3,7); ctx.lineTo(4,8.5); ctx.lineTo(-4,8.5); ctx.lineTo(-3,7); ctx.quadraticCurveTo(-6,7,-7,3); ctx.quadraticCurveTo(-8,-3,-2.5,-5.5); ctx.closePath(); ctx.fill();
+    hole(()=>{ ctx.lineWidth=1.4; ctx.beginPath(); ctx.arc(0,1,2.6,0,7); ctx.stroke(); }); break;
   default: // monument : obélisque
     P([0,-9,1.6,-6.5,2.4,6,-2.4,6,-1.6,-6.5]); ctx.fill(); ctx.fillRect(-5,6,10,2);
   }
@@ -1029,7 +1069,7 @@ addEventListener('keydown',e=>{ if(mjOn&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTARE
 addEventListener('resize',resize);
 resize(); fit(bounds,40,false); kmin=v.k*.7;
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ groups.forEach(g=>g.w100=0); requestDraw(); });
-window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
+window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','maison-des-seuils','conservatoire-hemicycle','chancellerie-sceaux','cabinet-augures','hospice-baume','lanterne','academie-arches','arpenteurs-loi','jardins-mue','cercle-liens','triangle','reliquaire','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
 
 
 /* ---------- liaison avec le Registre (site des Archives) ---------- */
