@@ -479,7 +479,11 @@ function bandeauMj() {
 
 /* ---------- pages ---------- */
 const vue = () => $("#vue");
-function menuActif(k) { document.querySelectorAll("#menu a").forEach(a => a.classList.toggle("on", a.dataset.nav === k)); }
+function menuActif(k) {
+  document.querySelectorAll("#menu a, .entete a.outil[data-nav]").forEach(a => a.classList.toggle("on", !!k && a.dataset.nav === k));
+  document.querySelectorAll("#menu .dd").forEach(d => { d.classList.toggle("on", !!d.querySelector("a.on")); d.classList.remove("ouvert"); d.querySelector(".dd-btn").setAttribute("aria-expanded", "false"); });
+  const f = document.activeElement; if (f && f.closest && f.closest("#menu .dd")) f.blur();
+}
 function titrePage(t) { document.title = t ? t + " — Registre des Archives" : "Registre des Archives impériales"; }
 
 function regnes() { return D.frise.filter(x => x.frise === "couronnes" && x.type === "regne"); }
@@ -1162,6 +1166,9 @@ document.addEventListener("click", e => {
   const z = t.closest("[data-zoom]"); if (z) { e.preventDefault(); zoomDepuis(z); return; }
   const v = t.closest("[data-v]"); if (v) { e.stopPropagation(); if (v.dataset.v === "x") fermerVision(); else { VISION.i = (VISION.i + Number(v.dataset.v) + VISION.liste.length) % VISION.liste.length; montrer(); } return; }
   if (t.id === "vision") { fermerVision(); return; }
+  const dd = t.closest(".dd-btn");
+  document.querySelectorAll("#menu .dd").forEach(d => { const o = dd && d.contains(dd) ? !d.classList.contains("ouvert") : false; d.classList.toggle("ouvert", o); d.querySelector(".dd-btn").setAttribute("aria-expanded", String(o)); });
+  if (dd) return;
   if (t.closest("#ouvrir-recherche")) { ouvrirRecherche(""); return; }
   if (t.id === "recherche") { fermerRecherche(); return; }
   const item = t.closest(".pr-item"); if (item) { if (item.dataset.i == null) { fermerRecherche(); return; } e.preventDefault(); const x = RECH.res[Number(item.dataset.i)]; if (x) choisir(x); return; }

@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
 <script>/* thème : choix enregistré, sinon réglage du système */
 (function(){var m=document.cookie.match(/(?:^|; )arc_theme=([^;]*)/),t=m?m[1]:null;try{t=t||localStorage.getItem("theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair";document.documentElement.dataset.theme=t;})();</script>
-<link rel="stylesheet" href="style.css?v=20261130a">
+<link rel="stylesheet" href="style.css?v=20261213a">
 </head>
 <body>
 <header class="entete">
@@ -25,21 +25,26 @@
       <span class="br-t">Chercher dans les Archives…</span>
       <kbd>Ctrl K</kbd>
     </button>
+    <a class="outil" href="#/index" data-nav="index" title="Tous les articles, de A à Z">A–Z</a>
+    <a class="outil" href="#/hasard" title="Ouvrir un article au hasard"><span aria-hidden="true">⚄</span> Hasard</a>
+    <a href="https://table-arcanes.party/" class="vers-portail" title="Retour au portail des Arcanes">← Portail</a>
     <button class="theme-btn" id="theme-btn" type="button"></button>
   </div>
   <nav class="menu" id="menu" aria-label="Rubriques">
     <div class="menu-in">
-      <a href="https://table-arcanes.party/" class="vers-portail" title="Retour au portail des Arcanes">← Portail</a>
       <a href="#/" data-nav="accueil">Accueil</a>
       <a href="#/b" data-nav="bib">Bibliothèque</a>
       <a href="#/frise" data-nav="frise">Frise</a>
       <a href="#/cartes" data-nav="carte">Cartes</a>
       <a href="#/armorial" data-nav="armorial">Armorial</a>
-      <a href="#/magie" data-nav="magie">Magie</a>
-      <a href="#/origines" data-nav="origines">Origines</a>
-      <a href="#/personnage" data-nav="perso">Personnage</a>
-      <a href="#/index" data-nav="index">Index A–Z</a>
-      <a href="#/hasard" data-nav="hasard">Au hasard</a>
+      <div class="dd" id="menu-jouer">
+        <button type="button" class="dd-btn" aria-haspopup="true" aria-expanded="false">Jouer</button>
+        <div class="dd-liste">
+          <a href="#/magie" data-nav="magie">Magie<small>Domaines, académies et cursus</small></a>
+          <a href="#/origines" data-nav="origines">Origines<small>Les 7 groupes et leurs voies</small></a>
+          <a href="#/personnage" data-nav="perso">Personnage<small>Créer ou imprimer une fiche</small></a>
+        </div>
+      </div>
     </div>
   </nav>
 </header>
@@ -53,6 +58,6 @@
 <script src="bibliotheque.js?v=20261130a"></script>
 <script src="maisons.js?v=20261130a"></script>
 <script src="personnage.js?v=20261130a"></script>
-<script src="registre.js?v=20261212a"></script>
+<script src="registre.js?v=20261213a"></script>
 </body>
 </html>

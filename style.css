@@ -679,4 +679,30 @@ body.bloque{overflow:hidden}
   body.impr-fiche .fiche-p{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.impr-fiche .fp-tliste .fp-cap:not(.pris){display:none}
 }
-.menu a.vers-portail{color:var(--rouge);text-transform:none;letter-spacing:.02em;font-size:14px}
+.vers-portail{color:var(--rouge);font-size:14px;flex:none;white-space:nowrap}
+/* outils près de la recherche */
+.outil{border:1px solid var(--filet);background:var(--page);color:var(--doux);border-radius:99px;height:38px;padding:0 13px;display:inline-flex;align-items:center;gap:6px;font-size:14px;flex:none;white-space:nowrap}
+.outil:hover{text-decoration:none;color:var(--encre);border-color:var(--gris)}
+.outil.on{color:var(--encre);border-color:var(--rouge)}
+/* menu déroulant « Jouer » */
+.menu-in{overflow:visible}
+.menu a{display:block}
+.menu .dd{position:relative;display:flex}
+.dd-btn{background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;padding:10px 14px 9px;color:var(--doux);white-space:nowrap;font-family:var(--titre);font-size:13.5px;letter-spacing:.08em;text-transform:uppercase}
+.dd-btn::after{content:"";display:inline-block;margin-left:7px;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-3px) rotate(45deg)}
+.dd:hover .dd-btn,.dd.ouvert .dd-btn{color:var(--encre);border-bottom-color:var(--filet)}
+.dd.on .dd-btn{color:var(--encre);border-bottom-color:var(--rouge)}
+.dd-liste{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:var(--page);border:1px solid var(--filet);border-radius:8px;box-shadow:0 8px 24px rgba(40,30,10,.15);padding:6px;min-width:250px;z-index:50}
+.dd:hover .dd-liste,.dd.ouvert .dd-liste,.dd:focus-within .dd-liste{display:block}
+.dd-liste::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+.menu .dd-liste a{border:0;padding:8px 12px;border-radius:6px;text-transform:none;letter-spacing:0;font-family:var(--serif);font-size:16px;color:var(--encre)}
+.menu .dd-liste a small{display:block;color:var(--gris);font-size:13px;line-height:1.3}
+.menu .dd-liste a:hover{background:var(--clair)}
+.menu .dd-liste a.on{background:var(--clair);box-shadow:inset 3px 0 0 var(--rouge)}
+@media (max-width:760px){
+  .menu-in{flex-wrap:wrap}
+  .dd-btn{padding:9px 10px 8px;font-size:12.5px}
+  .dd-liste{left:auto;right:0;transform:none}
+  .outil{height:34px;padding:0 10px;order:2}
+  .vers-portail{order:2}
+}
