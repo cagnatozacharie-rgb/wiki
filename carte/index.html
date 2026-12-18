@@ -192,12 +192,31 @@ const LIB=(()=>{
 if(typeof module!=='undefined'&&module.exports) module.exports=LIB;
 
 const SEA='#cbd5d7', BORDER='#6f685d', THIN='rgba(111,104,93,.26)', ACC='#8a2a22', PARCH='#fbfaf8', INK='#3a352e';
+
+/* geo.json v2 : chaque frontière n'est stockée qu'une fois (arcs partagés), coordonnées entières au 1/q px, en écarts */
+function decodeGeo(g){
+  if(!g.av) return g;
+  const q=g.q, arcs=[]; let x=0,y=0,o=0;
+  for(const n of g.al){ const a=new Array(n*2); for(let i=0;i<n;i++){ x+=g.av[o++]; y+=g.av[o++]; a[2*i]=x/q; a[2*i+1]=y/q; } arcs.push(a); }
+  const un=d=>{ const r=[]; let x=0,y=0; for(let i=0;i<d.length;i+=2){ x+=d[i]; y+=d[i+1]; r.push(x/q,y/q); } return r; };
+  const C=un(g.c), own=new Map();
+  const cells=g.cells.map((refs,ci)=>{ const p=[]; for(const rf of refs){ const id=rf>=0?rf:~rf, a=arcs[id], n=a.length/2;
+      (own.get(id)||own.set(id,[]).get(id)).push(ci);
+      for(let t=0;t<n-1;t++){ const i=rf>=0?t:n-1-t; p.push(a[2*i],a[2*i+1]); } }
+    p.push(p[0],p[1]); return {c:[C[2*ci],C[2*ci+1]],p}; });
+  const adj=cells.map(()=>new Set());
+  for(const l of own.values()) if(l.length===2&&l[0]!==l[1]){ adj[l[0]].add(l[1]); adj[l[1]].add(l[0]); }
+  for(const [a,b] of g.adjMoins||[]){ adj[a].delete(b); adj[b].delete(a); }
+  for(const [a,b] of g.adjPlus||[]){ adj[a].add(b); adj[b].add(a); }
+  return {W:g.W,H:g.H,kmpx:g.kmpx,cells,adj:adj.map(x=>[...x].sort((a,b)=>a-b)),islets:g.islets.map(un)};
+}
+
 const SERIF='"Source Serif 4",Georgia,serif', DISPLAY='Cinzel,serif';
 const $=s=>document.querySelector(s);
 const cv=$('#cv'); let ctx=cv.getContext('2d');
 let D;
-try{ const [geo,etat]=await Promise.all(['data/geo.json','data/etat.json'].map(u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+' : '+r.status); return r.json(); })));
-  D={...geo,...etat,cells:geo.cells.map((c,i)=>({i,c:c.c,p:c.p,o:etat.owners[i]}))};
+try{ let [geo,etat]=await Promise.all(['data/geo.json','data/etat.json'].map(u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+' : '+r.status); return r.json(); })));
+  geo=decodeGeo(geo); D={...geo,...etat,cells:geo.cells.map((c,i)=>({i,c:c.c,p:c.p,o:etat.owners[i]}))};
   D.lieux.forEach(l=>{ l.x=l.x||0; l.y=l.y||0; }); }
 catch(e){ $('#msg').textContent='Chargement impossible : '+e; return; }
 $('#msg').remove();
@@ -481,10 +500,281 @@ function buildVC(){
   const x0=(-v.x-m)/v.k, y0=(-v.y-m)/v.k;
   const cvs=mk(Math.round(cw*DPR),Math.round(ch*DPR)); const c=cvs.getContext('2d');
   c.setTransform(DPR*v.k,0,0,DPR*v.k,-x0*DPR*v.k,-y0*DPR*v.k);
-  paintIslets(c,1/v.k); paintLand(c,2.4/v.k,3/v.k,.8/v.k,showCells,[x0,y0,x0+cw/v.k,y0+ch/v.k]); paintRelief(c,1/v.k); if(showRoads) paintRoads(c,1/v.k,true);
+  paintIslets(c,1/v.k); paintLand(c,2.4/v.k,3/v.k,.8/v.k,showCells,[x0,y0,x0+cw/v.k,y0+ch/v.k]); paintRelief(c,1/v.k); paintDetail(c,[x0,y0,x0+cw/v.k,y0+ch/v.k],v.k); if(showRoads&&!paintAvenues(c,v.k)) paintRoads(c,1/v.k,true);
   vc={cv:cvs,k:v.k,x0,y0,w:cw,h:ch};
 }
-function invalidate(){ landBmp=null; vc=null; }
+function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); AVG=null; }
+
+/* ---------- tissu urbain généré au zoom ----------
+   Chaque cellule est découpée à la volée en quartiers, îlots, lots, bâtiments.
+   Rien n'est stocké : tout part d'une graine (numéro de cellule), donc le même plan à chaque visite.
+   On ne découpe que ce qui est à l'écran, et seulement jusqu'au niveau de détail utile au zoom.
+   Le dessin rapproché est mémorisé par tuiles (comme Google Maps) : un déplacement ne redessine que les bords. */
+const TU={KD:2.2, M:1/(KM*1000)};            // KD : zoom où le tissu apparaît ; M : mètres -> px carte
+const TUcache=new Map();                     // cellule -> racine de l'arbre (créée à la demande)
+function tuHash(a,b){ let h=(a*374761393+b*668265263)>>>0; h=Math.imul(h^h>>>13,1274126177); return ((h^h>>>16)>>>0)/4294967296; }
+function tuArea(p){ let s=0; for(let i=0;i<p.length;i+=2){ const j=(i+2)%p.length; s+=p[i]*p[j+1]-p[j]*p[i+1]; } return Math.abs(s)/2; }
+function tuCentroid(p){ let x=0,y=0,n=p.length/2; for(let i=0;i<p.length;i+=2){x+=p[i];y+=p[i+1];} return [x/n,y/n]; }
+function tuInside(p,x,y){ let c=false; for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){ const xi=p[i],yi=p[i+1],xj=p[j],yj=p[j+1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
+function tuClip(p,nx,ny,c,sign){ // garde dot(p,n)*sign <= c*sign ; renvoie [poly, points de coupe]
+  const out=[], cut=[]; const n=p.length/2;
+  for(let i=0;i<n;i++){ const j=(i+1)%n, ax=p[2*i],ay=p[2*i+1],bx=p[2*j],by=p[2*j+1];
+    const da=(ax*nx+ay*ny-c)*sign, db=(bx*nx+by*ny-c)*sign;
+    if(da<=0) out.push(ax,ay);
+    if((da<0&&db>0)||(da>0&&db<0)){ const t=da/(da-db), x=ax+(bx-ax)*t, y=ay+(by-ay)*t; out.push(x,y); cut.push(x,y); } }
+  return [out,cut];
+}
+function tuNode(poly,d,th,seed,cell,kind){ const a=tuArea(poly); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<poly.length;i+=2){ const x=poly[i],y=poly[i+1]; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  return {poly,d,th,seed,cell,kind:kind||'',size:Math.sqrt(a),bb:[x0,y0,x1,y1],kids:null,seg:null,road:undefined}; }
+function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
+  const poly=D.cells[i].p.slice(); if(poly[0]===poly[poly.length-2]&&poly[1]===poly[poly.length-1]) poly.length-=2;
+  r=tuNode(poly,0,tuHash(i,7)*Math.PI,i*7919+13,i); TUcache.set(i,r);
+  const g=groups.get(cells[i].o);
+  if(g&&g.t==='house'&&g.cap===i) r.cap=houses.get(g.key); // forum et palais au centre de la capitale
+  return r;
+}
+/* largeur des rues selon la profondeur (en mètres) */
+function tuWidth(d){ return d<=1?34:d<=3?22:d<=6?14:d<=9?9:6; }
+
+/* ---------- noms de rues : seulement les grandes (3 premiers niveaux de chaque cellule) ----------
+   Couche ancienne des noms (sonorités des grandes Maisons), sans « X de Y ». */
+const RUE_A=['Ar','Tar','Vael','Rhae','Thae','Syl','Cael','Hael','Ny','Lyr','Ith','Mae','Eld','Saer','Quen','Or'];
+const RUE_B=['a','e','i','y','ae','o','ri','ly','the','ra','va','ne'];
+const RUE_C=['ys','ar','ion','ael','ûn','dûn','eth','or','ane','is','ith','ûr'];
+function nomRue(seed,d){ const r=k=>tuHash(seed,40+k), p=(a,k)=>a[Math.floor(r(k)*a.length)];
+  let n=p(RUE_A,1)+(r(2)<.55?p(RUE_B,3):'')+p(RUE_C,4); n=n.replace(/([aeiouyâôû])\1/g,'$1');
+  return (d===0?'Grande-Rue ':d===1?'Avenue ':'Rue ')+n; }
+
+/* ---------- avenues : tout bâtiment qu'elles touchent disparaît entier ---------- */
+const AV_W={1:60,2:42,3:30};                 // largeur des avenues (m), selon le rang de la route
+let AVG=null;                                // grille des segments d'avenue
+function avenueGrid(){
+  if(AVG) return AVG; const GS2=8, m=new Map(); const X=cells.map(c=>c.cx), Y=cells.map(c=>c.cy);
+  const add=(ax,ay,bx,by,hw)=>{ const s=[ax,ay,bx,by,hw]; for(let gx=Math.floor((Math.min(ax,bx)-hw)/GS2);gx<=Math.floor((Math.max(ax,bx)+hw)/GS2);gx++) for(let gy=Math.floor((Math.min(ay,by)-hw)/GS2);gy<=Math.floor((Math.max(ay,by)+hw)/GS2);gy++){ const k=gx+':'+gy; (m.get(k)||m.set(k,[]).get(k)).push(s); } };
+  for(const r of ROADS){ const P=r.p.map(i=>[X[i],Y[i]]), hw=(AV_W[r.k]||30)*TU.M/2+4*TU.M;
+    // même courbe que smooth() : Catmull-Rom échantillonnée
+    for(let i=0;i<P.length-1;i++){ const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
+      const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+      let px=p1[0],py=p1[1]; for(let s=1;s<=12;s++){ const t=s/12,u=1-t; const x=u*u*u*p1[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*p2[0], y=u*u*u*p1[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*p2[1]; add(px,py,x,y,hw); px=x;py=y; } } }
+  AVG={m,GS2}; return AVG;
+}
+function segDist2(px,py,ax,ay,bx,by){ const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy; let t=l?((px-ax)*dx+(py-ay)*dy)/l:0; t=Math.max(0,Math.min(1,t)); const x=ax+dx*t-px,y=ay+dy*t-py; return x*x+y*y; }
+function segsCross(ax,ay,bx,by,cx,cy,dx,dy){ const d1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax), d2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax), d3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx), d4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx); return (d1>0)!==(d2>0)&&(d3>0)!==(d4>0); }
+function tuOnRoad(n){
+  if(n.road!==undefined) return n.road; n.road=false; if(!showRoads) return false;
+  const G=avenueGrid(), p=n.poly, b=n.bb, seen=new Set();
+  for(let gx=Math.floor(b[0]/G.GS2);gx<=Math.floor(b[2]/G.GS2);gx++) for(let gy=Math.floor(b[1]/G.GS2);gy<=Math.floor(b[3]/G.GS2);gy++){
+    const L=G.m.get(gx+':'+gy); if(!L) continue;
+    for(const s of L){ if(seen.has(s)) continue; seen.add(s); const [ax,ay,bx,by,hw]=s, h2=hw*hw;
+      if(Math.max(ax,bx)+hw<b[0]||Math.min(ax,bx)-hw>b[2]||Math.max(ay,by)+hw<b[1]||Math.min(ay,by)-hw>b[3]) continue;
+      if(tuInside(p,ax,ay)) return n.road=true;
+      for(let i=0;i<p.length;i+=2){ const j=(i+2)%p.length;
+        if(segDist2(p[i],p[i+1],ax,ay,bx,by)<h2) return n.road=true;
+        if(segsCross(p[i],p[i+1],p[j],p[j+1],ax,ay,bx,by)) return n.road=true; } } }
+  return false;
+}
+
+function tuSplit(n){
+  if(n.kids!==null) return n.kids;
+  n.kids=[];
+  if(n.kind==='place'||n.kind==='jardin'||n.kind==='forum'||n.kind==='palais'||n.kind==='ext') return n.kids;
+  const MIN_BLOCK=0.42, MIN_LOT=0.075; // px carte (≈ 75 m d'îlot, ≈ 14 m de lot)
+  if(!n.kind&&n.size<MIN_BLOCK*1.5) n.kind='ilot';
+  const isLot=n.kind==='lot'||n.kind==='ilot';
+  if(isLot&&n.size<MIN_LOT*1.6) return n.kids;
+  const r=k=>tuHash(n.seed,k);
+  // orientation : héritée, avec un léger écart ; nouveaux axes pour chaque quartier (profondeur 3)
+  let th=n.th+(r(1)-.5)*.08; if(n.d===3) th=n.th+(r(2)-.5)*.5;
+  const ux=Math.cos(th),uy=Math.sin(th), vx=-uy,vy=ux;
+  let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+  for(let i=0;i<n.poly.length;i+=2){ const pu=n.poly[i]*ux+n.poly[i+1]*uy, pv=n.poly[i]*vx+n.poly[i+1]*vy; u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv); }
+  const cutU=(u1-u0)>=(v1-v0);
+  const t=.38+r(3)*.24; let nx,ny,c;
+  if(cutU){ nx=ux;ny=uy;c=u0+(u1-u0)*t; } else { nx=vx;ny=vy;c=v0+(v1-v0)*t; }
+  const [A,cA]=tuClip(n.poly,nx,ny,c,1), [B]=tuClip(n.poly,nx,ny,c,-1);
+  if(A.length<6||B.length<6) return n.kids;
+  if(cA.length>=4) n.seg=[cA[0],cA[1],cA[2],cA[3]];
+  if(n.seg&&!isLot&&n.d<=3) n.rue=nomRue(n.seed,n.d);
+  const kk=isLot?'lot':'';
+  const a=tuNode(A,n.d+1,th,(n.seed*31+1)>>>0,n.cell,kk), b=tuNode(B,n.d+1,th,(n.seed*31+2)>>>0,n.cell,kk);
+  a.up=b.up=n;
+  // espaces ouverts : quelques places et jardins
+  for(const [ch,k2] of [[a,5],[b,6]]){
+    if(ch.kind) continue; const q=tuHash(ch.seed,k2);
+    if(ch.size<1.3&&ch.size>.45){ if(q<.014) ch.kind='place'; else if(q<.03) ch.kind='jardin'; }
+  }
+  const h=n.cap||n.capPath;
+  if(h){ // descend vers le centre de la cellule pour y poser le forum, le palais à côté
+    const cx=cells[n.cell].cx, cy=cells[n.cell].cy, inA=cx*nx+cy*ny<=c, tgt=inA?a:b, other=inA?b:a;
+    if(tgt.size<2.1){ tgt.kind='forum'; tgt.house=h; other.kind='palais'; other.house=h; }
+    else tgt.capPath=h;
+    if(n.d===4&&h.ext&&h.ext.length) other.exts=h.ext.slice(); // extensions de la maison autour du forum
+  }
+  if(n.exts&&n.exts.length){ if(n.size<1.0){ n.kids=[]; n.kind='ext'; n.ext=n.exts[0]; return n.kids; }
+    const half=Math.ceil(n.exts.length/2); a.exts=n.exts.slice(0,half); b.exts=n.exts.slice(half); if(!a.exts.length) a.exts=null; if(!b.exts.length) b.exts=null; }
+  n.kids=[a,b]; return n.kids;
+}
+function tuPolyPath(P,p,inset){ if(inset){ const [cx,cy]=tuCentroid(p); P.moveTo(cx+(p[0]-cx)*inset,cy+(p[1]-cy)*inset); for(let i=2;i<p.length;i+=2) P.lineTo(cx+(p[i]-cx)*inset,cy+(p[i+1]-cy)*inset); P.closePath(); return; }
+  P.moveTo(p[0],p[1]); for(let i=2;i<p.length;i+=2) P.lineTo(p[i],p[i+1]); P.closePath(); }
+/* dessine le tissu dans c (repère carte) pour la zone cull, au zoom k ; renvoie les lieux et rues à nommer */
+function paintDetail(c,cull,k){
+  const out={poi:[],rues:[]}; if(k<TU.KD) return out;
+  const fade=Math.min(1,(k-TU.KD)/1.2);
+  const ST={}; const lots=new Path2D(), built=new Path2D(), court=new Path2D(), places=new Path2D(), gardens=new Path2D(), trees=[], forums=[], palais=new Path2D(), exts=new Path2D();
+  const showBuilt=k>=9, showLots=k>=34;
+  const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
+  const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
+  const bati=(n,inset)=>{ if(!tuOnRoad(n)) tuPolyPath(built,n.poly,inset); };
+  function walk(n){
+    if(!vis(n)) return;
+    if(n.kind==='place'){ if(n.size*k>6) tuPolyPath(places,n.poly,.86); return; }
+    if(n.kind==='jardin'){ if(n.size*k>6&&!tuOnRoad(n)){ tuPolyPath(gardens,n.poly,.88); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<9;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.7, cy+(tuHash(n.seed,j+20)-.5)*n.size*.7); } } return; }
+    if(n.kind==='forum'){ forums.push(n); const [fx,fy]=tuCentroid(n.poly); out.poi.push({x:fx,y:fy,nom:'Forum '+n.house.nom,rang:0}); return; }
+    if(n.kind==='palais'){ if(showBuilt) tuPolyPath(palais,n.poly,.78); const [px,py]=tuCentroid(n.poly); out.poi.push({x:px,y:py,nom:'Palais '+n.house.nom,rang:1}); return; }
+    if(n.kind==='ext'){ if(showBuilt) tuPolyPath(exts,n.poly,.72); const [cx,cy]=tuCentroid(n.poly); out.poi.push({x:cx,y:cy,nom:n.ext,rang:2}); return; }
+    if(n.size<TH){ // trop petit pour être ouvert : son bâti en bloc
+      if(showBuilt&&(n.kind==='ilot'||n.kind==='lot')) bati(n,n.kind==='ilot'?.9:0);
+      return; }
+    const kids=tuSplit(n);
+    if(!kids.length){ // feuille
+      if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ tuPolyPath(built,n.poly,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.6) tuPolyPath(court,n.poly,.42); }
+      return; }
+    if(n.seg){ const lot=n.kind==='lot'||n.kind==='ilot';
+      if(lot){ if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
+      else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
+    if(n.kind==='ilot'&&showBuilt) bati(n,.9);
+    for(const ch of kids) walk(ch);
+  }
+  const P0=new Path2D(); let any=false;
+  for(let i=0;i<cells.length;i++){ const cc=cells[i]; const b=cc.bb;
+    if(b[2]<cull[0]||b[0]>cull[2]||b[3]<cull[1]||b[1]>cull[3]) continue;
+    const g=groups.get(cc.o); if(!g||g.t!=='house') continue;
+    walk(tuRoot(i)); P0.addPath(cc.path); any=true;
+  }
+  if(!any) return out;
+  c.save(); c.lineCap='butt'; c.lineJoin='round';
+  if(k>=10){ c.fillStyle=`rgba(244,240,232,${Math.min(.42,(k-10)/30)})`; c.fill(P0); } // au plus près, la couleur de la maison s'adoucit
+  c.fillStyle=`rgba(70,60,48,${.16*fade})`; c.fill(built,'evenodd');
+  c.fillStyle=`rgba(70,60,48,${.13*fade})`; c.fill(built);
+  if(showLots){ c.fillStyle='rgba(251,250,248,.55)'; c.fill(court); c.lineWidth=1/k; c.strokeStyle='rgba(60,50,40,.5)'; c.stroke(lots); }
+  const ws=Object.keys(ST).map(Number).sort((a,b)=>b-a);
+  for(const w of ws){ const px=w*TU.M*k; if(px<.35) continue; c.lineWidth=Math.max(w*TU.M,.7/k); c.globalAlpha=fade*Math.min(1,px/1.2+.25); c.strokeStyle='#f7f4ee'; c.stroke(ST[w]); }
+  c.globalAlpha=fade;
+  c.fillStyle='#f3efe6'; c.fill(places); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(places);
+  c.fillStyle='#c9d4b4'; c.fill(gardens);
+  c.fillStyle='#93a77e'; const tr=Math.max(6*TU.M,1.1/k); for(let j=0;j<trees.length;j+=2){ c.beginPath(); c.arc(trees[j],trees[j+1],tr,0,7); c.fill(); }
+  for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,.9); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
+    if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.72); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
+      const [cx,cy]=tuCentroid(f.poly); c.beginPath(); c.arc(cx,cy,Math.max(10*TU.M,2/k),0,7); c.fillStyle=ACC; c.fill(); } }
+  c.fillStyle='rgba(138,42,34,.55)'; c.fill(palais); c.lineWidth=.8/k; c.strokeStyle='rgba(90,30,24,.8)'; c.stroke(palais);
+  c.fillStyle='rgba(58,53,46,.62)'; c.fill(exts);
+  c.restore();
+  return out;
+}
+/* routes : au zoom rapproché elles deviennent de grandes avenues pavées */
+function paintAvenues(c,k){
+  if(k<5) return false;
+  c.save(); c.lineJoin='round'; c.lineCap='round';
+  for(const [lvl,w] of [[3,AV_W[3]],[2,AV_W[2]],[1,AV_W[1]]]){ const px=w*TU.M; c.lineWidth=px+2.4/k; c.strokeStyle='rgba(111,104,93,.55)'; c.stroke(roadP[lvl]); }
+  for(const [lvl,w] of [[3,AV_W[3]],[2,AV_W[2]],[1,AV_W[1]]]){ c.lineWidth=w*TU.M; c.strokeStyle='#efe9dc'; c.stroke(roadP[lvl]); }
+  if(k>12){ c.setLineDash([8/k,6/k]); c.lineWidth=.8/k; c.strokeStyle='rgba(138,42,34,.5)'; c.stroke(roadP[1]); c.setLineDash([]); }
+  c.restore(); return true;
+}
+
+/* ---------- tuiles mémorisées ---------- */
+const TILE=384;                              // côté d'une tuile, en px écran
+const TILES=new Map(); let tileQ=[], tileBusy=false;
+function tileMax(){ return Math.max(40,Math.floor(2.2e8/(4*(TILE*DPR)**2))); }
+function tileLevel(){ const L=Math.round(Math.log(v.k)/Math.log(Math.SQRT2)); return [L,Math.pow(Math.SQRT2,L)]; }
+function buildTile(L,kz,tx,ty){
+  const span=TILE/kz, x0=tx*span, y0=ty*span, cvs=mk(Math.round(TILE*DPR),Math.round(TILE*DPR)), c=cvs.getContext('2d');
+  c.setTransform(DPR*kz,0,0,DPR*kz,-x0*DPR*kz,-y0*DPR*kz);
+  const cull=[x0,y0,x0+span,y0+span];
+  paintIslets(c,1/kz); paintLand(c,2.4/kz,3/kz,.8/kz,showCells,cull); paintRelief(c,1/kz);
+  const o=paintDetail(c,cull,kz); if(showRoads&&!paintAvenues(c,kz)) paintRoads(c,1/kz,true);
+  return {cv:cvs,poi:o.poi,rues:o.rues};
+}
+function pumpTiles(){
+  if(tileBusy) return; tileBusy=true;
+  setTimeout(()=>{ tileBusy=false; const t0=performance.now(); let n=0;
+    while(tileQ.length&&performance.now()-t0<14){ const [key,L,kz,tx,ty]=tileQ.shift(); if(TILES.has(key)) continue; TILES.set(key,buildTile(L,kz,tx,ty)); n++; }
+    while(TILES.size>tileMax()) TILES.delete(TILES.keys().next().value);
+    if(n) requestDraw(); if(tileQ.length) pumpTiles(); },0);
+}
+let tileVis=[];                              // tuiles affichées (pour les étiquettes)
+function drawTiles(){
+  const [L,kz]=tileLevel(), span=TILE/kz, s=v.k/kz;
+  const tx0=Math.floor(-v.x/v.k/span), tx1=Math.floor((W-v.x)/v.k/span), ty0=Math.floor(-v.y/v.k/span), ty1=Math.floor((H-v.y)/v.k/span);
+  if(!landBmp) buildLand(); ctx.drawImage(landBmp,-M0*v.k+v.x,-M0*v.k+v.y,landBmp.width/S0*v.k,landBmp.height/S0*v.k);
+  const miss=[], cx=(tx0+tx1)/2, cy=(ty0+ty1)/2; tileVis=[];
+  for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){
+    const key=L+':'+tx+':'+ty, t=TILES.get(key);
+    if(t){ TILES.delete(key); TILES.set(key,t); tileVis.push(t);
+      const sx=tx*span*v.k+v.x, sy=ty*span*v.k+v.y; ctx.drawImage(t.cv,sx,sy,TILE*s+.6,TILE*s+.6); }
+    else miss.push([key,L,kz,tx,ty,(tx-cx)**2+(ty-cy)**2]);
+  }
+  miss.sort((a,b)=>a[5]-b[5]); tileQ=miss.map(m=>m.slice(0,5)); if(tileQ.length) pumpTiles();
+}
+/* étiquettes : forum, palais, extensions, puis grandes rues */
+function drawPoi(){
+  if(v.k<TU.KD) return;
+  const seen=new Set(), list=[], rues=[];
+  for(const t of tileVis){ for(const p of t.poi){ const k=p.nom+p.x; if(!seen.has(k)){ seen.add(k); list.push(p); } } for(const r of t.rues){ const k=r.nom+r.x1; if(!seen.has(k)){ seen.add(k); rues.push(r); } } }
+  list.sort((a,b)=>a.rang-b.rang);
+  for(const p of list){ if(v.k<9) break; if(p.rang===2&&v.k<22) continue; if(p.rang===1&&v.k<14) continue;
+    const sx=p.x*v.k+v.x, sy=p.y*v.k+v.y; if(sx<-50||sy<-20||sx>W+50||sy>H+20) continue;
+    const fs=p.rang===2?11:p.rang===1?12:13; ctx.font=`${p.rang===2?'italic 400':'600'} ${fs}px ${SERIF}`;
+    const tw=ctx.measureText(p.nom).width; if(!occFree(sx,sy,tw/2+3,fs*.7)) continue; occMark(sx,sy,tw/2+3,fs*.7);
+    ctx.lineWidth=3.5; ctx.strokeStyle='rgba(251,250,248,.92)'; ctx.strokeText(p.nom,sx,sy); ctx.fillStyle=p.rang===2?'#4a443b':INK; ctx.fillText(p.nom,sx,sy); }
+  // rues : les plus larges d'abord ; un nom seulement s'il tient le long de sa rue
+  rues.sort((a,b)=>a.d-b.d);
+  for(const r of rues){ if(r.d>=3&&v.k<18) continue; if(r.d===2&&v.k<12) continue; if(r.d===1&&v.k<6) continue;
+    const ax=r.x1*v.k+v.x, ay=r.y1*v.k+v.y, bx=r.x2*v.k+v.x, by=r.y2*v.k+v.y, len=Math.hypot(bx-ax,by-ay);
+    const mx=(ax+bx)/2, my=(ay+by)/2; if(mx<-40||my<-40||mx>W+40||my>H+40) continue;
+    const fs=r.d===0?12:11; ctx.font=`italic 400 ${fs}px ${SERIF}`; const tw=ctx.measureText(r.nom).width; if(tw>len*.8) continue;
+    let ang=Math.atan2(by-ay,bx-ax); if(ang>Math.PI/2) ang-=Math.PI; if(ang<-Math.PI/2) ang+=Math.PI;
+    const ca=Math.cos(ang), sa=Math.sin(ang), hw=Math.abs(ca)*tw/2+Math.abs(sa)*fs*.5, hh=Math.abs(sa)*tw/2+Math.abs(ca)*fs*.5;
+    if(!occFree(mx,my,hw,hh)) continue; occMark(mx,my,hw,hh);
+    ctx.save(); ctx.translate(mx,my); ctx.rotate(ang); ctx.lineWidth=3; ctx.strokeStyle='rgba(247,244,238,.95)'; ctx.strokeText(r.nom,0,0); ctx.fillStyle='#5a5246'; ctx.fillText(r.nom,0,0); ctx.restore(); }
+}
+/* ---------- clic sur un îlot ---------- */
+function tuAt(ci,x,y){
+  const g=groups.get(cells[ci].o); if(!g||g.t!=='house'||v.k<TU.KD) return null;
+  let n=tuRoot(ci), rue=null, rueD=1e18; const TH=34/v.k;
+  for(;;){
+    if(n.seg&&n.rue){ const d=segDist2(x,y,n.seg[0],n.seg[1],n.seg[2],n.seg[3]); if(d<rueD){ rueD=d; rue=n.rue; } }
+    if(n.kind&&n.kind!=='ilot'&&n.kind!=='lot'&&n.kind!=='') break;
+    if(n.kind==='ilot'||n.size<TH) break;
+    const kids=tuSplit(n); if(!kids.length) break;
+    const ch=kids.find(k=>tuInside(k.poly,x,y)); if(!ch) break; n=ch;
+  }
+  // îlot entier, pas le lot
+  while(n.kind==='lot'&&n.up) n=n.up;
+  // rue nommée la plus proche, parmi toutes les grandes rues de la cellule
+  const near=(m)=>{ if(m.d>3) return; const k=tuSplit(m); if(m.seg&&m.rue){ const d=segDist2(x,y,m.seg[0],m.seg[1],m.seg[2],m.seg[3]); if(d<rueD){ rueD=d; rue=m.rue; } } k.forEach(near); };
+  near(tuRoot(ci));
+  return {n,rue,rueM:Math.sqrt(rueD)*KM*1000};
+}
+function showIlot(ci,x,y){
+  const r=tuAt(ci,x,y); if(!r) return false;
+  const h=houses.get(cells[ci].o), n=r.n;
+  const quoi={place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':'Îlot');
+  const m2=Math.round(n.size*n.size*KM*KM*1e6/100)*100;
+  selected=h.id;
+  openSide(quoi,[h.nom,'Niveau '+h.niv].concat(regionOf.has(h.id)?[regionOf.get(h.id)]:[]),
+    `<dl><dt>Quartier</dt><dd>Maison <a href="#" class="hl" data-k="${esc(h.id)}">${esc(h.nom)}</a>${h.sz&&houses.has(h.sz)?` (vassale de ${esc(houses.get(h.sz).nom)})`:''}</dd>`+
+    `${r.rue?`<dt>Rue</dt><dd>${esc(r.rue)}${r.rueM>40?` <small>(à ${r.rueM<1000?Math.round(r.rueM/10)*10+' m':(r.rueM/1000).toFixed(1)+' km'})</small>`:''}</dd>`:''}<dt>Surface</dt><dd>${m2<10000?m2+' m²':(m2/10000).toFixed(1)+' ha'}</dd></dl>`+
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button></div>`);
+  wireLinks();
+  $('#itFrom').onclick=()=>{ setDist(true); distClick(ci,x,y); };
+  $('#itTo').onclick=()=>{ const keep={ci,x,y}; setDist(true); distTarget=keep; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; };
+  requestDraw(); return true;
+}
+
+/* trajets dans le quartier : en suivant la trame des rues (un coude), pas à vol d'oiseau */
+function tuThAt(ci,x,y){ let n=tuRoot(ci); while(n.d<5){ const k=tuSplit(n), ch=k.find(c=>tuInside(c.poly,x,y)); if(!ch) break; n=ch; } return n.th; }
+function tuCoude(ci,ax,ay,bx,by){ const th=tuThAt(ci,ax,ay), ux=Math.cos(th), uy=Math.sin(th), du=(bx-ax)*ux+(by-ay)*uy, dv=(bx-ax)*-uy+(by-ay)*ux;
+  return {pts:[[ax,ay],[ax+ux*du,ay+uy*du],[bx,by]], len:Math.abs(du)+Math.abs(dv)}; }
 
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
@@ -508,7 +798,7 @@ function draw(){
   if(v.k<KV){
     if(!landBmp) buildLand();
     ctx.drawImage(landBmp,-M0*v.k+v.x,-M0*v.k+v.y,landBmp.width/S0*v.k,landBmp.height/S0*v.k);
-  } else {
+  } else if(!exporting){ drawTiles(); } else {
     const inside=vc&&(vc.x0*v.k+v.x<=0.5)&&(vc.y0*v.k+v.y<=0.5)&&(vc.x0*v.k+v.x+vc.w*v.k/vc.k>=W-0.5)&&(vc.y0*v.k+v.y+vc.h*v.k/vc.k>=H-0.5);
     if(exporting&&!vc) buildVC();
     else if(!vc||vc.k!==v.k||!inside){
@@ -519,11 +809,11 @@ function draw(){
   }
   // survol, sélection (une seule maison à la fois)
   const emph=(g,col,w)=>{ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round';
-    ctx.lineWidth=w/v.k; ctx.strokeStyle=col; ctx.stroke(g.path); ctx.fillStyle=colorOf(g); ctx.fill(g.path);
+    ctx.lineWidth=w/v.k; ctx.strokeStyle=col; ctx.stroke(g.path); if(v.k>=TU.KD){ ctx.restore(); return; } ctx.fillStyle=colorOf(g); ctx.fill(g.path);
     if(showCells&&v.k>=KV){ctx.lineWidth=.8/v.k;ctx.strokeStyle=THIN;ctx.stroke(g.path);}
     if(showRoads){ ctx.save(); ctx.clip(g.path); paintRoads(ctx,v.k<KV?1:1/v.k,v.k>=KV); ctx.restore(); } ctx.restore(); };
   const focus=(hover&&groups.has(hover))?hover:(selected&&groups.has(selected)?selected:null);
-  if(mode==='maison'&&focus&&houses.has(focus)){
+  if(mode==='maison'&&focus&&houses.has(focus)&&v.k<TU.KD){
     // seules la maison visée, sa suzeraine et ses vassales gardent leur couleur
     ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.fillStyle='rgba(238,234,225,.9)'; ctx.fill(allPath); ctx.restore();
     const fam=family(focus).filter(k=>groups.has(k));
@@ -537,7 +827,7 @@ function draw(){
   }
   if(sel.size){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.fillStyle='rgba(138,42,34,.35)'; ctx.strokeStyle=ACC; ctx.lineWidth=1.4/v.k; sel.forEach(i=>{ctx.fill(cells[i].path);ctx.stroke(cells[i].path);}); ctx.restore(); }
   if(dPath){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round'; ctx.lineCap='round';
-    const pts=dPath.map(i=>[cells[i].cx,cells[i].cy]); const p=new Path2D(); smooth(p,pts);
+    const pts=dPts[0].ci===dPts[1].ci?[]:dPath.map(i=>[cells[i].cx,cells[i].cy]); const p=new Path2D(); smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
     ctx.lineWidth=7/v.k; ctx.strokeStyle='rgba(251,250,248,.9)'; ctx.stroke(p); ctx.lineWidth=3.2/v.k; ctx.strokeStyle=ACC; ctx.stroke(p); ctx.restore(); }
   // espace écran
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
@@ -554,6 +844,7 @@ function draw(){
     ctx.font=`700 ${fs}px ${DISPLAY}`; const tw=ctx.measureText(l.nom).width, ly=sy+r*.45+fs*.8;
     if(tier===0||(v.k>=1.3&&occFree(sx,ly,tw/2+2,fs*.6))){ ctx.lineWidth=4; ctx.strokeStyle='rgba(251,250,248,.92)'; ctx.strokeText(l.nom,sx,ly); ctx.fillStyle=INK; ctx.fillText(l.nom,sx,ly); occMark(sx,ly,tw/2+2,fs*.6); }
   }
+  drawPoi();
   // 3. capitales hiérarchisées
   if(showCaps){
     for(const g of houseOrder){ const gg=groups.get(g); if(!gg) continue; const h=houses.get(g), niv=h.niv;
@@ -592,7 +883,7 @@ function draw(){
     }
   }
   // 5. distance, pins, pion
-  for(const i of dPts){ const sx=cells[i].cx*v.k+v.x, sy=cells[i].cy*v.k+v.y; ctx.beginPath(); ctx.arc(sx,sy,6,0,7); ctx.fillStyle=ACC; ctx.fill(); ctx.lineWidth=2.4; ctx.strokeStyle='#fff'; ctx.stroke(); }
+  for(const q of dPts){ const sx=q.x*v.k+v.x, sy=q.y*v.k+v.y; ctx.beginPath(); ctx.arc(sx,sy,6,0,7); ctx.fillStyle=ACC; ctx.fill(); ctx.lineWidth=2.4; ctx.strokeStyle='#fff'; ctx.stroke(); }
   for(const p of pins){ const sx=p.x*v.k+v.x, sy=p.y*v.k+v.y; if(sx<-30||sy<-40||sx>W+30||sy>H+30)continue; drawPin(sx,sy,PINC[p.type],p.type); }
   if(pion){ const sx=pion.x*v.k+v.x, sy=pion.y*v.k+v.y;
     ctx.fillStyle=INK; ctx.fillRect(sx-1.5,sy-34,3,34);
@@ -804,7 +1095,7 @@ function drawPin(sx,sy,col,type){
   else if(type==='procession'){ for(const dx of [-6,0,6]){ ctx.moveTo(cx+dx+2.4,cy); ctx.arc(cx+dx,cy,2.4,0,7); } ctx.fill(); }
   else { ctx.arc(cx,cy,3.5,0,7); ctx.fill(); }
 }
-function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth;H=innerHeight; cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px'; vc=null; requestDraw(); }
+function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth;H=innerHeight; TILES.clear(); cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px'; vc=null; requestDraw(); }
 
 
 /* ---------- détection sous la souris ---------- */
@@ -851,23 +1142,29 @@ function showLieu(l){
 
 
 /* ---------- distance par les routes ---------- */
-let dPts=[], dPath=null;
+let dPts=[], dPath=null, distTarget=null, dLegs=[];
 function route(a,b){
   const n=cells.length, dist=new Float64Array(n).fill(1e18), prev=new Int32Array(n).fill(-1), done=new Uint8Array(n); dist[a]=0;
   for(;;){ let u=-1,bd=1e18; for(let i=0;i<n;i++) if(!done[i]&&dist[i]<bd){bd=dist[i];u=i;} if(u<0||u===b)break; done[u]=1;
     for(const w of ADJ[u]){ const e=Math.hypot(cells[u].cx-cells[w].cx,cells[u].cy-cells[w].cy)*(roadSet.has(rkey(u,w))?1:2.4); if(dist[u]+e<dist[w]){dist[w]=dist[u]+e;prev[w]=u;} } }
   const p=[b]; while(p[p.length-1]!==a&&prev[p[p.length-1]]>=0) p.push(prev[p[p.length-1]]); return p.reverse();
 }
-function distClick(ci){
+function distClick(ci,x,y){
   if(ci<0) return; if(dPts.length>=2){ dPts=[]; dPath=null; }
-  dPts.push(ci);
-  if(dPts.length===2){ dPath=route(dPts[0],dPts[1]); let km=0,rk=0; for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
+  if(x===undefined){ x=cells[ci].cx; y=cells[ci].cy; }
+  dPts.push({ci,x,y});
+  if(distTarget&&dPts.length===1){ dPts.push(distTarget); distTarget=null; }
+  if(dPts.length===2){ const A=dPts[0], B=dPts[1]; dPath=route(A.ci,B.ci); let km=0,rk=0;
+    for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
+    // départ et arrivée par les rues du quartier (un coude dans la trame)
+    if(A.ci===B.ci){ const c=tuCoude(A.ci,A.x,A.y,B.x,B.y); km=c.len*KM; dLegs=[c.pts]; }
+    else { const ca=cells[A.ci], cb=cells[B.ci], la=tuCoude(A.ci,A.x,A.y,ca.cx,ca.cy), lb=tuCoude(B.ci,cb.cx,cb.cy,B.x,B.y); km+=(la.len+lb.len)*KM; dLegs=[la.pts,lb.pts]; }
     const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6;
-    $('#dist').innerHTML=`<b>${km.toFixed(1)} km</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[dPts[0]].o))} → ${esc(nameOf(cells[dPts[1]].o))}</small>`; }
+    $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[A.ci].o))} → ${esc(nameOf(cells[B.ci].o))}</small>`; }
   else $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>';
   requestDraw();
 }
-function setDist(on){ tool=on?'dist':'select'; $('#tDist').classList.toggle('on',on); $('#dist').classList.toggle('on',on); if(on){ setToolUI(); dPts=[];dPath=null; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; } else { dPts=[];dPath=null; } cv.className=on?'paint':''; requestDraw(); }
+function setDist(on){ tool=on?'dist':'select'; $('#tDist').classList.toggle('on',on); $('#dist').classList.toggle('on',on); if(on){ setToolUI(); dPts=[];dPath=null; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; } else { dPts=[];dPath=null; distTarget=null; } cv.className=on?'paint':''; requestDraw(); }
 /* ---------- autour du groupe ---------- */
 function showAround(){
   if(!pion) return; const ci=cellAt(pion.x,pion.y), here=ci>=0?cells[ci].o:null, R=15/KM;
@@ -885,7 +1182,7 @@ function showAround(){
 }
 $('#tGroup').onclick=()=>{ if(!pion) return; showAround(); const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); };
 /* ---------- zoom par boutons ---------- */
-function zoomTo(k2){ const sideW=$('#side').classList.contains('on')?370:0, cx=(W-sideW)/2, cy=H/2; k2=Math.max(kmin,Math.min(14,k2));
+function zoomTo(k2){ const sideW=$('#side').classList.contains('on')?370:0, cx=(W-sideW)/2, cy=H/2; k2=Math.max(kmin,Math.min(120,k2));
   const from={...v}, to={k:k2,x:cx-(cx-v.x)*(k2/v.k),y:cy-(cy-v.y)*(k2/v.k)}, t0=performance.now();
   (function step(t){ const u=Math.min(1,(t-t0)/260), e=1-Math.pow(1-u,3); v={k:from.k*Math.pow(to.k/from.k,e),x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e}; draw(); if(u<1) requestAnimationFrame(step); })(t0); }
 $('#zIn').onclick=()=>zoomTo(v.k*1.8); $('#zOut').onclick=()=>zoomTo(v.k/1.8); $('#zAll').onclick=()=>fit(bounds,40,true);
@@ -974,16 +1271,17 @@ cv.addEventListener('pointerup',e=>{
   if(tool==='pion'){ pion={x:wx,y:wy}; $('#tGroup').style.display=''; setTool('select'); requestDraw(); return; }
   if(tool==='pin'){ pendingPin={x:wx,y:wy}; const f=$('#pinform'); f.style.display='block'; f.style.left=Math.min(W-270,e.clientX+10)+'px'; f.style.top=Math.min(H-230,e.clientY+10)+'px'; $('#pTitle').value='';$('#pText').value=''; $('#pTitle').focus(); return; }
   const ci=cellAt(wx,wy);
-  if(tool==='dist'){ distClick(ci); return; }
+  if(tool==='dist'){ distClick(ci,wx,wy); return; }
   if(tool==='border'){ bordClick(e,ci); return; }
   if(tool==='cells'){ if(ci>=0){ sel.has(ci)?sel.delete(ci):sel.add(ci); updSel(); requestDraw(); } return; }
   const lk=lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }
+  if(ci>=0&&v.k>=TU.KD&&showIlot(ci,wx,wy)) return;
   if(ci>=0) showGroup(cells[ci].o);
 });
 function paintAt(e){ const [wx,wy]=toWorld(e.clientX,e.clientY); const ci=cellAt(wx,wy); if(ci>=0&&!sel.has(ci)){ sel.add(ci); updSel(); requestDraw(); } }
 cv.addEventListener('wheel',e=>{
   e.preventDefault();
-  const k2=Math.max(kmin,Math.min(14,v.k*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016))));
+  const k2=Math.max(kmin,Math.min(120,v.k*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016))));
   v.x=e.clientX-(e.clientX-v.x)*(k2/v.k); v.y=e.clientY-(e.clientY-v.y)*(k2/v.k); v.k=k2; requestDraw();
 },{passive:false});
 
