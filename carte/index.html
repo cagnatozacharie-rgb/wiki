@@ -106,6 +106,7 @@ dt{color:var(--mute)} dd{margin:0}
   <button class="btn on" id="tCells">Cellules</button>
   <button class="btn on" id="tCaps">Capitales</button>
   <button class="btn" id="tRoads">Routes</button>
+  <button class="btn on" id="tMet" title="Quartiers par métier, visibles au zoom">Métiers</button>
   <button class="btn" id="tDist">Distance</button>
   <button class="btn" id="tGroup" style="display:none">Groupe</button>
   <button class="btn" id="tExport">Exporter l’image</button>
@@ -435,6 +436,7 @@ function legend(){
   else if(m.grad) h+=`<div class="grad" style="background:linear-gradient(90deg,${m.grad.join(',')})"></div><div class="ends"><span>${m.ends[0]}</span><span>${m.ends[1]}</span></div>`;
   else h+=`<div style="color:var(--mute)">Chaque maison principale a sa couleur ; ses vassales en teintes plus claires. Survolez une maison pour isoler sa famille.</div>`;
   h+=`<div class="row" style="margin-top:6px"><span class="sw" style="background:${PARCH};border-color:${ACC}"></span>Institutions et monuments</div>`;
+  try{ if(showMetiers) h+=`<h4 style="margin-top:10px">Quartiers, au zoom</h4><div style="display:flex;flex-wrap:wrap;gap:2px 10px">`+Object.entries(METIERS).filter(([k])=>k!=='ruines').map(([k,m])=>`<div class="row"><span class="sw" style="background:${k==='vergers'?'#c9d4b4':m.col.replace('A','.55')}"></span>${m.mot}</div>`).join('')+`<div class="row"><span class="sw" style="background:rgba(190,180,160,.5);border:1px dashed #5f564a"></span>Ruines</div></div>`; }catch(e){}
   $('#legend').innerHTML=h;
 }
 legend();
@@ -567,6 +569,7 @@ function tuRect(cx,cy,hw,hh,th){ const c=Math.cos(th), s=Math.sin(th), P=[]; for
 function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
   const poly=tuRing(i), cx=cells[i].cx, cy=cells[i].cy;
   r=tuNode(poly,0,tuHash(i,7)*Math.PI,i*7919+13,i); TUcache.set(i,r);
+  { const g0=groups.get(cells[i].o), h0=g0&&g0.t==='house'?houses.get(g0.key):null; r.rich=h0?Math.max(0,Math.min(1,(h0.niv-4)/14)):.4; }  // richesse : 0 (niv. 4) à 1 (niv. 18)
   const G=portes().byCell[i], RI=roadInfo();
   r.obs=[];
   if(G.length>=2){
@@ -585,12 +588,15 @@ function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
   if(g&&g.t==='house'&&g.cap===i){ const h=houses.get(g.key); r.cap=h;
     r.obs.push({kind:'forum',poly:tuRect(cx,cy,.55,.55,th0),house:h});
     let bis=th0+.5; if(G.length>=2){ const a=Math.atan2(G[0].y-cy,G[0].x-cx), b=Math.atan2(G[1].y-cy,G[1].x-cx); let d=b-a; while(d<0) d+=2*Math.PI; bis=a+d/2; }
-    r.obs.push({kind:'palais',poly:tuRect(cx+Math.cos(bis)*1.5,cy+Math.sin(bis)*1.5,.45,.36,th0),house:h});
+    const ps=.8+.7*r.rich; r.obs.push({kind:'palais',poly:tuRect(cx+Math.cos(bis)*1.5,cy+Math.sin(bis)*1.5,.45*ps,.36*ps,th0),house:h});
     if(r.kids&&h.ext&&h.ext.length){ let best=null; r.kids.forEach((k,j)=>{ if(j!==0&&(!best||k.size>best.size)) best=k; }); (best||r.kids[0]).exts=h.ext.slice(); }
   } else r.obs.push({kind:'place',poly:tuRect(cx,cy,.24,.24,th0)});
+  tuCanalMur(i,r,poly,cx,cy);
   r.obs.forEach(o=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<o.poly.length;q+=2){ x0=Math.min(x0,o.poly[q]); x1=Math.max(x1,o.poly[q]); y0=Math.min(y0,o.poly[q+1]); y1=Math.max(y1,o.poly[q+1]); } o.bb=[x0,y0,x1,y1]; });
   return r;
 }
+function tuRich(c){ const r=TUcache.get(c); return r?r.rich:.4; }
+function tuMinBlock(c){ return .63*(.75+.7*tuRich(c)); }   // taille sous laquelle un nœud est un îlot
 /* largeur des rues selon la profondeur (en mètres) */
 function tuWidth(d){ return d===0?34:d<=2?22:d<=5?14:d<=8?9:6; }
 
@@ -623,7 +629,8 @@ function tuSplit(n){
   if(n.kids!==null) return n.kids;
   n.kids=[];
   if(n.kind==='place'||n.kind==='jardin'||n.kind==='forum'||n.kind==='palais'||n.kind==='ext') return n.kids;
-  const MIN_BLOCK=0.42, MIN_LOT=0.075; // px carte (≈ 75 m d'îlot, ≈ 14 m de lot)
+  // une maison riche : grands îlots, grands lots, cours et jardins ; une petite maison : îlots serrés, ruelles
+  const rich=tuRich(n.cell), MIN_BLOCK=tuMinBlock(n.cell)/1.5, MIN_LOT=0.075*(.8+1.4*rich); // px carte (≈ 75 m d'îlot, ≈ 14 m de lot)
   if(!n.kind&&n.size<MIN_BLOCK*1.5) n.kind='ilot';
   const isLot=n.kind==='lot'||n.kind==='ilot';
   if(isLot&&n.size<MIN_LOT*1.6) return n.kids;
@@ -648,11 +655,11 @@ function tuSplit(n){
   // espaces ouverts : quelques places et jardins
   for(const [ch,k2] of [[a,5],[b,6]]){
     if(ch.kind) continue; const q=tuHash(ch.seed,k2);
-    if(ch.size<1.3&&ch.size>.45){ if(q<.014) ch.kind='place'; else if(q<.03) ch.kind='jardin'; }
+    if(ch.size<1.3&&ch.size>.45){ if(q<.014) ch.kind='place'; else if(q<.03+.05*rich) ch.kind='jardin'; }
   }
   // quartiers par métier et ruines : une grappe de 3 à 10 îlots voisins (hérité par tout le sous-arbre)
   if(n.met){ a.met=b.met=n.met; }
-  else if(!isLot&&n.size<=4.5){ const pc=n.size>3?99:Math.min(tuCompte(a,0),11)+Math.min(tuCompte(b,0),11); if(pc>10){ tuMetier(a); tuMetier(b); } }
+  else if(!isLot&&n.size<=7.1*tuMinBlock(n.cell)){ const pc=n.size>4.8*tuMinBlock(n.cell)?99:Math.min(tuCompte(a,0),11)+Math.min(tuCompte(b,0),11); if(pc>10){ tuMetier(a); tuMetier(b); } }
   if(n.exts&&n.exts.length){ if(n.size<1.0){ n.kids=[]; n.kind='ext'; n.ext=n.exts[0]; return n.kids; }
     const half=Math.ceil(n.exts.length/2); a.exts=n.exts.slice(0,half); b.exts=n.exts.slice(half); if(!a.exts.length) a.exts=null; if(!b.exts.length) b.exts=null; }
   n.kids=[a,b]; return n.kids;
@@ -661,46 +668,49 @@ function tuPolyPath(P,p,inset){ if(inset){ const [cx,cy]=tuCentroid(p); P.moveTo
   P.moveTo(p[0],p[1]); for(let i=2;i<p.length;i+=2) P.lineTo(p[i],p[i+1]); P.closePath(); }
 /* dessine le tissu dans c (repère carte) pour la zone cull, au zoom k ; renvoie les lieux et rues à nommer */
 function paintDetail(c,cull,k){
+  const MT=n=>n.met&&(showMetiers||n.met.t==='ruines')?n.met:null;   // calque des métiers (les ruines restent)
   const out={poi:[],rues:[],after:()=>{}}; if(k<TU.KD) return out;
   const fade=Math.min(1,(k-TU.KD)/1.2);
   const ST={}; const cplaces=new Path2D(); const lots=new Path2D(), built=new Path2D(), court=new Path2D(), places=new Path2D(), gardens=new Path2D(), trees=[], forums=[], palais=new Path2D(), exts=new Path2D();
   const showBuilt=k>=9, showLots=k>=34;
   const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
   const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
-  const MP={}, ruines=new Path2D(), pierres=[];
+  const MP={}, ruines=new Path2D(), pierres=[], murs=new Path2D(), canaux=[], ponts=[];
   const bati=(n,inset)=>{ if(tuOnRoad(n)) return;
-    if(n.met){ const t=n.met.t;
+    if(MT(n)){ const t=MT(n).t;
       if(t==='ruines'){ tuPolyPath(ruines,n.poly,.82); for(let j=0;j<4;j++){ const [cx,cy]=tuCentroid(n.poly); pierres.push(cx+(tuHash(n.seed,60+j)-.5)*n.size*.6, cy+(tuHash(n.seed,70+j)-.5)*n.size*.6); } return; }
       if(t==='vergers'){ tuPolyPath(gardens,n.poly,.9); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<6;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.6, cy+(tuHash(n.seed,j+20)-.5)*n.size*.6); } return; }
       tuPolyPath(MP[t]||(MP[t]=new Path2D()),n.poly,inset); if(n.kind!=='ilot'&&n.kind!=='lot') return; }
     tuPolyPath(built,n.poly,inset); };
   function walk(n){
     if(!vis(n)) return;
-    if(n.met&&n.met.root===n&&k>=TU.KD){ const [mx,my]=tuCentroid(n.poly); out.poi.push({x:mx,y:my,nom:n.met.nom,rang:3,t:n.met.t}); }
+    if(MT(n)&&MT(n).root===n&&k>=TU.KD){ const [mx,my]=tuCentroid(n.poly); out.poi.push({x:mx,y:my,nom:MT(n).nom,rang:3,t:MT(n).t}); }
     if(n.kind==='place'){ if(n.size*k>6) tuPolyPath(places,n.poly,.86); return; }
     if(n.kind==='jardin'){ if(n.size*k>6&&!tuOnRoad(n)){ tuPolyPath(gardens,n.poly,.88); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<9;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.7, cy+(tuHash(n.seed,j+20)-.5)*n.size*.7); } } return; }
     if(n.kind==='forum'){ forums.push(n); const [fx,fy]=tuCentroid(n.poly); out.poi.push({x:fx,y:fy,nom:'Forum '+n.house.nom,rang:0}); return; }
     if(n.kind==='palais'){ if(showBuilt) tuPolyPath(palais,n.poly,.78); const [px,py]=tuCentroid(n.poly); out.poi.push({x:px,y:py,nom:'Palais '+n.house.nom,rang:1}); return; }
     if(n.kind==='ext'){ if(tuOnRoad(n)) return; if(showBuilt) tuPolyPath(exts,n.poly,.72); const [cx,cy]=tuCentroid(n.poly); out.poi.push({x:cx,y:cy,nom:n.ext,rang:2}); return; }
     if(n.size<TH){ // trop petit pour être ouvert : son bâti en bloc
-      if(showBuilt&&(n.kind==='ilot'||n.kind==='lot'||(n.met&&!n.kind))) bati(n,n.kind==='lot'?0:.9);
+      if(showBuilt&&(n.kind==='ilot'||n.kind==='lot'||(MT(n)&&!n.kind))) bati(n,n.kind==='lot'?0:.9);
       return; }
     if(n.d===0){ // grandes rues rayonnantes, forum, palais, place du centre
       if(n.rad) for(const q of n.rad){ const P=ST[34]||(ST[34]=new Path2D()); P.moveTo(q.x1,q.y1); P.lineTo(q.x2,q.y2); out.rues.push({x1:q.x1,y1:q.y1,x2:q.x2,y2:q.y2,nom:q.nom,d:q.road?-1:0}); }
       for(const o of n.obs){ const [ox,oy]=tuCentroid(o.poly);
         if(o.kind==='forum'){ forums.push(o); out.poi.push({x:ox,y:oy,nom:'Forum '+o.house.nom,rang:0}); }
         else if(o.kind==='palais'){ if(showBuilt) tuPolyPath(palais,o.poly,1); out.poi.push({x:ox,y:oy,nom:'Palais '+o.house.nom,rang:1}); }
+        else if(o.kind==='mur'){ if(k>=6) tuPolyPath(murs,o.poly,1); if(o.nom) out.poi.push({x:o.lx,y:o.ly,nom:o.nom,rang:3,t:'ruines'}); }
+        else if(o.kind==='canal'){ canaux.push(o); out.poi.push({x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2,nom:o.nom,rang:4,t:'port'}); for(const b of n.ponts||[]){ ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } }
         else if(k>5) tuPolyPath(cplaces,o.poly,1); } }
     const kids=tuSplit(n);
     if(!kids.length){ // feuille
-      if(n.met&&(n.met.t==='ruines'||n.met.t==='vergers')){ if(showBuilt&&n.kind==='ilot') bati(n,.9); return; }
-      if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ bati(n,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.6) tuPolyPath(court,n.poly,.42); }
+      if(MT(n)&&(MT(n).t==='ruines'||MT(n).t==='vergers')){ if(showBuilt&&n.kind==='ilot') bati(n,.9); return; }
+      if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ bati(n,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.3+.6*tuRich(n.cell)) tuPolyPath(court,n.poly,.42); }
       return; }
     if(n.seg){ const lot=n.kind==='lot'||n.kind==='ilot';
-      if(lot){ if(n.met&&(n.met.t==='ruines'||n.met.t==='vergers')){} else if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
-      else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
+      if(lot){ if(MT(n)&&(MT(n).t==='ruines'||MT(n).t==='vergers')){} else if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
+      else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); const cn=TUcache.get(n.cell).canal; if(cn){ const X=segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],cn.x1,cn.y1,cn.x2,cn.y2); if(X){ const b={x:X[0],y:X[1],ang:Math.atan2(n.seg[3]-n.seg[1],n.seg[2]-n.seg[0]),w,nom:n.rue?tuNomPont(n):null}; ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } } if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
     if(n.kind==='ilot'&&showBuilt) bati(n,.9);
-    if(n.kind==='ilot'&&n.met&&(n.met.t==='ruines'||n.met.t==='vergers')) return;
+    if(n.kind==='ilot'&&MT(n)&&(MT(n).t==='ruines'||MT(n).t==='vergers')) return;
     for(const ch of kids) walk(ch);
   }
   const P0=new Path2D(); let any=false;
@@ -719,6 +729,7 @@ function paintDetail(c,cull,k){
   const ws=Object.keys(ST).map(Number).sort((a,b)=>b-a);
   for(const w of ws){ const px=w*TU.M*k; if(px<.35) continue; c.lineWidth=Math.max(w*TU.M,.7/k); c.globalAlpha=fade*Math.min(1,px/1.2+.25); c.strokeStyle='#f7f4ee'; c.stroke(ST[w]); }
   c.globalAlpha=fade;
+  if(k>=6){ c.fillStyle='#857b6c'; c.fill(murs); c.lineWidth=.6/k; c.strokeStyle='rgba(60,52,44,.8)'; c.stroke(murs); }
   c.fillStyle='#f3efe6'; c.fill(places); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(places);
   c.fillStyle='#c9d4b4'; c.fill(gardens);
   c.fillStyle='#93a77e'; const tr=Math.max(6*TU.M,1.1/k); for(let j=0;j<trees.length;j+=2){ c.beginPath(); c.arc(trees[j],trees[j+1],tr,0,7); c.fill(); }
@@ -729,6 +740,9 @@ function paintDetail(c,cull,k){
   if(k>=4) paintQuais(c,cull,k,fade,out);     // hors du découpage : les jetées avancent dans l'eau
   // forum, palais et places du centre : posés après les avenues, qui s'arrêtent à leur bord
   out.after=c=>{ c.save(); c.globalAlpha=fade; c.lineJoin='round';
+    if(canaux.length){ c.save(); c.clip(P0); c.lineCap='butt'; const cw=CANAL_W*TU.M; for(const o of canaux){ c.beginPath(); c.moveTo(o.x1,o.y1); c.lineTo(o.x2,o.y2); c.lineWidth=Math.max(cw,1.6/k)+Math.max(12*TU.M,2/k); c.strokeStyle='#a99f8c'; c.stroke(); c.lineWidth=Math.max(cw,1.6/k); c.strokeStyle='#b3c6cd'; c.stroke(); }
+      for(const b of ponts){ const L=(CANAL_W+16)*TU.M, wd=(b.w+6)*TU.M; c.save(); c.translate(b.x,b.y); c.rotate(b.ang); c.fillStyle='#efe9dc'; c.fillRect(-L/2,-wd/2,L,wd); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.8)'; c.beginPath(); c.moveTo(-L/2,-wd/2); c.lineTo(L/2,-wd/2); c.moveTo(-L/2,wd/2); c.lineTo(L/2,wd/2); c.stroke(); c.restore(); }
+      c.restore(); }
     c.fillStyle='#f3efe6'; c.fill(cplaces); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(cplaces);
     for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,1); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
       if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.8); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
@@ -928,6 +942,7 @@ function tuTrajet(A,B){
 /* ---------- quartiers par métier et ruines ----------
    Une grappe = un nœud de l'arbre qui contient de 3 à 10 îlots : ses îlots sont donc voisins.
    Le métier dépend un peu du domaine de la maison ; les entrepôts préfèrent la côte. */
+let showMetiers=true;
 const METIERS={
   halles:{mot:'Halles',col:'rgba(176,112,74,A)'}, ateliers:{mot:'Ateliers',col:'rgba(104,78,62,A)'},
   entrepots:{mot:'Entrepôts',col:'rgba(84,106,126,A)'}, casernes:{mot:'Casernes',col:'rgba(128,58,52,A)'},
@@ -935,7 +950,7 @@ const METIERS={
 const MET_DOM={Aegis:{casernes:3},Thyraios:{ateliers:3,casernes:1},Tempus:{scriptoria:3},Morphos:{vergers:3},Arcana:{scriptoria:2,halles:1}};
 function tuCompte(n,acc){
   if(acc>10) return acc;
-  if(n.kind==='ilot'||(!n.kind&&n.size<0.63)) return acc+1;
+  if(n.kind==='ilot'||(!n.kind&&n.size<tuMinBlock(n.cell))) return acc+1;
   if(n.kind) return acc;
   for(const ch of tuSplit(n)){ acc=tuCompte(ch,acc); if(acc>10) break; }
   return acc;
@@ -945,7 +960,7 @@ const ANC_A=['Ar','Tar','Vael','Rhae','Thae','Syl','Cael','Hael'], ANC_M=['','',
 function nomAncien(seed){ const r=k=>tuHash(seed,80+k), p=(a,k)=>a[Math.floor(r(k)*a.length)];
   const c=p(ANC_A,2); return p(ANC_A,0)+(r(5)<.5?c.toLowerCase():'')+p(ANC_M,3)+p(ANC_C,4); }
 function tuMetier(n){   // appelé seulement si le parent a plus de 10 îlots : la plus grande grappe possible
-  if(n.met||n.kind||n.exts||n.d<2||n.size>2.6) return;
+  if(n.met||n.kind||n.exts||n.d<2||n.size>4.2*tuMinBlock(n.cell)) return;
   const g=groups.get(cells[n.cell].o); if(!g||g.t!=='house') return;
   const ruine=g.cap!==n.cell&&tuHash(n.cell,91)<.09&&tuHash(n.seed,92)<.05;
   if(!ruine&&tuHash(n.seed,93)>=.12) return;
@@ -983,7 +998,7 @@ function quai(i){ if(QUAIS.has(i)) return QUAIS.get(i);
       const mole=(u,s)=>{ const w=16*m, len=130*m; return [...P(u-w/2,0),...P(u+w/2,0),...P(u+w/2+s*30*m,-len),...P(u-w/2+s*30*m,-len)]; };
       Q.jet=Q.jet.filter(j=>Math.hypot(j[0]-px,j[1]-py)>bw);
       Q.jet.push(mole(-bw/2-8*m,1),mole(bw/2+8*m,-1));
-      const [lx,ly]=P(0,bd*.5); Q.port={nom:'Port '+nomPropre(i*31+5),x:lx,y:ly}; } }
+      Q.canal=P(0,bd); const [lx,ly]=P(0,bd*.5); Q.port={nom:'Port '+nomPropre(i*31+5),x:lx,y:ly}; } }
   QUAIS.set(i,Q); return Q; }
 function paintQuais(c,cull,k,fade,out){
   const strip=new Path2D(), jet=new Path2D(), bas=new Path2D(); let any=false;
@@ -1028,9 +1043,10 @@ function tuIndexFond(){ if(TUIDX) return; const t0=performance.now(); tuIndex(tr
 function tuIndex(fond,t0){ if(TUIDX) return TUIDX; if(TUIDX_I===0){ TUIDX_OUT=[]; TUIDX_VU=new Set(); } const out=TUIDX_OUT, vu=TUIDX_VU;
   for(let i=TUIDX_I;i<cells.length;i++){ if(fond&&performance.now()-t0>25) return null; TUIDX_I=i+1; const g=groups.get(cells[i].o); if(!g||g.t!=='house') continue; const h=houses.get(g.key), r=tuRoot(i);
     const add=(nom,sub,x,y,seg)=>{ const key=nom+'|'+g.key; if(vu.has(key)) return; vu.add(key); out.push({k:'t',id:key,nom,sub,col:h.col||PARCH,x,y,seg,_n:norm(nom)}); };
-    for(const o of r.obs) if(o.kind!=='place'){ const [x,y]=tuCentroid(o.poly); add((o.kind==='forum'?'Forum ':'Palais ')+h.nom,o.kind==='forum'?'Forum':'Palais de la maison',x,y); }
+    if(r.canal){ add(r.canal.nom,'Canal · '+h.nom,(r.canal.x1+r.canal.x2)/2,(r.canal.y1+r.canal.y2)/2); (r.ponts||[]).forEach(b=>b.nom&&add(b.nom,'Pont · '+h.nom,b.x,b.y)); }
+    for(const o of r.obs) if(o.kind==='forum'||o.kind==='palais'){ const [x,y]=tuCentroid(o.poly); add((o.kind==='forum'?'Forum ':'Palais ')+h.nom,o.kind==='forum'?'Forum':'Palais de la maison',x,y); }
     if(r.rad) r.rad.forEach(q=>add(q.nom,(q.road?'Avenue':'Grande rue')+' · '+h.nom,(q.x1+q.x2)/2,(q.y1+q.y2)/2,[q.x1,q.y1,q.x2,q.y2]));
-    const go=n=>{ if(n.d>3) return; const k=tuSplit(n); if(n.rue&&n.seg) add(n.rue,'Rue · '+h.nom,(n.seg[0]+n.seg[2])/2,(n.seg[1]+n.seg[3])/2,n.seg); k.forEach(go); }; go(r);
+    const go=n=>{ if(n.d>3) return; const k=tuSplit(n); if(n.rue&&n.seg){ add(n.rue,'Rue · '+h.nom,(n.seg[0]+n.seg[2])/2,(n.seg[1]+n.seg[3])/2,n.seg); const cn=r.canal, X=cn&&segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],cn.x1,cn.y1,cn.x2,cn.y2); if(X) add(tuNomPont(n),'Pont · '+h.nom,X[0],X[1]); } k.forEach(go); }; go(r);
     const Q=quai(i); if(Q&&Q.port) add(Q.port.nom,'Port · '+h.nom,Q.port.x,Q.port.y); }
   TUIDX_I=0; return TUIDX=out; }
 let tuFlash=null;
@@ -1058,6 +1074,38 @@ function tuPose(x,y){ if(v.k<TU.KD) return {x,y}; const ci=cellAt(x,y); if(ci<0)
   return best; }
 
 setTimeout(()=>{ const q=document.getElementById('q'); if(q) q.addEventListener('focus',()=>tuIndexFond(),{once:true}); },0);
+setTimeout(()=>legend(),0);
+
+/* ---------- canaux et enceinte ancienne ---------- */
+const CANAL_W=34;
+function tuNomPont(n){ return 'Pont '+nomPropre((n.seed*7+11)>>>0); }                               // largeur d'un canal (m)
+function segInter(ax,ay,bx,by,cx,cy,dx,dy){ const rx=bx-ax, ry=by-ay, sx=dx-cx, sy=dy-cy, den=rx*sy-ry*sx; if(Math.abs(den)<1e-12) return null;
+  const t=((cx-ax)*sy-(cy-ay)*sx)/den, u=((cx-ax)*ry-(cy-ay)*rx)/den; if(t<0||t>1||u<0||u>1) return null; return [ax+rx*t,ay+ry*t]; }
+function tuQuad(x1,y1,x2,y2,w){ const L=Math.hypot(x2-x1,y2-y1)||1, nx=-(y2-y1)/L*w/2, ny=(x2-x1)/L*w/2; return [x1+nx,y1+ny,x2+nx,y2+ny,x2-nx,y2-ny,x1-nx,y1-ny]; }
+function tuCanalMur(i,r,ring,cx,cy){
+  const m=1/(KM*1000), g=groups.get(cells[i].o);
+  // canal : du fond du bassin vers le centre du quartier, sans toucher au forum
+  const Q=quai(i);
+  if(Q&&Q.canal&&tuHash(i,97)<.75){ const ax=Q.canal[0], ay=Q.canal[1], D=Math.hypot(cx-ax,cy-ay), L=D-1.1;
+    if(L>200*m){ const ux=(cx-ax)/D, uy=(cy-ay)/D, bx=ax+ux*L, by=ay+uy*L;
+      if(tuSegDans(ring,ax,ay,bx,by)){ const o={kind:'canal',x1:ax-ux*4*m,y1:ay-uy*4*m,x2:bx,y2:by,nom:'Canal '+nomPropre(i*17+3),poly:tuQuad(ax,ay,bx,by,(CANAL_W+12)*m)};
+        r.obs.push(o); r.canal=o; r.ponts=[];
+        // ponts des grandes rues et des avenues, nommés
+        (r.rad||[]).forEach((q,j)=>{ const X=segInter(q.x1,q.y1,q.x2,q.y2,o.x1,o.y1,o.x2,o.y2); if(X) r.ponts.push({x:X[0],y:X[1],ang:Math.atan2(q.y2-q.y1,q.x2-q.x1),w:q.road?AV_W[q.road]:34,nom:'Pont '+nomPropre(i*29+j*7+1)}); }); } } }
+  // enceinte ancienne : un arc de muraille brisée, avec des tours, dans quelques quartiers seulement
+  if(g&&g.t==='house'&&g.cap!==i&&tuHash(i,98)<.018){
+    const Rr=Math.sqrt(tuArea(ring))*.32, ox=cx+(tuHash(i,99)-.5)*Rr*.6, oy=cy+(tuHash(i,100)-.5)*Rr*.6, a0=tuHash(i,101)*6.283, span=1.8+tuHash(i,102)*1.6;
+    const N=Math.max(6,Math.round(Rr*span/(40*m))), P=[];
+    for(let j=0;j<=N;j++){ const a=a0+span*j/N; P.push([ox+Math.cos(a)*Rr,oy+Math.sin(a)*Rr]); }
+    let first=null;
+    for(let j=1;j<P.length;j++){ const [x1,y1]=P[j-1], [x2,y2]=P[j];
+      if(tuHash(i*53+j,103)<.22) continue;                                  // brèches
+      if(!tuInside(ring,x1,y1)||!tuInside(ring,x2,y2)) continue;
+      if(r.obs.some(o=>(o.kind==='forum'||o.kind==='palais'||o.kind==='canal')&&tuInside(o.poly,x1,y1))) continue;
+      const o={kind:'mur',poly:tuQuad(x1,y1,x2,y2,12*m)}; if(!first){ first=o; } r.obs.push(o);
+      if(j%4===0) r.obs.push({kind:'mur',poly:tuRect(x2,y2,13*m,13*m,Math.atan2(y2-y1,x2-x1))}); }
+    if(first){ const mid=P[Math.floor(P.length/2)]; first.nom=nomAncien(i*5+1)+' (enceinte)'; first.lx=mid[0]; first.ly=mid[1]; } }
+}
 
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
@@ -1671,7 +1719,7 @@ $('#mode').onchange=e=>{ mode=e.target.value; legend(); invalidate(); requestDra
 const tog=(id,fn)=>{ $(id).onclick=()=>{ $(id).classList.toggle('on'); fn($(id).classList.contains('on')); invalidate(); requestDraw(); }; };
 $('#tDist').onclick=()=>setDist(tool!=='dist');
 tog('#tRoads',on=>showRoads=on); $('#tRoads').classList.add('on');
-tog('#tNames',on=>showNames=on); tog('#tCells',on=>showCells=on); tog('#tCaps',on=>showCaps=on);
+tog('#tNames',on=>showNames=on); tog('#tMet',on=>{ showMetiers=on; legend(); }); tog('#tCells',on=>showCells=on); tog('#tCaps',on=>showCaps=on);
 $('#bUndo').onclick=undo; $('#bRedo').onclick=redo; updUndo();
 addEventListener('keydown',e=>{ if(mjOn&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ const k=e.key.toLowerCase(); if(k==='z'&&!e.shiftKey){e.preventDefault();undo();return;} if((k==='z'&&e.shiftKey)||k==='y'){e.preventDefault();redo();return;} }
   if(e.key==='Escape'){ if(tool==='dist') setDist(false); setTool('select'); sel.clear(); updSel(); requestDraw(); } });
