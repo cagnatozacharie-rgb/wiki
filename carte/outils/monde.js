@@ -5,7 +5,7 @@
    Les noms viennent du canon ; leur place sur ces terres est une proposition (rien au Registre). */
 let MONDE=null;
 // cadre du monde sans construire le monde (pour le dézoom minimal)
-function mondeBB(){ const A=archipel(), P=(x,y)=>[A.ox+x/KM, A.oy+y/KM], [x0,y0]=P(-6600,-6600), [x1,y1]=P(6650,6650); return [x0,y0,x1,y1]; }
+function mondeBB(){ const A=archipel(), P=(x,y)=>[A.ox+x/KM, A.oy+y/KM], [x0,y0]=P(MONDE_DATA.bb[0],MONDE_DATA.bb[1]), [x1,y1]=P(MONDE_DATA.bb[2],MONDE_DATA.bb[3]); return [x0,y0,x1,y1]; }
 const KW=0.272;                         // en dessous (échelle de 100 km et plus) : vue du monde, l'île n'est plus qu'une île
 function monde(){ if(MONDE) return MONDE;
   const A=archipel(), ox=A.ox, oy=A.oy, P=(x,y)=>[ox+x/KM, oy+y/KM], Dm=MONDE_DATA;
@@ -53,16 +53,15 @@ function monde(){ if(MONDE) return MONDE;
   const merv=m2.merv.map(([n,x,y,d])=>pt('merv',n,x,y,d)), ely=m2.ely.map(([n,x,y])=>pt('ely',n,x,y)),
     bast=m2.bast.map(([n,x,y])=>pt('bast',n,x,y)), ruinesA=m2.ruines.map(([x,y])=>pt('ruine','ruines arcaniques',x,y));
   // mers et détroits (noms proposés, sauf le détroit d'Eren)
-  const eren=villes.find(c=>c.nom==='Eren');
-  const mers=[['Haelyssar',0,1500,1],['Astréane',-2770,-1800,.8],['Caelmar',415,-3700,1],['Tarsys',-300,2500,.9],['Thaelmar',3500,2400,.9]].map(([n,x,y,s])=>{ const [X,Y]=P(x,y); return {type:'mer',nom:n,x:X,y:Y,s}; });
-  if(eren) mers.push({type:'mer',nom:'détroit d’Eren',x:eren.x+90/KM,y:eren.y-70/KM,s:.5,detroit:true});
+  const mers=(Dm.mers||[]).map(([n,x,y,s])=>{ const [X,Y]=P(x,y); return {type:'mer',nom:n,x:X,y:Y,s}; });
+  if(Dm.detroit){ const [X,Y]=P(Dm.detroit[1],Dm.detroit[2]); mers.push({type:'mer',nom:Dm.detroit[0],x:X,y:Y,s:.5,detroit:true}); }
   const noms=Dm.terres.map(([n,x,y])=>{ const [X,Y]=P(x,y); return {nom:n,x:X,y:Y}; });
   // routes de mer depuis le Grand Port, au travers des Voiles
   const gp=D.lieux.find(l=>/grand port/i.test(l.nom)), g0=gp?[gp.x,gp.y]:P(0,-120);
   const buts=[villes.find(c=>c.nom==='Velkar'),villes.find(c=>c.nom==='Edran'),villes.find(c=>c.nom==='Eren'),{x:selyar[0][0],y:selyar[0][1]}];
   const routes=buts.map((b,i)=>{ const mx=(g0[0]+b.x)/2, my=(g0[1]+b.y)/2, dx=b.x-g0[0], dy=b.y-g0[1], c=.1*(i%2?1:-1);
     const p=new Path2D(); p.moveTo(g0[0],g0[1]); p.quadraticCurveTo(mx-dy*c,my+dx*c,b.x,b.y); return p; });
-  const [x0,y0]=P(-6600,-6600), [x1,y1]=P(6650,6650);
+  const [x0,y0]=P(MONDE_DATA.bb[0],MONDE_DATA.bb[1]), [x1,y1]=P(MONDE_DATA.bb[2],MONDE_DATA.bb[3]);
   return MONDE={lod,get terres(){ return lod(3).rings.map(R=>({L:R.F,bb:R.bb})); },cites,routesT,merv,ely,bast,ruinesA,mers,nations,collines,monts,plateau,crêtes,fl,voiles,villes,selyar,volc,royaumes,noms,routes,bb:[x0,y0,x1,y1],ox,oy,P}; }
 /* côtes à dessiner pour la vue : niveau de détail selon le zoom ; au-delà d'un certain zoom,
    chaque contour est découpé au cadre de la vue (plus une marge), pour ne tracer que ce qui se voit */
@@ -72,8 +71,8 @@ function tracerVu(L,x0,y0,x1,y1){ const m=(x1-x0)*.05; x0-=m; y0-=m; x1+=m; y1+=
   for(let i=1;i<L.length;i++){ const a=L[i-1], b=L[i];
     if(Math.max(a[0],b[0])<x0||Math.min(a[0],b[0])>x1||Math.max(a[1],b[1])<y0||Math.min(a[1],b[1])>y1){ ouvert=false; continue; }
     if(!ouvert){ ctx.moveTo(a[0],a[1]); ouvert=true; } ctx.lineTo(b[0],b[1]); } }
-function mondeGeo(M,k,vx0,vy0,vx1,vy1){ const l=k<.06?0:k<.16?1:k<.45?2:3, L=M.lod(l);
-  if(k<.1) return {p:L.tout,vide:false};
+function mondeGeo(M,k,vx0,vy0,vx1,vy1){ const l=k<.03?0:k<.1?1:k<.35?2:3, L=M.lod(l);
+  if(k<.03) return {p:L.tout,vide:false};
   const key=[l,Math.round(vx0),Math.round(vy0),Math.round(vx1),Math.round(vy1)].join(); if(GEO_V&&GEO_V.key===key) return GEO_V;
   const m=140/k, x0=vx0-m, y0=vy0-m, x1=vx1+m, y1=vy1+m, p=new Path2D(); let n=0;
   for(const R of L.rings){ if(R.bb[2]<x0||R.bb[0]>x1||R.bb[3]<y0||R.bb[1]>y1) continue; let F=R.flat;
@@ -97,13 +96,13 @@ function paintMonde(){ if(v.k>=.6&&!enMonde()) return; const M=monde(), k=v.k, v
       ctx.save(); ctx.globalAlpha=a*r; ctx.translate(M.ox,M.oy); if(anim){ ctx.scale(s,s); ctx.rotate(.012*Math.sin(t*.2+j)); } ctx.drawImage(cv,-VI.H,-VI.H,2*VI.H,2*VI.H); ctx.restore(); });
     if(anim&&!VOILE_T) VOILE_T=setTimeout(()=>{ VOILE_T=0; if(v.k<KW) requestDraw(); },160); }
   const G=mondeGeo(M,k,vx0,vy0,vx1,vy1);
-  if(k<.5&&k>=.024){ ctx.setLineDash([6/k,6/k]); ctx.lineWidth=1.2/k; ctx.strokeStyle='rgba(74,90,96,.45)'; M.routes.forEach(p=>ctx.stroke(p)); ctx.setLineDash([]); }
+  if(k<.5&&k>=.012){ ctx.setLineDash([6/k,6/k]); ctx.lineWidth=1.2/k; ctx.strokeStyle='rgba(74,90,96,.45)'; M.routes.forEach(p=>ctx.stroke(p)); ctx.setLineDash([]); }
   if(G.vide){ ctx.restore(); return; }
   for(const [w,col] of [[60,'#d6dee0'],[16,'#e2e8e9']]){ ctx.lineWidth=Math.min(Math.max(w/KM,w/12/k),w*2/k); ctx.strokeStyle=col; ctx.stroke(G.p); }
   ctx.fillStyle='#e9e4d6'; ctx.fill(G.p,'evenodd');
   ctx.save(); ctx.clip(G.p,'evenodd');
   for(const N of M.nations){ ctx.globalAlpha=.2; ctx.fillStyle=N.teinte; ctx.fill(N.zone,'evenodd'); ctx.globalAlpha=.55; ctx.lineWidth=1.2/k; ctx.strokeStyle=N.teinte; ctx.stroke(N.zone); ctx.globalAlpha=1; }
-  const Z1=k>=.024, Z2=k>=.035;    // le plus large : territoires et capitales seulement
+  const Z1=k>=.014, Z2=k>=.022;    // le plus large : territoires et capitales seulement
   if(Z1){ ctx.fillStyle='rgba(176,150,112,.22)'; ctx.fill(M.collines,'evenodd');
   if(M.plateau){ ctx.fillStyle='rgba(176,106,84,.26)'; ctx.fill(M.plateau); }   // pierre rouge de Kharad
   ctx.fillStyle='rgba(140,112,86,.28)'; ctx.fill(M.monts,'evenodd');
@@ -138,9 +137,9 @@ function paintMondeNoms(){ const k=v.k; NAT_HIT=[];
   // l'île et son archipel, quand ils ne sont plus qu'une île
   if(k<KW){ const A=archipel(), sx=M.ox*k+v.x, sy=A.bb[3]*k+v.y+16; ctx.font=`700 ${Math.round(13+k*30)}px ${DISPLAY}`; txt('Les Arcanes',sx,sy,ctx.font,INK,4); }
   if(k<.6){ const R=M.P(0,-372), sx=R[0]*k+v.x, sy=R[1]*k+v.y; txt('Les Voiles',sx,sy,`italic 500 ${Math.round(12+k*8)}px ${SERIF}`,'rgba(86,96,140,.85)',3); }
-  if(k<.2&&k>=.024) for(const T of M.noms){ const fs=Math.round(Math.min(26,14+k*90)); caps(T.nom,T.x*k+v.x,T.y*k+v.y,fs,'rgba(58,53,46,.55)'); }
+  if(k<.2&&k>=.007) for(const T of M.noms){ const fs=Math.round(Math.min(26,13+k*120)); caps(T.nom,T.x*k+v.x,T.y*k+v.y,fs,'rgba(58,53,46,.55)'); }
   // mers et détroits
-  if(k>=.024) for(const S of M.mers){ if(S.detroit&&k<.045) continue; const fs=Math.round(Math.min(S.detroit?13:20,(S.detroit?10:12)+k*60*S.s));
+  if(k>=.01) for(const S of M.mers){ if(S.detroit&&k<.03) continue; const fs=Math.round(Math.min(S.detroit?13:20,(S.detroit?10:12)+k*90*S.s));
     txt(S.nom,S.x*k+v.x,S.y*k+v.y,`italic 500 ${fs}px ${SERIF}`,'rgba(70,104,120,.75)',3); }
   // nations d'aujourd'hui (Codex Arcana) : capitales (carré noir), noms, puis villes au zoom ; tout est cliquable
   const capXY=N=>{ const [cx,cy]=N.villes[0]; return [cx*k+v.x,cy*k+v.y]; };
@@ -150,17 +149,17 @@ function paintMondeNoms(){ const k=v.k; NAT_HIT=[];
       if(txt(N.nom,sx,ty,`600 ${fs}px ${SERIF}`,'#4a3f36',4)){ ctx.font=`600 ${fs}px ${SERIF}`; const w=ctx.measureText(N.nom).width; NAT_HIT.push([sx-w/2-4,ty-fs*.7,sx+w/2+4,ty+fs*.7,N]); break; } } }
   if(k<KW) for(const N of M.nations){ if(!N.villes.length) continue; const [sx,sy]=capXY(N);
     const c=N.cites.find(c=>c.cap); if(N.cap){ ctx.font=`italic 600 11.5px ${SERIF}`; const w=ctx.measureText(N.cap).width; let x=sx+w/2+12; if(!txt(N.cap,x,sy,ctx.font,INK,3.5)){ x=sx-w/2-12; if(!txt(N.cap,x,sy,ctx.font,INK,3.5)) x=null; } if(x!==null&&c) NAT_HIT.push([x-w/2,sy-8,x+w/2,sy+8,c]); } }
-  if(k<KW&&k>=.035) for(const c of M.cites){ if(c.cap) continue; const sx=c.x*k+v.x, sy=c.y*k+v.y; if(sx<-60||sy<-20||sx>W+60||sy>H+20) continue;
+  if(k<KW&&k>=.022) for(const c of M.cites){ if(c.cap) continue; const sx=c.x*k+v.x, sy=c.y*k+v.y; if(sx<-60||sy<-20||sx>W+60||sy>H+20) continue;
     ctx.beginPath(); ctx.arc(sx,sy,2.6,0,7); ctx.fillStyle=PARCH; ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle=INK; ctx.stroke(); NAT_HIT.push([sx-6,sy-6,sx+6,sy+6,c]);
-    if(k>=.055){ ctx.font=`500 11px ${SERIF}`; const w=ctx.measureText(c.nom).width; if(txt(c.nom,sx,sy-10,ctx.font,'#3f372f',3)) NAT_HIT.push([sx-w/2,sy-17,sx+w/2,sy-3,c]); } }
+    if(k>=.04){ ctx.font=`500 11px ${SERIF}`; const w=ctx.measureText(c.nom).width; if(txt(c.nom,sx,sy-10,ctx.font,'#3f372f',3)) NAT_HIT.push([sx-w/2,sy-17,sx+w/2,sy-3,c]); } }
   // merveilles, ruines élythéennes, ruines des Arcanes, bastions scellés
-  if(k<KW&&k>=.045) for(const o of [...M.merv,...M.ely,...M.bast,...M.ruinesA]){ const sx=o.x*k+v.x, sy=o.y*k+v.y; if(sx<-80||sy<-20||sx>W+80||sy>H+20) continue;
+  if(k<KW&&k>=.03) for(const o of [...M.merv,...M.ely,...M.bast,...M.ruinesA]){ const sx=o.x*k+v.x, sy=o.y*k+v.y; if(sx<-80||sy<-20||sx>W+80||sy>H+20) continue;
     const st=GLYPHES[o.type]; st.g(sx,sy); NAT_HIT.push([sx-7,sy-7,sx+7,sy+7,o]);
-    if(k>=.06){ const lab=o.type==='ely'?o.nom+' (élythéenne)':o.nom; ctx.font=`italic 500 11px ${SERIF}`; const w=ctx.measureText(lab).width; if(txt(lab,sx,sy+14,ctx.font,st.c,3)) NAT_HIT.push([sx-w/2,sy+7,sx+w/2,sy+21,o]); } }
+    if(k>=.045){ const lab=o.type==='ely'?o.nom+' (élythéenne)':o.nom; ctx.font=`italic 500 11px ${SERIF}`; const w=ctx.measureText(lab).width; if(txt(lab,sx,sy+14,ctx.font,st.c,3)) NAT_HIT.push([sx-w/2,sy+7,sx+w/2,sy+21,o]); } }
 
   // royaumes disparus : noms anciens, plus discrets, au zoom
-  if(k>=.045) for(const R of M.royaumes){ const fs=Math.round(Math.min(16,10+k*30)); txt(R.nom,R.x*k+v.x,R.y*k+v.y,`italic 400 ${fs}px ${SERIF}`,'rgba(120,100,85,.7)',3); }
-  if(k>=.035){ for(const q of M.selyar){ const sx=q[0]*k+v.x, sy=q[1]*k+v.y; ctx.beginPath(); ctx.arc(sx,sy,2.6,0,7); ctx.fillStyle=INK; ctx.fill(); }
+  if(k>=.03) for(const R of M.royaumes){ const fs=Math.round(Math.min(16,10+k*30)); txt(R.nom,R.x*k+v.x,R.y*k+v.y,`italic 400 ${fs}px ${SERIF}`,'rgba(120,100,85,.7)',3); }
+  if(k>=.022){ for(const q of M.selyar){ const sx=q[0]*k+v.x, sy=q[1]*k+v.y; ctx.beginPath(); ctx.arc(sx,sy,2.6,0,7); ctx.fillStyle=INK; ctx.fill(); }
     const s0=M.selyar[2]; txt('cités selyar',s0[0]*k+v.x+44,s0[1]*k+v.y,`italic 400 12px ${SERIF}`,'#5a4f43',3);
     for(const c of M.villes){ const sx=c.x*k+v.x, sy=c.y*k+v.y; if(sx<-80||sy<-30||sx>W+80||sy>H+30) continue;
       if(c.t==='ville'){ ctx.beginPath(); ctx.arc(sx,sy,3.4,0,7); ctx.fillStyle=PARCH; ctx.fill(); ctx.lineWidth=1.6; ctx.strokeStyle=INK; ctx.stroke(); txt(c.nom,sx,sy-11,`600 12px ${SERIF}`,INK,3.5); }
@@ -325,6 +324,6 @@ function mondeItems(){ const M=monde(), out=[], it=(nom,sub,col,o)=>out.push({k:
   M.merv.forEach(o=>it(o.nom,'Merveille',GLYPHES.merv.c,o)); M.ely.forEach(o=>it(o.nom,'Ruines élythéennes',GLYPHES.ely.c,o));
   M.bast.forEach(o=>it(o.nom,'Bastion scellé des Arcanes',GLYPHES.bast.c,o)); M.mers.forEach(o=>it(o.nom.replace(/^./,ch=>ch.toUpperCase()),o.detroit?'Détroit':'Mer',GLYPHES.ely.c,o));
   return out; }
-function mondeAller(o){ const kk=o.type==='nation'?.05:o.type==='ville'?(o.cap?.9:1.3):o.type==='mer'?.035:.08;
+function mondeAller(o){ const kk=o.type==='nation'?.025:o.type==='ville'?(o.cap?.9:1.3):o.type==='mer'?.015:.06;
   const x=o.type==='nation'&&o.cites.length?o.cites.find(c=>c.cap)||o:o; tuVoir(x.x,x.y,kk);
   if(o.type!=='mer') showNation(o); }
