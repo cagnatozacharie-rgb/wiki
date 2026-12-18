@@ -503,7 +503,7 @@ function buildVC(){
   paintIslets(c,1/v.k); paintLand(c,2.4/v.k,3/v.k,.8/v.k,showCells,[x0,y0,x0+cw/v.k,y0+ch/v.k]); paintRelief(c,1/v.k); const od=paintDetail(c,[x0,y0,x0+cw/v.k,y0+ch/v.k],v.k); if(showRoads&&!paintAvenues(c,v.k)) paintRoads(c,1/v.k,true); od.after(c);
   vc={cv:cvs,k:v.k,x0,y0,w:cw,h:ch};
 }
-function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); ROADINFO=null; ROADPOLY=null; }
+function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); ROADINFO=null; ROADPOLY=null; TUIDX=null; TUIDX_I=0; QUAIS.clear(); }
 
 /* ---------- tissu urbain généré au zoom ----------
    Chaque cellule est découpée à la volée en quartiers, îlots, lots, bâtiments.
@@ -650,6 +650,9 @@ function tuSplit(n){
     if(ch.kind) continue; const q=tuHash(ch.seed,k2);
     if(ch.size<1.3&&ch.size>.45){ if(q<.014) ch.kind='place'; else if(q<.03) ch.kind='jardin'; }
   }
+  // quartiers par métier et ruines : une grappe de 3 à 10 îlots voisins (hérité par tout le sous-arbre)
+  if(n.met){ a.met=b.met=n.met; }
+  else if(!isLot&&n.size<=4.5){ const pc=n.size>3?99:Math.min(tuCompte(a,0),11)+Math.min(tuCompte(b,0),11); if(pc>10){ tuMetier(a); tuMetier(b); } }
   if(n.exts&&n.exts.length){ if(n.size<1.0){ n.kids=[]; n.kind='ext'; n.ext=n.exts[0]; return n.kids; }
     const half=Math.ceil(n.exts.length/2); a.exts=n.exts.slice(0,half); b.exts=n.exts.slice(half); if(!a.exts.length) a.exts=null; if(!b.exts.length) b.exts=null; }
   n.kids=[a,b]; return n.kids;
@@ -664,16 +667,23 @@ function paintDetail(c,cull,k){
   const showBuilt=k>=9, showLots=k>=34;
   const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
   const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
-  const bati=(n,inset)=>{ if(!tuOnRoad(n)) tuPolyPath(built,n.poly,inset); };
+  const MP={}, ruines=new Path2D(), pierres=[];
+  const bati=(n,inset)=>{ if(tuOnRoad(n)) return;
+    if(n.met){ const t=n.met.t;
+      if(t==='ruines'){ tuPolyPath(ruines,n.poly,.82); for(let j=0;j<4;j++){ const [cx,cy]=tuCentroid(n.poly); pierres.push(cx+(tuHash(n.seed,60+j)-.5)*n.size*.6, cy+(tuHash(n.seed,70+j)-.5)*n.size*.6); } return; }
+      if(t==='vergers'){ tuPolyPath(gardens,n.poly,.9); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<6;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.6, cy+(tuHash(n.seed,j+20)-.5)*n.size*.6); } return; }
+      tuPolyPath(MP[t]||(MP[t]=new Path2D()),n.poly,inset); if(n.kind!=='ilot'&&n.kind!=='lot') return; }
+    tuPolyPath(built,n.poly,inset); };
   function walk(n){
     if(!vis(n)) return;
+    if(n.met&&n.met.root===n&&k>=TU.KD){ const [mx,my]=tuCentroid(n.poly); out.poi.push({x:mx,y:my,nom:n.met.nom,rang:3,t:n.met.t}); }
     if(n.kind==='place'){ if(n.size*k>6) tuPolyPath(places,n.poly,.86); return; }
     if(n.kind==='jardin'){ if(n.size*k>6&&!tuOnRoad(n)){ tuPolyPath(gardens,n.poly,.88); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<9;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.7, cy+(tuHash(n.seed,j+20)-.5)*n.size*.7); } } return; }
     if(n.kind==='forum'){ forums.push(n); const [fx,fy]=tuCentroid(n.poly); out.poi.push({x:fx,y:fy,nom:'Forum '+n.house.nom,rang:0}); return; }
     if(n.kind==='palais'){ if(showBuilt) tuPolyPath(palais,n.poly,.78); const [px,py]=tuCentroid(n.poly); out.poi.push({x:px,y:py,nom:'Palais '+n.house.nom,rang:1}); return; }
     if(n.kind==='ext'){ if(tuOnRoad(n)) return; if(showBuilt) tuPolyPath(exts,n.poly,.72); const [cx,cy]=tuCentroid(n.poly); out.poi.push({x:cx,y:cy,nom:n.ext,rang:2}); return; }
     if(n.size<TH){ // trop petit pour être ouvert : son bâti en bloc
-      if(showBuilt&&(n.kind==='ilot'||n.kind==='lot')) bati(n,n.kind==='ilot'?.9:0);
+      if(showBuilt&&(n.kind==='ilot'||n.kind==='lot'||(n.met&&!n.kind))) bati(n,n.kind==='lot'?0:.9);
       return; }
     if(n.d===0){ // grandes rues rayonnantes, forum, palais, place du centre
       if(n.rad) for(const q of n.rad){ const P=ST[34]||(ST[34]=new Path2D()); P.moveTo(q.x1,q.y1); P.lineTo(q.x2,q.y2); out.rues.push({x1:q.x1,y1:q.y1,x2:q.x2,y2:q.y2,nom:q.nom,d:q.road?-1:0}); }
@@ -683,12 +693,14 @@ function paintDetail(c,cull,k){
         else if(k>5) tuPolyPath(cplaces,o.poly,1); } }
     const kids=tuSplit(n);
     if(!kids.length){ // feuille
-      if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ tuPolyPath(built,n.poly,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.6) tuPolyPath(court,n.poly,.42); }
+      if(n.met&&(n.met.t==='ruines'||n.met.t==='vergers')){ if(showBuilt&&n.kind==='ilot') bati(n,.9); return; }
+      if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ bati(n,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.6) tuPolyPath(court,n.poly,.42); }
       return; }
     if(n.seg){ const lot=n.kind==='lot'||n.kind==='ilot';
-      if(lot){ if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
+      if(lot){ if(n.met&&(n.met.t==='ruines'||n.met.t==='vergers')){} else if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
       else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
     if(n.kind==='ilot'&&showBuilt) bati(n,.9);
+    if(n.kind==='ilot'&&n.met&&(n.met.t==='ruines'||n.met.t==='vergers')) return;
     for(const ch of kids) walk(ch);
   }
   const P0=new Path2D(); let any=false;
@@ -702,6 +714,8 @@ function paintDetail(c,cull,k){
   if(k>=10){ c.fillStyle=`rgba(244,240,232,${Math.min(.42,(k-10)/30)})`; c.fill(P0); } // au plus près, la couleur de la maison s'adoucit
   c.fillStyle=`rgba(70,60,48,${.16*fade})`; c.fill(built,'evenodd');
   c.fillStyle=`rgba(70,60,48,${.13*fade})`; c.fill(built);
+  for(const t in MP){ c.fillStyle=METIERS[t].col.replace("A",String(.32*fade)); c.fill(MP[t]); }
+  if(k>=4) paintQuais(c,cull,k,fade,out);
   if(showLots){ c.fillStyle='rgba(251,250,248,.55)'; c.fill(court); c.lineWidth=1/k; c.strokeStyle='rgba(60,50,40,.5)'; c.stroke(lots); }
   const ws=Object.keys(ST).map(Number).sort((a,b)=>b-a);
   for(const w of ws){ const px=w*TU.M*k; if(px<.35) continue; c.lineWidth=Math.max(w*TU.M,.7/k); c.globalAlpha=fade*Math.min(1,px/1.2+.25); c.strokeStyle='#f7f4ee'; c.stroke(ST[w]); }
@@ -710,6 +724,8 @@ function paintDetail(c,cull,k){
   c.fillStyle='#c9d4b4'; c.fill(gardens);
   c.fillStyle='#93a77e'; const tr=Math.max(6*TU.M,1.1/k); for(let j=0;j<trees.length;j+=2){ c.beginPath(); c.arc(trees[j],trees[j+1],tr,0,7); c.fill(); }
   c.fillStyle='rgba(58,53,46,.62)'; c.fill(exts);
+  if(showBuilt){ c.fillStyle='rgba(190,180,160,.35)'; c.fill(ruines); c.setLineDash([5/k,3.5/k]); c.lineWidth=Math.max(1.1/k,6*TU.M); c.strokeStyle='rgba(95,86,74,.75)'; c.stroke(ruines); c.setLineDash([]);
+    c.fillStyle='rgba(95,86,74,.7)'; const pr=Math.max(5*TU.M,.9/k); for(let j=0;j<pierres.length;j+=2) c.fillRect(pierres[j]-pr,pierres[j+1]-pr,pr*2,pr*2); }
   c.restore();
   // forum, palais et places du centre : posés après les avenues, qui s'arrêtent à leur bord
   out.after=c=>{ c.save(); c.globalAlpha=fade; c.lineJoin='round';
@@ -775,7 +791,10 @@ function drawPoi(){
   const seen=new Set(), list=[], rues=[];
   for(const t of tileVis){ for(const p of t.poi){ const k=p.nom+p.x; if(!seen.has(k)){ seen.add(k); list.push(p); } } for(const r of t.rues){ const k=r.nom+r.x1; if(!seen.has(k)){ seen.add(k); rues.push(r); } } }
   list.sort((a,b)=>a.rang-b.rang);
-  for(const p of list){ if(v.k<9) break; if(p.rang===2&&v.k<22) continue; if(p.rang===1&&v.k<14) continue;
+  for(const p of list){ if(v.k<9) break; if(p.rang===2&&v.k<22) continue; if(p.rang===1&&v.k<14) continue; if(p.rang===3&&v.k<40) continue; if(p.rang===4&&v.k<7) continue;
+    if(p.rang>=3){ const sx=p.x*v.k+v.x, sy=p.y*v.k+v.y; if(sx<-60||sy<-20||sx>W+60||sy>H+20) continue; const fs=p.rang===4?12:11;
+      ctx.font=`${p.t==='ruines'?'italic 400':'500'} ${fs}px ${SERIF}`; const tw=ctx.measureText(p.nom).width; if(!occFree(sx,sy,tw/2+3,fs*.7)) continue; occMark(sx,sy,tw/2+3,fs*.7);
+      ctx.lineWidth=3.5; ctx.strokeStyle='rgba(251,250,248,.9)'; ctx.strokeText(p.nom,sx,sy); ctx.fillStyle=p.t==='ruines'?'#6b6255':p.rang===4?'#3f5866':'#5a4436'; ctx.fillText(p.nom,sx,sy); continue; }
     const sx=p.x*v.k+v.x, sy=p.y*v.k+v.y; if(sx<-50||sy<-20||sx>W+50||sy>H+20) continue;
     const fs=p.rang===2?11:p.rang===1?12:13; ctx.font=`${p.rang===2?'italic 400':'600'} ${fs}px ${SERIF}`;
     const tw=ctx.measureText(p.nom).width; if(!occFree(sx,sy,tw/2+3,fs*.7)) continue; occMark(sx,sy,tw/2+3,fs*.7);
@@ -813,14 +832,15 @@ function tuAt(ci,x,y){
 function showIlot(ci,x,y){
   const r=tuAt(ci,x,y); if(!r) return false;
   const h=houses.get(cells[ci].o), n=r.n;
-  const quoi={place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':'Îlot');
+  const met=n.met, quoi={place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':met?(met.t==='ruines'?'Ruines':met.t==='vergers'?'Vergers':'Îlot · '+METIERS[met.t].mot):'Îlot');
   const m2=Math.round(n.size*n.size*KM*KM*1e6/100)*100;
   selected=h.id;
   openSide(quoi,[h.nom,'Niveau '+h.niv].concat(regionOf.has(h.id)?[regionOf.get(h.id)]:[]),
-    `<dl><dt>Quartier</dt><dd>Maison <a href="#" class="hl" data-k="${esc(h.id)}">${esc(h.nom)}</a>${h.sz&&houses.has(h.sz)?` (vassale de ${esc(houses.get(h.sz).nom)})`:''}</dd>`+
+    `<dl>${met?`<dt>Lieu-dit</dt><dd>${esc(met.nom)}</dd>`:''}<dt>Quartier</dt><dd>Maison <a href="#" class="hl" data-k="${esc(h.id)}">${esc(h.nom)}</a>${h.sz&&houses.has(h.sz)?` (vassale de ${esc(houses.get(h.sz).nom)})`:''}</dd>`+
     `${r.rue?`<dt>Rue</dt><dd>${esc(r.rue)}${r.rueM>40?` <small>(à ${r.rueM<1000?Math.round(r.rueM/10)*10+' m':(r.rueM/1000).toFixed(1)+' km'})</small>`:''}</dd>`:''}<dt>Surface</dt><dd>${m2<10000?m2+' m²':(m2/10000).toFixed(1)+' ha'}</dd></dl>`+
-    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button></div>`);
-  wireLinks();
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button><button class="btn sm" id="itLien">Copier le lien</button></div>`);
+  wireLinks(); tuSel={x,y};
+  $('#itLien').onclick=e=>tuCopier('ilot='+f2(x)+','+f2(y),e.currentTarget);
   $('#itFrom').onclick=()=>{ setDist(true); distClick(ci,x,y); };
   $('#itTo').onclick=()=>{ const keep={ci,x,y}; setDist(true); distTarget=keep; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; };
   requestDraw(); return true;
@@ -904,6 +924,140 @@ function tuTrajet(A,B){
   return {pts:[[A.x,A.y],...pts,[B.x,B.y]], km:(len+ext)*KM, rk:road*KM};
 }
 
+/* ---------- quartiers par métier et ruines ----------
+   Une grappe = un nœud de l'arbre qui contient de 3 à 10 îlots : ses îlots sont donc voisins.
+   Le métier dépend un peu du domaine de la maison ; les entrepôts préfèrent la côte. */
+const METIERS={
+  halles:{mot:'Halles',col:'rgba(176,112,74,A)'}, ateliers:{mot:'Ateliers',col:'rgba(104,78,62,A)'},
+  entrepots:{mot:'Entrepôts',col:'rgba(84,106,126,A)'}, casernes:{mot:'Casernes',col:'rgba(128,58,52,A)'},
+  scriptoria:{mot:'Scriptoria',col:'rgba(98,86,140,A)'}, vergers:{mot:'Vergers',col:''}, ruines:{mot:'',col:''}};
+const MET_DOM={Aegis:{casernes:3},Thyraios:{ateliers:3,casernes:1},Tempus:{scriptoria:3},Morphos:{vergers:3},Arcana:{scriptoria:2,halles:1}};
+function tuCompte(n,acc){
+  if(acc>10) return acc;
+  if(n.kind==='ilot'||(!n.kind&&n.size<0.63)) return acc+1;
+  if(n.kind) return acc;
+  for(const ch of tuSplit(n)){ acc=tuCompte(ch,acc); if(acc>10) break; }
+  return acc;
+}
+function tuPose_met(n,m){ n.met=m; if(n.kids) n.kids.forEach(k=>tuPose_met(k,m)); }
+const ANC_A=['Ar','Tar','Vael','Rhae','Thae','Syl','Cael','Hael'], ANC_M=['','','a','o','e'], ANC_C=['ys','ar','ion','ael','ûn','dûn','ûr','zôn'];
+function nomAncien(seed){ const r=k=>tuHash(seed,80+k), p=(a,k)=>a[Math.floor(r(k)*a.length)];
+  const c=p(ANC_A,2); return p(ANC_A,0)+(r(5)<.5?c.toLowerCase():'')+p(ANC_M,3)+p(ANC_C,4); }
+function tuMetier(n){   // appelé seulement si le parent a plus de 10 îlots : la plus grande grappe possible
+  if(n.met||n.kind||n.exts||n.d<2||n.size>2.6) return;
+  const g=groups.get(cells[n.cell].o); if(!g||g.t!=='house') return;
+  const ruine=g.cap!==n.cell&&tuHash(n.cell,91)<.09&&tuHash(n.seed,92)<.05;
+  if(!ruine&&tuHash(n.seed,93)>=.12) return;
+  const c=tuCompte(n,0); if(c<3||c>10) return;
+  let t='ruines', nom;
+  if(!ruine){ const h=houses.get(g.key), w={halles:2,ateliers:2,entrepots:1,casernes:1,scriptoria:1,vergers:1}, bonus=MET_DOM[h&&h.dom]||{};
+    for(const x in bonus) w[x]+=bonus[x]; if(quai(n.cell)) w.entrepots+=3;
+    let tot=0; for(const x in w) tot+=w[x]; let q=tuHash(n.seed,94)*tot; for(const x in w){ q-=w[x]; if(q<0){ t=x; break; } }
+    nom=METIERS[t].mot+' '+nomPropre((n.seed*13+7)>>>0); }
+  else nom=nomAncien(n.cell*7+3)+' (ruines)';     // un même site ancien par quartier
+  tuPose_met(n,{t,nom,root:n});
+}
+
+/* ---------- quais, jetées et bassins sur la côte ---------- */
+let COTE=null; const QUAIS=new Map();
+function cote(){ if(COTE) return COTE; const cnt=new Map(), E=[];
+  const K=(a,b,c,d)=>(a<c||(a===c&&b<d))?a+','+b+','+c+','+d:c+','+d+','+a+','+b;
+  for(let i=0;i<cells.length;i++){ const r=tuRing(i), e=[]; for(let j=0;j<r.length;j+=2){ const k2=(j+2)%r.length, key=K(r[j],r[j+1],r[k2],r[k2+1]); cnt.set(key,(cnt.get(key)||0)+1); e.push([r[j],r[j+1],r[k2],r[k2+1],key]); } E.push(e); }
+  COTE=E.map(e=>e.filter(q=>cnt.get(q[4])===1)); return COTE; }
+function quai(i){ if(QUAIS.has(i)) return QUAIS.get(i);
+  const E=cote()[i]; let Q=null;
+  const g=groups.get(cells[i].o);
+  if(E.length&&g&&g.t==='house'){ const cx=cells[i].cx, cy=cells[i].cy, m=1/(KM*1000); Q={edges:E,jet:[],bassin:null,port:null};
+    let best=null, bl=0;
+    for(const [x1,y1,x2,y2] of E){ const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy); if(!L) continue; const ux=dx/L, uy=dy/L; let nx=-uy, ny=ux;
+      if((x1+x2)/2*nx+(y1+y2)/2*ny<cx*nx+cy*ny){ nx=-nx; ny=-ny; }   // normale vers la mer
+      const e={x1,y1,ux,uy,nx,ny,L}; if(L>bl){ bl=L; best=e; }
+      const nj=Math.floor(L/(170*m));
+      for(let j=0;j<nj;j++){ const s=tuHash(i*131+j,Math.round(x1*7)&1023); if(s>.42) continue;
+        const t=(j+.5)/nj*L, len=(55+tuHash(i*131+j,5)*95)*m, w=13*m, px=x1+ux*t, py=y1+uy*t;
+        Q.jet.push([px-ux*w/2,py-uy*w/2, px+ux*w/2,py+uy*w/2, px+ux*w/2+nx*len,py+uy*w/2+ny*len, px-ux*w/2+nx*len,py-uy*w/2+ny*len]); } }
+    if(best&&bl>260*m&&(g.cap===i||tuHash(i,95)<.3)){ const e=best, t=e.L/2, bw=Math.min(190*m,e.L*.45), bd=110*m, px=e.x1+e.ux*t, py=e.y1+e.uy*t;
+      const P=(u,n)=>[px+e.ux*u-e.nx*n, py+e.uy*u-e.ny*n];
+      Q.bassin=[...P(-bw/2,-2*m),...P(bw/2,-2*m),...P(bw/2,bd),...P(-bw/2,bd)];
+      const mole=(u,s)=>{ const w=16*m, len=130*m; return [...P(u-w/2,0),...P(u+w/2,0),...P(u+w/2+s*30*m,-len),...P(u-w/2+s*30*m,-len)]; };
+      Q.jet=Q.jet.filter(j=>Math.hypot(j[0]-px,j[1]-py)>bw);
+      Q.jet.push(mole(-bw/2-8*m,1),mole(bw/2+8*m,-1));
+      const [lx,ly]=P(0,bd*.5); Q.port={nom:'Port '+nomPropre(i*31+5),x:lx,y:ly}; } }
+  QUAIS.set(i,Q); return Q; }
+function paintQuais(c,cull,k,fade,out){
+  const strip=new Path2D(), jet=new Path2D(), bas=new Path2D(); let any=false;
+  for(let i=0;i<cells.length;i++){ const b=cells[i].bb; if(b[2]<cull[0]||b[0]>cull[2]||b[3]<cull[1]||b[1]>cull[3]) continue;
+    const Q=quai(i); if(!Q) continue; any=true;
+    for(const [x1,y1,x2,y2] of Q.edges){ strip.moveTo(x1,y1); strip.lineTo(x2,y2); }
+    if(k>=7) for(const p of Q.jet) tuPolyPath(jet,p,0);
+    if(Q.bassin&&k>=7){ tuPolyPath(bas,Q.bassin,0); if(out) out.poi.push({x:Q.port.x,y:Q.port.y,nom:Q.port.nom,rang:4,t:'port'}); } }
+  if(!any) return;
+  c.save(); c.globalAlpha=fade; c.lineJoin='round'; c.lineCap='round';
+  const w=Math.max(22*TU.M,1.4/k);
+  c.lineWidth=w+1.6/k; c.strokeStyle='rgba(111,104,93,.6)'; c.stroke(strip); c.lineWidth=w; c.strokeStyle='#ece5d6'; c.stroke(strip);
+  c.fillStyle=SEA; c.fill(bas); c.lineWidth=Math.max(8*TU.M,1/k); c.strokeStyle='#d9d0bd'; c.stroke(bas);
+  c.fillStyle='#ece5d6'; c.fill(jet); c.lineWidth=.9/k; c.strokeStyle='rgba(111,104,93,.75)'; c.stroke(jet);
+  c.restore(); }
+
+/* ---------- liens partageables ---------- */
+function tuVoir(x,y,k){ const sideW=$('#side').classList.contains('on')?370:0; v={k,x:(W-sideW)/2-x*k,y:H/2+25-y*k}; requestDraw(); }
+function tuCopier(h,btn){ const u=location.href.split('#')[0]+'#'+h;
+  try{ history.replaceState(null,'','#'+h); }catch(e){}
+  const ok=()=>{ btn.textContent='Lien copié'; setTimeout(()=>btn.textContent='Copier le lien',1800); };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,()=>{ btn.textContent='Lien dans la barre d’adresse'; });
+  else btn.textContent='Lien dans la barre d’adresse'; }
+const f2=x=>(+x).toFixed(2);
+function tuBoutonLien(){ if(dPts.length<2) return; const A=dPts[0], B=dPts[1];
+  const d=$('#dist'), b=document.createElement('button'); b.className='btn sm'; b.style.marginTop='8px'; b.textContent='Copier le lien'; d.appendChild(b);
+  b.onclick=()=>tuCopier('trajet='+[A.x,A.y,B.x,B.y].map(f2).join(','),b); }
+function ouvrirLien(h){
+  let m=/^ilot=(-?[\d.]+),(-?[\d.]+)$/.exec(h);
+  if(m){ const x=+m[1], y=+m[2], ci=cellAt(x,y); if(ci<0) return false; tuVoir(x,y,40); if(showIlot(ci,x,y)) tuVoir(x,y,40); return true; }
+  m=/^trajet=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/.exec(h);
+  if(m){ const [x1,y1,x2,y2]=m.slice(1).map(Number), a=cellAt(x1,y1), b=cellAt(x2,y2); if(a<0||b<0) return false;
+    const d=Math.hypot(x2-x1,y2-y1), k=Math.max(TU.KD*1.3,Math.min(60,(Math.min(W,H)-200)/Math.max(d,.01)));
+    $('#side').classList.remove('on'); tuVoir((x1+x2)/2,(y1+y2)/2,k); setDist(true); distClick(a,x1,y1); distClick(b,x2,y2); return true; }
+  return false; }
+addEventListener('hashchange',()=>{ const h=decodeURIComponent((location.hash||'').slice(1)); if(h) ouvrirLien(h); });
+
+/* ---------- recherche : rues, avenues, forums, palais, ports ---------- */
+let TUIDX=null, TUIDX_I=0, TUIDX_OUT=[], TUIDX_VU=new Set();
+/* l'index se prépare par morceaux dès que le champ de recherche prend le focus */
+function tuIndexFond(){ if(TUIDX) return; const t0=performance.now(); tuIndex(true,t0); if(!TUIDX) setTimeout(tuIndexFond,30); }
+function tuIndex(fond,t0){ if(TUIDX) return TUIDX; if(TUIDX_I===0){ TUIDX_OUT=[]; TUIDX_VU=new Set(); } const out=TUIDX_OUT, vu=TUIDX_VU;
+  for(let i=TUIDX_I;i<cells.length;i++){ if(fond&&performance.now()-t0>25) return null; TUIDX_I=i+1; const g=groups.get(cells[i].o); if(!g||g.t!=='house') continue; const h=houses.get(g.key), r=tuRoot(i);
+    const add=(nom,sub,x,y,seg)=>{ const key=nom+'|'+g.key; if(vu.has(key)) return; vu.add(key); out.push({k:'t',id:key,nom,sub,col:h.col||PARCH,x,y,seg,_n:norm(nom)}); };
+    for(const o of r.obs) if(o.kind!=='place'){ const [x,y]=tuCentroid(o.poly); add((o.kind==='forum'?'Forum ':'Palais ')+h.nom,o.kind==='forum'?'Forum':'Palais de la maison',x,y); }
+    if(r.rad) r.rad.forEach(q=>add(q.nom,(q.road?'Avenue':'Grande rue')+' · '+h.nom,(q.x1+q.x2)/2,(q.y1+q.y2)/2,[q.x1,q.y1,q.x2,q.y2]));
+    const go=n=>{ if(n.d>3) return; const k=tuSplit(n); if(n.rue&&n.seg) add(n.rue,'Rue · '+h.nom,(n.seg[0]+n.seg[2])/2,(n.seg[1]+n.seg[3])/2,n.seg); k.forEach(go); }; go(r);
+    const Q=quai(i); if(Q&&Q.port) add(Q.port.nom,'Port · '+h.nom,Q.port.x,Q.port.y); }
+  TUIDX_I=0; return TUIDX=out; }
+let tuFlash=null;
+function tuAller(x){ const L=x.seg?Math.hypot(x.seg[2]-x.seg[0],x.seg[3]-x.seg[1]):0, k=x.seg?Math.max(20,Math.min(60,Math.min(W,H)*.6/Math.max(L,.01))):40;
+  tuVoir(x.x,x.y,k); if(x.seg){ tuFlash={s:x.seg,t:performance.now()}; (function f(){ requestDraw(); if(tuFlash&&performance.now()-tuFlash.t<2600) requestAnimationFrame(f); else { tuFlash=null; requestDraw(); } })(); }
+  else { tuFlash={p:[x.x,x.y],t:performance.now()}; (function f(){ requestDraw(); if(tuFlash&&performance.now()-tuFlash.t<2600) requestAnimationFrame(f); else { tuFlash=null; requestDraw(); } })(); } }
+let tuSel=null;                              // îlot ouvert dans le panneau
+function drawFlash(){
+  if(tuSel&&$('#side').classList.contains('on')&&v.k>=TU.KD){ const sx=tuSel.x*v.k+v.x, sy=tuSel.y*v.k+v.y; ctx.beginPath(); ctx.arc(sx,sy,6,0,7); ctx.fillStyle=ACC; ctx.fill(); ctx.lineWidth=2.4; ctx.strokeStyle='#fff'; ctx.stroke(); }
+  if(!tuFlash) return; const a=1-Math.min(1,(performance.now()-tuFlash.t)/2600); ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=ACC; ctx.lineCap='round';
+  if(tuFlash.s){ const s=tuFlash.s; ctx.lineWidth=7; ctx.globalAlpha=a*.55; ctx.beginPath(); ctx.moveTo(s[0]*v.k+v.x,s[1]*v.k+v.y); ctx.lineTo(s[2]*v.k+v.x,s[3]*v.k+v.y); ctx.stroke(); }
+  else { const sx=tuFlash.p[0]*v.k+v.x, sy=tuFlash.p[1]*v.k+v.y; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(sx,sy,14+20*(1-a),0,7); ctx.stroke(); }
+  ctx.restore(); }
+
+/* ---------- pion et pins à l'échelle de la rue ---------- */
+function tuRueProche(ci,x,y){ const r=tuRoot(ci); let rue=null, bd=1e18;
+  if(r.rad) for(const q of r.rad){ const d=segDist2(x,y,q.x1,q.y1,q.x2,q.y2); if(d<bd){ bd=d; rue=q.nom; } }
+  const go=n=>{ if(n.d>3) return; const k=tuSplit(n); if(n.seg&&n.rue){ const d=segDist2(x,y,n.seg[0],n.seg[1],n.seg[2],n.seg[3]); if(d<bd){ bd=d; rue=n.rue; } } k.forEach(go); }; go(r);
+  return rue?{rue,m:Math.sqrt(bd)*KM*1000}:null; }
+function tuAdresse(x,y){ const ci=cellAt(x,y); if(ci<0) return ''; const g=groups.get(cells[ci].o); if(!g) return '';
+  if(g.t!=='house') return g.name; const r=tuRueProche(ci,x,y); return (r?r.rue+', ':'')+'quartier '+houses.get(g.key).nom; }
+/* au zoom du tissu, le pion se pose dans la rue la plus proche (pas dans un bâtiment) */
+function tuPose(x,y){ if(v.k<TU.KD) return {x,y}; const ci=cellAt(x,y); if(ci<0) return {x,y}; const g=groups.get(cells[ci].o); if(!g||g.t!=='house') return {x,y};
+  let best={x,y}, bd=1e18; for(const q of tuReseau(ci,7)){ const dx=q[2]-q[0],dy=q[3]-q[1],l=dx*dx+dy*dy; let t=l?((x-q[0])*dx+(y-q[1])*dy)/l:0; t=Math.max(0,Math.min(1,t)); const px=q[0]+dx*t,py=q[1]+dy*t,d=(px-x)**2+(py-y)**2; if(d<bd){ bd=d; best={x:px,y:py}; } }
+  return best; }
+
+setTimeout(()=>{ const q=document.getElementById('q'); if(q) q.addEventListener('focus',()=>tuIndexFond(),{once:true}); },0);
+
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
 let hover=null, selected=null, sel=new Set(), pion=null, pins=[], pinSeq=1, pendingPin=null;
@@ -972,7 +1126,7 @@ function draw(){
     ctx.font=`700 ${fs}px ${DISPLAY}`; const tw=ctx.measureText(l.nom).width, ly=sy+r*.45+fs*.8;
     if(tier===0||(v.k>=1.3&&occFree(sx,ly,tw/2+2,fs*.6))){ ctx.lineWidth=4; ctx.strokeStyle='rgba(251,250,248,.92)'; ctx.strokeText(l.nom,sx,ly); ctx.fillStyle=INK; ctx.fillText(l.nom,sx,ly); occMark(sx,ly,tw/2+2,fs*.6); }
   }
-  drawPoi();
+  drawPoi(); drawFlash();
   // 3. capitales hiérarchisées
   if(showCaps){
     for(const g of houseOrder){ const gg=groups.get(g); if(!gg) continue; const h=houses.get(g), niv=h.niv;
@@ -1241,6 +1395,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const axis=(label,val,txt)=>`<div class="axis"><div class="t"><span>${label}</span><span>${val}/100</span></div><div class="bar2"><i style="width:${val}%"></i></div><div style="font-size:13px">${esc(txt)}</div></div>`;
 function bordBtn(key){ return mjOn?`<div style="margin:0 0 12px"><button class="btn sm on" onclick="window.__bord('${key}')">Modifier les frontières</button></div>`:''; }
 function openSide(title,tags,body){
+  tuSel=null;
   const s=$('#side'); s.innerHTML=`<div class="head"><div><h2>${esc(title)}</h2><div class="tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div></div><button class="close">×</button></div><div class="body">${body}</div>`;
   s.classList.add('on'); s.querySelector('.close').onclick=()=>{ s.classList.remove('on'); selected=null; requestDraw(); };
 }
@@ -1283,7 +1438,7 @@ function distClick(ci,x,y){
   dPts.push({ci,x,y});
   if(distTarget&&dPts.length===1){ dPts.push(distTarget); distTarget=null; }
   if(dPts.length===2&&v.k>=TU.KD){ const T=tuTrajet(dPts[0],dPts[1]); if(T){ dPath=[]; dLegs=[T.pts]; const off=T.km-T.rk, hp=T.rk/5+off/3, hc=T.rk/12+off/6;
-      $('#dist').innerHTML=`<b>${T.km<1?Math.round(T.km*1000)+' m':T.km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${T.rk.toFixed(1)} km par les avenues · ${esc(nameOf(cells[dPts[0].ci].o))} → ${esc(nameOf(cells[dPts[1].ci].o))}</small>`; requestDraw(); return; } }
+      $('#dist').innerHTML=`<b>${T.km<1?Math.round(T.km*1000)+' m':T.km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${T.rk.toFixed(1)} km par les avenues · ${esc(nameOf(cells[dPts[0].ci].o))} → ${esc(nameOf(cells[dPts[1].ci].o))}</small>`; tuBoutonLien(); requestDraw(); return; } }
   if(dPts.length===2){ const A=dPts[0], B=dPts[1]; dPath=route(A.ci,B.ci); let km=0,rk=0;
     for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
     // départ et arrivée par les rues du quartier (un coude dans la trame)
@@ -1291,7 +1446,7 @@ function distClick(ci,x,y){
     if(A.ci===B.ci){ const c=leg(A.ci,A.x,A.y,B.x,B.y); km=c.len*KM; dLegs=[c.pts]; }
     else { const ca=cells[A.ci], cb=cells[B.ci], la=leg(A.ci,A.x,A.y,ca.cx,ca.cy), lb=leg(B.ci,cb.cx,cb.cy,B.x,B.y); km+=(la.len+lb.len)*KM; dLegs=[la.pts,lb.pts]; }
     const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6;
-    $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[A.ci].o))} → ${esc(nameOf(cells[B.ci].o))}</small>`; }
+    $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[A.ci].o))} → ${esc(nameOf(cells[B.ci].o))}</small>`; tuBoutonLien(); }
   else $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>';
   requestDraw();
 }
@@ -1305,13 +1460,13 @@ function showAround(){
   near.sort((a,b)=>a.d-b.d);
   const row=n=>`<div data-k="${esc(n.g.key)}"><span class="sw" style="background:${n.g.t==='house'?houses.get(n.g.key).col:PARCH}"></span>${esc(n.g.name)}<small>${n.d.toFixed(1)} km</small></div>`;
   const hs=near.filter(n=>n.g.t==='house').slice(0,14), is=near.filter(n=>n.g.t!=='house');
-  openSide('Autour du groupe',[regionOf.get(here)||'—'],`<dl><dt>Sur le territoire de</dt><dd>${here?`<a href="#" data-k="${esc(here)}" style="color:var(--acc)">${esc(nameOf(here))}</a>`:'la mer'}</dd></dl>
+  openSide('Autour du groupe',[regionOf.get(here)||'—'],`<dl><dt>Adresse</dt><dd>${esc(tuAdresse(pion.x,pion.y)||'—')}</dd><dt>Sur le territoire de</dt><dd>${here?`<a href="#" data-k="${esc(here)}" style="color:var(--acc)">${esc(nameOf(here))}</a>`:'la mer'}</dd></dl>
     <h3>Institutions proches</h3><div class="near">${is.map(row).join('')||'<span style="color:var(--mute)">Aucune à moins de 24 km</span>'}</div>
     <h3>Maisons voisines (moins de 15 km)</h3><div class="near">${hs.map(row).join('')||'—'}</div>`);
   $('#side').querySelectorAll('[data-k]').forEach(d=>d.onclick=e=>{ e.preventDefault(); const g=groups.get(d.dataset.k); if(g){ showGroup(g.key); fit(g.bb,Math.max(18,(g.bb[2]-g.bb[0])*.15),true); } });
   selected=null; requestDraw();
 }
-$('#tGroup').onclick=()=>{ if(!pion) return; showAround(); const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); };
+$('#tGroup').onclick=()=>{ if(!pion) return; showAround(); if(v.k>=TU.KD) tuVoir(pion.x,pion.y,v.k); else { const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); } };
 /* ---------- zoom par boutons ---------- */
 function zoomTo(k2){ const sideW=$('#side').classList.contains('on')?370:0, cx=(W-sideW)/2, cy=H/2; k2=Math.max(kmin,Math.min(120,k2));
   const from={...v}, to={k:k2,x:cx-(cx-v.x)*(k2/v.k),y:cy-(cy-v.y)*(k2/v.k)}, t0=performance.now();
@@ -1350,17 +1505,19 @@ function allItems(){
   mons.forEach((m,id)=>out.push({k:'m',id,nom:m.nom,sub:m.type,col:PARCH}));
   pins.forEach(p=>out.push({k:'p',id:p.id,nom:p.title,sub:'Événement · '+PINL[p.type],col:PINC[p.type],p}));
   (D.regions||[]).forEach(R=>out.push({k:'r',id:R.id,nom:R.nom,sub:'Région',col:PARCH,R}));
+  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());
   return out;
 }
 q.addEventListener('input',()=>{
   const t=norm(q.value.trim()); if(!t){res.classList.remove('on');return;}
-  const r=allItems().filter(x=>norm(x.nom).includes(t)||norm(x.sub).includes(t)).slice(0,14);
+  const r=allItems().filter(x=>x.k==='t'?x._n.includes(t):(norm(x.nom).includes(t)||norm(x.sub).includes(t))).slice(0,14);
   res.innerHTML=r.map((x,i)=>`<div data-i="${i}"><span class="sw" style="background:${x.col}"></span>${esc(x.nom)}<small>${esc(x.sub)}</small></div>`).join('')||'<div style="color:var(--mute)">Aucun résultat</div>';
   res.classList.add('on');
   res.querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{ go(r[+d.dataset.i]); res.classList.remove('on'); q.blur(); });
 });
 function go(x){
-  if(x.k==='p'){ const p=x.p; fit([p.x-40,p.y-40,p.x+40,p.y+40],10,true); return; }
+  if(x.k==='t'){ tuAller(x); return; }
+  if(x.k==='p'){ const p=x.p; tuVoir(p.x,p.y,Math.max(v.k,30)); return; }
   if(x.k==='r'){ const R=x.R; const bb=[1e9,1e9,-1e9,-1e9]; [...regionOf].filter(([,n])=>n===R.nom).map(([k])=>k).forEach(k=>{ const g=groups.get(k); if(g){ bb[0]=Math.min(bb[0],g.bb[0]);bb[1]=Math.min(bb[1],g.bb[1]);bb[2]=Math.max(bb[2],g.bb[2]);bb[3]=Math.max(bb[3],g.bb[3]); } }); fit(bb,20,true); return; }
   const g=groups.get(x.id); if(!g) return; showGroup(x.id); fit(g.bb,Math.max(18,(g.bb[2]-g.bb[0])*.15),true);
 }
@@ -1399,7 +1556,7 @@ cv.addEventListener('pointerup',e=>{
   if(painting){ painting=false; return; }
   const was=drag; drag=null; if(was&&was.moved) return;
   const [wx,wy]=toWorld(e.clientX,e.clientY);
-  if(tool==='pion'){ pion={x:wx,y:wy}; $('#tGroup').style.display=''; setTool('select'); requestDraw(); return; }
+  if(tool==='pion'){ pion=tuPose(wx,wy); $('#tGroup').style.display=''; setTool('select'); requestDraw(); return; }
   if(tool==='pin'){ pendingPin={x:wx,y:wy}; const f=$('#pinform'); f.style.display='block'; f.style.left=Math.min(W-270,e.clientX+10)+'px'; f.style.top=Math.min(H-230,e.clientY+10)+'px'; $('#pTitle').value='';$('#pText').value=''; $('#pTitle').focus(); return; }
   const ci=cellAt(wx,wy);
   if(tool==='dist'){ distClick(ci,wx,wy); return; }
@@ -1506,8 +1663,8 @@ $('#pOk').onclick=()=>{
 };
 function renderPins(){
   const p=$('#pins'); p.classList.toggle('on',mjOn&&pins.length>0);
-  p.innerHTML=`<h4>Événements (${pins.length})</h4>`+pins.map(x=>`<div class="pin" data-id="${x.id}"><span class="sw" style="background:${PINC[x.type]}"></span>${esc(x.title)}<span class="x" data-x="${x.id}">×</span></div>`).join('');
-  p.querySelectorAll('.pin').forEach(d=>d.onclick=e=>{ const id=+d.dataset.id; if(e.target.dataset.x){ pins=pins.filter(z=>z.id!==id); renderPins(); requestDraw(); return; } const z=pins.find(a=>a.id===id); fit([z.x-40,z.y-40,z.x+40,z.y+40],10,true); });
+  p.innerHTML=`<h4>Événements (${pins.length})</h4>`+pins.map(x=>`<div class="pin" data-id="${x.id}"><span class="sw" style="background:${PINC[x.type]}"></span>${esc(x.title)}<small style="display:block;color:var(--mute)">${esc(tuAdresse(x.x,x.y))}</small><span class="x" data-x="${x.id}">×</span></div>`).join('');
+  p.querySelectorAll('.pin').forEach(d=>d.onclick=e=>{ const id=+d.dataset.id; if(e.target.dataset.x){ pins=pins.filter(z=>z.id!==id); renderPins(); requestDraw(); return; } const z=pins.find(a=>a.id===id); tuVoir(z.x,z.y,Math.max(v.k,30)); });
 }
 $('#mode').onchange=e=>{ mode=e.target.value; legend(); invalidate(); requestDraw(); };
 const tog=(id,fn)=>{ $(id).onclick=()=>{ $(id).classList.toggle('on'); fn($(id).classList.contains('on')); invalidate(); requestDraw(); }; };
@@ -1550,7 +1707,7 @@ window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,D
     if (d.carte === 'centrer') { const ok = centrer(d.nom); if (!ok && dansRegistre) window.parent.postMessage({carte: 'introuvable', nom: d.nom}, '*'); }
   });
   const h = decodeURIComponent((location.hash || '').slice(1));
-  if (h) setTimeout(() => centrer(h), 600);
+  if (h) setTimeout(() => { if (!ouvrirLien(h)) centrer(h); }, 600);
   if (dansRegistre) window.parent.postMessage({carte: 'prete'}, '*');
 })();
 
