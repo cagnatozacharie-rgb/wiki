@@ -141,7 +141,7 @@ rep("  selected=null; requestDraw();\n}\n$('#tGroup')", "  selected=null; reques
 
 # 16. l'archipel nourricier autour de l'île, visible en dézoomant
 rep("  // survol, sélection (une seule maison à la fois)", "  paintArchipel();\n  // survol, sélection (une seule maison à la fois)")
-rep("resize(); fit(bounds,40,false); kmin=v.k*.7;", "resize(); fit(bounds,40,false); { const A=monde(), kw=Math.min(W/(A.bb[2]-A.bb[0]),H/(A.bb[3]-A.bb[1])); kmin=Math.min(v.k*.7,kw*.95); }")
+rep("resize(); fit(bounds,40,false); kmin=v.k*.7;", "resize(); fit(bounds,40,false); { const bb=mondeBB(), kw=Math.min(W/(bb[2]-bb[0]),H/(bb[3]-bb[1])); kmin=Math.min(v.k*.7,kw*.95); }")
 
 # 17. le monde au-delà des Voiles : continents au dézoom ; l'île n'est plus qu'une île
 rep("  paintArchipel();\n  // survol", "  paintMonde(); paintArchipel();\n  // survol")
