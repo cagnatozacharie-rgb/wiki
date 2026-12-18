@@ -187,6 +187,24 @@ rep("$('#tMJ').classList.toggle('on',mjOn);", "$('#tMJ').classList.toggle('on',m
 rep("  if(tool==='dist'){ distClick(ci,wx,wy); return; }", "  if(tool==='dist'&&enMonde()){ mondeDistClic(wx,wy); return; }\n  if(tool==='dist'){ distClick(ci,wx,wy); return; }")
 rep("  if(tool==='dist'&&t!=='dist'){ $('#tDist').classList.remove('on'); $('#dist').classList.remove('on'); dPts=[];dPath=null; }", "  if(tool==='dist'&&t!=='dist'){ $('#tDist').classList.remove('on'); $('#dist').classList.remove('on'); dPts=[];dPath=null; MDIST=null; }")
 
+# 25. mode MJ : le même que celui du Registre (même mot de passe, même témoin arc_mj, même session) ;
+#     le bouton est caché aux joueurs ; ?mj (hors Registre) le montre pour saisir le mot de passe
+rep("</head>", "<script src=\"../config.js\"></script>\n</head>")
+rep("$('#tMJ').onclick=()=>{ mjOn=!mjOn;", """/* mode MJ : celui du Registre. Ce n'est qu'un rideau, comme au Registre : les données partent dans la page. */
+const MJ_CONF=window.REGISTRE_CONFIG||null, MJ_CADRE=window.parent!==window, MJ_DEMANDE=/[?&]mj\\b/.test(location.search);
+function mjDroit(){ let s=false; try{ s=sessionStorage.getItem('reg_mj')==='1'; }catch(e){} const c=/(?:^|; )arc_mj=1(?:;|$)/.test(document.cookie);
+  return MJ_CADRE?MJ_DEMANDE&&(s||c):(s||c); }
+async function mjOuvrir(){ if(mjDroit()||!MJ_CONF) return true;
+  const E=String(MJ_CONF.empreinteMj||'').toLowerCase(), ok=()=>{ try{ sessionStorage.setItem('reg_mj','1'); }catch(e){}
+    document.cookie='arc_mj=1; path=/; samesite=lax'+(/(^|\\.)table-arcanes\\.party$/.test(location.hostname)?'; domain=.table-arcanes.party':'')+(location.protocol==='https:'?'; secure':''); return true; };
+  if(!E) return ok();
+  const mdp=window.prompt('Mot de passe du MJ (le même que pour le Registre) :'); if(!mdp) return false;
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(mdp)), h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(h===E) return ok();
+  const t=$('#tMJ'); t.textContent='Mot de passe incorrect'; setTimeout(()=>{ t.textContent='Mode MJ'; },2500); return false; }
+if(MJ_CONF&&!mjDroit()&&!(MJ_DEMANDE&&!MJ_CADRE)) $('#tMJ').style.display='none';
+$('#tMJ').onclick=async()=>{ if(!mjOn&&!(await mjOuvrir())) return; mjOn=!mjOn;""")
+
 open(out_site, 'w').write(s)
 
 # maquette : données dans la page, note de bas de page
@@ -197,6 +215,7 @@ s_geo = open(geo2).read(); s_etat = open(etat).read().replace('</', '<\\/')
 m = m.replace("<script", '<script type="application/json" id="geo-data">' + s_geo + '</script><script type="application/json" id="etat-data">' + s_etat + '</script><script', 1)
 m = m.replace("<title>Carte des Arcanes</title>", "<title>Carte des Arcanes, tissu urbain au zoom</title>\n<meta name=\"claude:search\" content=\"Maquette interactive de la carte d'une île-ville imaginaire. En zoomant, chaque quartier se découpe à la volée en rues nommées, îlots, lots, places, jardins, forums et palais, comme un plan de ville vu du dessus. Clic sur un îlot pour son quartier et un itinéraire. Style plan ancien clair, couleurs par grande maison.\">", 1)
 m = m.replace("const r=await fetch('data/decouvertes.json',{cache:'no-store'}); if(r.ok) pub=await r.json();", "")
+m = m.replace("<script src=\"../config.js\"></script>\n", "")
 m = m.replace("Maquette : les modifications ne sont pas enregistrées.", "Maquette du 18/12 : zoomez sur une maison ; cliquez un îlot pour son quartier, sa rue et un itinéraire.")
 m = m.replace("kmin=Math.min(v.k*.7,kw*.95); }", "kmin=Math.min(v.k*.7,kw*.95); }\nwindow.__view=(x,y,k)=>{ v={k,x:W/2-x*k,y:H/2-y*k}; requestDraw(); }; window.__cap=id=>{ const g=groups.get(id); const c=cells[g.cap]; return [c.cx,c.cy]; }; window.__tiles=()=>[TILES.size,tileQ.length]; window.__P=(x,y)=>monde().P(x,y); window.__M=()=>monde(); window.__mondeMin=()=>{ const CO=[]; cote().forEach(E=>E.forEach(e=>CO.push(e[0],e[1]))); let b=1e18; monde().terres.forEach(T=>T.L.forEach(([x,y])=>{ for(let q=0;q<CO.length;q+=2){ const d=(CO[q]-x)**2+(CO[q+1]-y)**2; if(d<b) b=d; } })); return Math.sqrt(b)*KM; }; window.__draw=()=>draw(); window.__nat=()=>NAT_HIT.map(h=>[(h[0]+h[2])/2,(h[1]+h[3])/2,h[4].nom]); window.__roads=()=>JSON.stringify(ROADS.map(r=>[r.k,r.p]));", 1)
 open(out_maq, 'w').write(m)

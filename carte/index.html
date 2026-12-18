@@ -111,6 +111,7 @@ body.monde #legMonde{display:block}
 body.monde.mj #mjMonde{display:flex}
 body.monde #mj{display:none!important}
 </style>
+<script src="../config.js"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -2634,7 +2635,20 @@ function updSel(){
   const n=sel.size, a=[...sel].reduce((s,i)=>s+cells[i].km2,0);
   $('#selInfo').textContent=n?`${n} cellule${n>1?'s':''} · ${Math.round(a)} km² (maj + glisser pour peindre)`:'Aucune cellule sélectionnée';
 }
-$('#tMJ').onclick=()=>{ mjOn=!mjOn; if(selected&&groups.has(selected)&&$('#side').classList.contains('on')) setTimeout(()=>showGroup(selected),0); $('#tMJ').classList.toggle('on',mjOn); document.body.classList.toggle('mj',mjOn); if(!mjOn&&VOILE_OUTIL) voileOutil(VOILE_OUTIL); $('#mj').classList.toggle('on',mjOn); renderPins(); requestDraw(); if(!mjOn){setTool('select');sel.clear();updSel();requestDraw();} };
+/* mode MJ : celui du Registre. Ce n'est qu'un rideau, comme au Registre : les données partent dans la page. */
+const MJ_CONF=window.REGISTRE_CONFIG||null, MJ_CADRE=window.parent!==window, MJ_DEMANDE=/[?&]mj\b/.test(location.search);
+function mjDroit(){ let s=false; try{ s=sessionStorage.getItem('reg_mj')==='1'; }catch(e){} const c=/(?:^|; )arc_mj=1(?:;|$)/.test(document.cookie);
+  return MJ_CADRE?MJ_DEMANDE&&(s||c):(s||c); }
+async function mjOuvrir(){ if(mjDroit()||!MJ_CONF) return true;
+  const E=String(MJ_CONF.empreinteMj||'').toLowerCase(), ok=()=>{ try{ sessionStorage.setItem('reg_mj','1'); }catch(e){}
+    document.cookie='arc_mj=1; path=/; samesite=lax'+(/(^|\.)table-arcanes\.party$/.test(location.hostname)?'; domain=.table-arcanes.party':'')+(location.protocol==='https:'?'; secure':''); return true; };
+  if(!E) return ok();
+  const mdp=window.prompt('Mot de passe du MJ (le même que pour le Registre) :'); if(!mdp) return false;
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(mdp)), h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(h===E) return ok();
+  const t=$('#tMJ'); t.textContent='Mot de passe incorrect'; setTimeout(()=>{ t.textContent='Mode MJ'; },2500); return false; }
+if(MJ_CONF&&!mjDroit()&&!(MJ_DEMANDE&&!MJ_CADRE)) $('#tMJ').style.display='none';
+$('#tMJ').onclick=async()=>{ if(!mjOn&&!(await mjOuvrir())) return; mjOn=!mjOn; if(selected&&groups.has(selected)&&$('#side').classList.contains('on')) setTimeout(()=>showGroup(selected),0); $('#tMJ').classList.toggle('on',mjOn); document.body.classList.toggle('mj',mjOn); if(!mjOn&&VOILE_OUTIL) voileOutil(VOILE_OUTIL); $('#mj').classList.toggle('on',mjOn); renderPins(); requestDraw(); if(!mjOn){setTool('select');sel.clear();updSel();requestDraw();} };
 $('#bSel').onclick=()=>setTool(tool==='cells'?'select':'cells');
 $('#bMove').onclick=()=>{ if(tool==='move') setTool('select'); else { setTool('move'); info('Glissez l’icône d’une institution ou d’un monument vers sa nouvelle place.'); } };
 $('#bBord').onclick=()=>{ if(tool==='border') setTool('select'); else { setTool('border'); brush=null; bordInfo(); } };
