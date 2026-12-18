@@ -1277,20 +1277,30 @@ function archipel(){ if(ARCHI) return ARCHI;
     for(let j=0;j<M;j++){ const a=j/M*6.283; let nz=1; [2,3,5,7,11,17].forEach((f,q)=>nz+=am[q]*Math.sin(a*f+ph[q])); nz=Math.max(.45,nz);
       let u=Math.cos(a)*L/2*nz, v2=Math.sin(a)*w/2*nz; v2+=bend*(u*u)/(L/2)*.9;
       P.push(cx+u*Math.cos(th)-v2*Math.sin(th), cy+u*Math.sin(th)+v2*Math.cos(th)); } return P; };
+  // côtes de la Cité (sommets), rangées dans une grille pour mesurer vite la distance au rivage
+  const GC=8/KM, grille=new Map(); cote().forEach(E=>E.forEach(e=>{ for(const [x,y] of [[e[0],e[1]],[e[2],e[3]]]){ const k=Math.floor(x/GC)+':'+Math.floor(y/GC); (grille.get(k)||grille.set(k,[]).get(k)).push(x,y); } }));
+  const distCote=(x,y,lim)=>{ const gx=Math.floor(x/GC), gy=Math.floor(y/GC), R=Math.ceil(lim/GC)+1; let b=1e18;
+    for(let a=-R;a<=R;a++) for(let c=-R;c<=R;c++){ const L=grille.get((gx+a)+':'+(gy+c)); if(L) for(let q=0;q<L.length;q+=2){ const d=(L[q]-x)**2+(L[q+1]-y)**2; if(d<b) b=d; } } return Math.sqrt(b); };
+  const MIN=20/KM, BB=P=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<P.length;q+=2){ x0=Math.min(x0,P[q]); x1=Math.max(x1,P[q]); y0=Math.min(y0,P[q+1]); y1=Math.max(y1,P[q+1]); } return [x0,y0,x1,y1]; };
+  const chevauche=(P,b)=>iles.some(I=>{ const c=I.bb, m=1.2/KM; if(b[2]+m<c[0]||b[0]-m>c[2]||b[3]+m<c[1]||b[1]-m>c[3]) return false;
+    if(polysTouch(P,I.P)) return true; return tuInside(I.P,P[0],P[1])||tuInside(P,I.P[0],I.P[1]); });
+  // pose une île : repoussée vers le large tant qu'elle est à moins de 20 km des côtes ; abandonnée si elle en chevauche une autre
+  const poser=(mk,cx,cy,info)=>{ const ux=(cx-ox)/Math.hypot(cx-ox,cy-oy), uy=(cy-oy)/Math.hypot(cx-ox,cy-oy);
+    for(let s=0;s<40;s++){ const dx=ux*s*1.5/KM, dy=uy*s*1.5/KM, P=mk(cx+dx,cy+dy); let ok=true;
+      for(let q=0;q<P.length&&ok;q+=2) if(distCote(P[q],P[q+1],MIN)<MIN) ok=false;
+      if(!ok) continue; const b=BB(P); if(chevauche(P,b)) return null; const I={P,bb:b,cx:cx+dx,cy:cy+dy,...info}; iles.push(I); return I; }
+    return null; };
   const iles=[]; let t=tuHash(7,1)*6.283, n=0; const t1=t+2*Math.PI;
   while(t<t1&&n<160){ n++;
-    const [x,y]=ring(t), rr=Math.hypot(x-ox,y-oy), L=(3+Math.pow(tuHash(n,2),1.6)*24)/KM, w=Math.max((2+tuHash(n,3)*7)/KM,L*.28), dt=L/rr;
-    const [ax,ay]=ring(t), [bx,by]=ring(t+dt), th=Math.atan2(by-ay,bx-ax)+(tuHash(n,12)-.5)*.6;
-    const [cx,cy]=ring(t+dt/2), off=(tuHash(n,4)-.5)*9/KM, nx=Math.cos(th+Math.PI/2), ny=Math.sin(th+Math.PI/2);
-    const icx=cx+nx*off, icy=cy+ny*off;
-    iles.push({P:forme(icx,icy,L,w,th,n*13+1,48),cx:icx,cy:icy,th,seed:n});
-    // îlots satellites, parfois en chapelet
-    const ns=tuHash(n,8)<.55?1+Math.floor(tuHash(n,13)*3):0;
-    for(let q=0;q<ns;q++){ const s=(.6+tuHash(n*7+q,9)*1.8)/KM, side=tuHash(n*7+q,10)<.5?1:-1, along=(tuHash(n*7+q,14)-.5)*L*.9, d=w*.6+s*(1.4+q*1.2);
-      const sx2=icx+Math.cos(th)*along+nx*d*side, sy2=icy+Math.sin(th)*along+ny*d*side;
-      iles.push({P:forme(sx2,sy2,s*2*(1+tuHash(n*7+q,15)),s*1.4,th+tuHash(n*7+q,16)*2,n*131+q,20),cx:sx2,cy:sy2,th,seed:n*100+q+500,petit:true}); }
-    // passes irrégulières : étroits goulets ou larges détroits
-    const g=tuHash(n,11); t+=dt+(g<.6?1+g*5:5+(g-.6)*30)/rr/KM;
+    // tailles : beaucoup d'îles moyennes, quelques très grandes (jusqu'à 40 km, la taille d'une grande maison)
+    const [x,y]=ring(t), rr=Math.hypot(x-ox,y-oy), L=(7+Math.pow(tuHash(n,2),1.8)*33)/KM, w=Math.max((4+tuHash(n,3)*9)/KM,L*.32), dt=L/rr;
+    const [ax,ay]=ring(t), [bx,by]=ring(t+dt), th=Math.atan2(by-ay,bx-ax)+(tuHash(n,12)-.5)*.5;
+    const [cx,cy]=ring(t+dt/2), off=(tuHash(n,4)-.5)*8/KM, nx=Math.cos(th+Math.PI/2), ny=Math.sin(th+Math.PI/2);
+    const I=poser((X,Y)=>forme(X,Y,L,w,th,n*13+1,56),cx+nx*off,cy+ny*off,{th,seed:n});
+    if(I){ const ns=tuHash(n,8)<.5?1+Math.floor(tuHash(n,13)*3):0;
+      for(let q=0;q<ns;q++){ const s2=(.8+tuHash(n*7+q,9)*2.2)/KM, side=tuHash(n*7+q,10)<.5?1:-1, along=(tuHash(n*7+q,14)-.5)*L*.9, d=w*.75+s2*(1.6+q*1.3);
+        poser((X,Y)=>forme(X,Y,s2*2*(1+tuHash(n*7+q,15)),s2*1.5,th+tuHash(n*7+q,16)*2,n*131+q,22),I.cx+Math.cos(th)*along+nx*d*side,I.cy+Math.sin(th)*along+ny*d*side,{th,seed:n*100+q+500,petit:true}); } }
+    const g=tuHash(n,11); t+=dt+(g<.6?1.5+g*5:5+(g-.6)*25)/rr/KM;
   }
   const all=new Path2D(); for(const I of iles){ tuPolyPath(all,I.P,0); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<I.P.length;q+=2){ x0=Math.min(x0,I.P[q]); x1=Math.max(x1,I.P[q]); y0=Math.min(y0,I.P[q+1]); y1=Math.max(y1,I.P[q+1]); } I.bb=[x0,y0,x1,y1]; }
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; iles.forEach(I=>{ x0=Math.min(x0,I.bb[0]); y0=Math.min(y0,I.bb[1]); x1=Math.max(x1,I.bb[2]); y1=Math.max(y1,I.bb[3]); });
