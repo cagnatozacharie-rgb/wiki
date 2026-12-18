@@ -589,6 +589,7 @@ function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
     r.obs.push({kind:'forum',poly:tuRect(cx,cy,.55,.55,th0),house:h});
     let bis=th0+.5; if(G.length>=2){ const a=Math.atan2(G[0].y-cy,G[0].x-cx), b=Math.atan2(G[1].y-cy,G[1].x-cx); let d=b-a; while(d<0) d+=2*Math.PI; bis=a+d/2; }
     const ps=.8+.7*r.rich; r.obs.push({kind:'palais',poly:tuRect(cx+Math.cos(bis)*1.5,cy+Math.sin(bis)*1.5,.45*ps,.36*ps,th0),house:h});
+    if(r.rich>=.6) tuParc(i,r,poly,cx,cy,G,bis,ps,th0);
     if(r.kids&&h.ext&&h.ext.length){ let best=null; r.kids.forEach((k,j)=>{ if(j!==0&&(!best||k.size>best.size)) best=k; }); (best||r.kids[0]).exts=h.ext.slice(); }
   } else r.obs.push({kind:'place',poly:tuRect(cx,cy,.24,.24,th0)});
   tuCanalMur(i,r,poly,cx,cy);
@@ -676,7 +677,7 @@ function paintDetail(c,cull,k){
   const showBuilt=k>=9, showLots=k>=34;
   const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
   const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
-  const MP={}, ruines=new Path2D(), pierres=[], murs=new Path2D(), canaux=[], ponts=[], cultes=[];
+  const MP={}, ruines=new Path2D(), pierres=[], murs=new Path2D(), canaux=[], ponts=[], cultes=[], parcs=[];
   const bati=(n,inset)=>{ if(tuOnRoad(n)) return;
     if(MT(n)){ const t=MT(n).t;
       if(t==='ruines'){ tuPolyPath(ruines,n.poly,.82); for(let j=0;j<4;j++){ const [cx,cy]=tuCentroid(n.poly); pierres.push(cx+(tuHash(n.seed,60+j)-.5)*n.size*.6, cy+(tuHash(n.seed,70+j)-.5)*n.size*.6); } return; }
@@ -699,6 +700,7 @@ function paintDetail(c,cull,k){
       for(const o of n.obs){ const [ox,oy]=tuCentroid(o.poly);
         if(o.kind==='forum'){ forums.push(o); out.poi.push({x:ox,y:oy,nom:'Forum '+o.house.nom,rang:0}); }
         else if(o.kind==='palais'){ if(showBuilt) tuPolyPath(palais,o.poly,1); out.poi.push({x:ox,y:oy,nom:'Palais '+o.house.nom,rang:1}); }
+        else if(o.kind==='parc'){ parcs.push(o); }
         else if(o.kind==='temple'||o.kind==='cimetiere'){ cultes.push(o); out.poi.push({x:o.cx,y:o.cy,nom:o.nom,rang:o.kind==='temple'?1:2}); }
         else if(o.kind==='mur'){ if(k>=6) tuPolyPath(murs,o.poly,1); if(o.nom) out.poi.push({x:o.lx,y:o.ly,nom:o.nom,rang:3,t:'ruines'}); }
         else if(o.kind==='canal'){ canaux.push(o); out.poi.push({x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2,nom:o.nom,rang:4,t:'port'}); for(const b of n.ponts||[]){ ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } }
@@ -749,6 +751,7 @@ function paintDetail(c,cull,k){
     for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,1); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
       if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.8); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
         const [cx,cy]=tuCentroid(f.poly); c.beginPath(); c.arc(cx,cy,Math.max(10*TU.M,2/k),0,7); c.fillStyle=ACC; c.fill(); } }
+    for(const o of parcs) tuPeindreParc(c,o,k);
     if(showBuilt) for(const o of cultes) tuPeindreCulte(c,o,k);
     c.fillStyle='#b9766c'; c.fill(palais); c.lineWidth=.8/k; c.strokeStyle='rgba(90,30,24,.8)'; c.stroke(palais); c.restore(); };
   return out;
@@ -849,14 +852,14 @@ function tuAt(ci,x,y){
 function showIlot(ci,x,y){
   const r=tuAt(ci,x,y); if(!r) return false;
   const h=houses.get(cells[ci].o), n=r.n;
-  const ob=tuRoot(ci).obs.find(o=>(o.kind==='temple'||o.kind==='cimetiere')&&tuInside(o.poly,x,y));
-  const met=n.met, quoi=ob?ob.nom+(ob.kind==='temple'?' (temple)':' (enclos funéraire)'):{place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':met?(met.t==='ruines'?'Ruines':met.t==='vergers'?'Vergers':'Îlot · '+METIERS[met.t].mot):'Îlot');
+  const ob=tuLieuA(ci,x,y);
+  const met=n.met, quoi=ob?ob.titre:{place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':met?(met.t==='ruines'?'Ruines':met.t==='vergers'?'Vergers':'Îlot · '+METIERS[met.t].mot):'Îlot');
   const m2=Math.round(n.size*n.size*KM*KM*1e6/100)*100;
   selected=h.id;
   openSide(quoi,[h.nom,'Niveau '+h.niv].concat(regionOf.has(h.id)?[regionOf.get(h.id)]:[]),
     `<dl>${met?`<dt>Lieu-dit</dt><dd>${esc(met.nom)}</dd>`:''}<dt>Quartier</dt><dd>Maison <a href="#" class="hl" data-k="${esc(h.id)}">${esc(h.nom)}</a>${h.sz&&houses.has(h.sz)?` (vassale de ${esc(houses.get(h.sz).nom)})`:''}</dd>`+
     `${r.rue?`<dt>Rue</dt><dd>${esc(r.rue)}${r.rueM>40?` <small>(à ${r.rueM<1000?Math.round(r.rueM/10)*10+' m':(r.rueM/1000).toFixed(1)+' km'})</small>`:''}</dd>`:''}<dt>Surface</dt><dd>${m2<10000?m2+' m²':(m2/10000).toFixed(1)+' ha'}</dd>${(()=>{ const p=tuPopIlot(n); return p?`<dt>Habitants</dt><dd>≈ ${nbFr(p)}</dd>`:''; })()}</dl>`+
-    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button><button class="btn sm" id="itLien">Copier le lien</button></div>`);
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button><button class="btn sm" id="itLien">Copier le lien</button></div>`+(ob?`<p style="margin-top:14px"><a href="#" class="reg-lien" data-nom="${esc(ob.nom)}" style="color:#8a2a22">Chercher « ${esc(ob.nom)} » dans le Registre →</a></p>`:''));
   wireLinks(); tuSel={x,y};
   $('#itLien').onclick=e=>tuCopier('ilot='+f2(x)+','+f2(y),e.currentTarget);
   $('#itFrom').onclick=()=>{ setDist(true); distClick(ci,x,y); };
@@ -1121,7 +1124,7 @@ const POP_MET={halles:.7,ateliers:.9,entrepots:.15,casernes:1.3,scriptoria:.5,ve
 function tuHa(a){ return a*KM*KM*100; }
 function tuArrondi(n){ return n<1000?Math.round(n/10)*10:n<100000?Math.round(n/100)*100:Math.round(n/1000)*1000; }
 function tuPopMaison(key){ const g=groups.get(key); if(!g) return 0; let p=0; for(const i of g.idx){ tuRoot(i); p+=tuHa(tuArea(tuRing(i)))*.62*tuDensite(i); } return tuArrondi(p); }
-function tuPopIlot(n){ if(n.kind==='palais'){ return Math.round(40+160*tuRich(n.cell)); }
+function tuPopIlot(n){ if(n.road) return 0; if(n.kind==='palais'){ return Math.round(40+160*tuRich(n.cell)); }
   if(n.kind&&n.kind!=='ilot'&&n.kind!=='lot'&&n.kind!=='ext') return 0;
   const f=n.met?POP_MET[n.met.t]:1; return tuArrondi(tuHa(n.size*n.size)*.85*tuDensite(n.cell)*f); }
 const nbFr=n=>n.toLocaleString('fr-FR');
@@ -1164,6 +1167,96 @@ function tuPeindreCulte(c,o,k){
   c.restore(); }
 
 
+
+/* ---------- lieu nommé sous un point : forum, palais, parc, temple, enclos, port, canal ---------- */
+function tuLieuA(ci,x,y){ const r=tuRoot(ci), h=r.cap||houses.get(cells[ci].o);
+  let parc=null;
+  for(const o of r.obs){ if(!tuInside(o.poly,x,y)) continue;
+    if(o.kind==='parc'){ parc=o; continue; }
+    if(o.kind==='forum') return {nom:'Forum '+o.house.nom,titre:'Forum '+o.house.nom};
+    if(o.kind==='palais') return {nom:'Palais '+o.house.nom,titre:'Palais '+o.house.nom};
+    if(o.kind==='temple') return {nom:o.nom,titre:o.nom+' (temple)'};
+    if(o.kind==='cimetiere') return {nom:o.nom,titre:o.nom+' (enclos funéraire)'};
+    if(o.kind==='canal') return {nom:o.nom,titre:o.nom}; }
+  const Q=quai(ci); if(Q&&Q.bassin&&tuInside(Q.bassin,x,y)) return {nom:Q.port.nom,titre:Q.port.nom};
+  if(parc&&h) return {nom:'Palais '+h.nom,titre:'Jardins du palais '+h.nom};
+  return null; }
+
+/* ---------- jardins clos autour du palais des grandes maisons (niveau 13 et plus) ----------
+   Le parc s'étend à l'opposé du forum ; son portail regarde le forum. Il ne coupe ni grande rue ni forum. */
+function tuParc(i,r,ring,cx,cy,G,bis,ps,th){
+  const forum=r.obs.find(o=>o.kind==='forum'), pal=r.obs.find(o=>o.kind==='palais');
+  // au besoin, le palais recule le long de sa bissectrice pour que son parc tienne entre deux grandes rues
+  for(const dist of [1.5,2.0,2.6,3.2]) for(const f of [2.1,1.8,1.55,1.35]){
+    const pcx=cx+Math.cos(bis)*dist, pcy=cy+Math.sin(bis)*dist, hw=.45*ps*f, hh=.36*ps*f, ox=pcx+Math.cos(bis)*(f-1)*.42, oy=pcy+Math.sin(bis)*(f-1)*.42, P=tuRect(ox,oy,hw,hh,th);
+    let ok=true; for(let q=0;q<P.length;q+=2) if(!tuInside(ring,P[q],P[q+1])) ok=false;
+    if(ok&&forum&&polysTouch(P,forum.poly)) ok=false;
+    if(ok) for(const g of G){ for(let q=0;q<8;q+=2){ const q2=(q+2)%8; if(segsCross(cx,cy,g.x,g.y,P[q],P[q+1],P[q2],P[q2+1])) ok=false; } if(tuInside(P,g.x,g.y)) ok=false; }
+    if(!ok) continue;
+    if(pal&&dist!==1.5){ pal.poly=tuRect(pcx,pcy,.45*ps,.36*ps,th); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<8;q+=2){ x0=Math.min(x0,pal.poly[q]); x1=Math.max(x1,pal.poly[q]); y0=Math.min(y0,pal.poly[q+1]); y1=Math.max(y1,pal.poly[q+1]); } pal.bb=[x0,y0,x1,y1]; }
+    let best=0, bd=1e9; for(let q=0;q<8;q+=2){ const q2=(q+2)%8, mx=(P[q]+P[q2])/2, my=(P[q+1]+P[q2+1])/2, d=Math.hypot(mx-cx,my-cy); if(d<bd){ bd=d; best=q; } }
+    r.obs.unshift({kind:'parc',poly:P,porte:best,cx:ox,cy:oy,px:pcx,py:pcy,seed:i}); return; }
+}
+function tuPeindreParc(c,o,k){ const P=o.poly;
+  c.save(); const A=new Path2D(); tuPolyPath(A,P,0); c.fillStyle='#c9d4b4'; c.fill(A);
+  // allée du portail au palais
+  const q=o.porte, q2=(q+2)%8, gx=(P[q]+P[q2])/2, gy=(P[q+1]+P[q2+1])/2;
+  c.lineCap='round'; c.lineWidth=Math.max(10*TU.M,1/k); c.strokeStyle='#eee8da'; c.beginPath(); c.moveTo(gx,gy); c.lineTo(o.px,o.py); c.stroke();
+  if(k>10){ c.fillStyle='#93a77e'; const tr=Math.max(7*TU.M,1.1/k); for(let j=0;j<40;j++){ const u=tuHash(o.seed*61+j,130), v2=tuHash(o.seed*61+j,131);
+      const x=P[0]+(P[2]-P[0])*u+(P[6]-P[0])*v2, y=P[1]+(P[3]-P[1])*u+(P[7]-P[1])*v2; if(Math.hypot(x-o.px,y-o.py)<Math.hypot(P[2]-P[0],P[3]-P[1])*.32) continue; c.beginPath(); c.arc(x,y,tr,0,7); c.fill(); } }
+  // mur d'enceinte avec un portail
+  c.lineWidth=Math.max(6*TU.M,.9/k); c.strokeStyle='#8f8678'; c.lineCap='butt'; c.beginPath();
+  for(let e=0;e<8;e+=2){ const e2=(e+2)%8; if(e===q){ const t1=.36, t2=.64; c.moveTo(P[e],P[e+1]); c.lineTo(P[e]+(P[e2]-P[e])*t1,P[e+1]+(P[e2+1]-P[e+1])*t1); c.moveTo(P[e]+(P[e2]-P[e])*t2,P[e+1]+(P[e2+1]-P[e+1])*t2); c.lineTo(P[e2],P[e2+1]); }
+    else { c.moveTo(P[e],P[e+1]); c.lineTo(P[e2],P[e2+1]); } }
+  c.stroke(); c.restore(); }
+
+/* ---------- recensement d'un quartier : lieux nommés et grappes par métier ---------- */
+function tuRecense(ci){ const r=tuRoot(ci), out=[], h=houses.get(cells[ci].o); if(!h) return out;
+  for(const o of r.obs){ const [x,y]=o.cx!==undefined?[o.cx,o.cy]:tuCentroid(o.poly);
+    if(o.kind==='forum') out.push({t:'forum',nom:'Forum '+h.nom,x,y});
+    else if(o.kind==='palais') out.push({t:'palais',nom:'Palais '+h.nom,x,y});
+    else if(o.kind==='temple') out.push({t:'temple',nom:o.nom,x,y});
+    else if(o.kind==='cimetiere') out.push({t:'enclos',nom:o.nom,x,y});
+    else if(o.kind==='canal') out.push({t:'canal',nom:o.nom,x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2});
+    else if(o.kind==='mur'&&o.nom) out.push({t:'enceinte',nom:o.nom,x:o.lx,y:o.ly}); }
+  const Q=quai(ci); if(Q&&Q.port) out.push({t:'port',nom:Q.port.nom,x:Q.port.x,y:Q.port.y});
+  (r.ponts||[]).forEach(b=>out.push({t:'pont',nom:b.nom,x:b.x,y:b.y}));
+  const visit=n=>{
+    if(n.met&&n.met.root===n){ const [x,y]=tuCentroid(n.poly); out.push({t:n.met.t,nom:n.met.nom,x,y}); return; }
+    if(n.seg&&n.rue&&r.canal){ const X=segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],r.canal.x1,r.canal.y1,r.canal.x2,r.canal.y2); if(X) out.push({t:'pont',nom:tuNomPont(n),x:X[0],y:X[1]}); }
+    if(n.kind||n.size<tuMinBlock(n.cell)) return;
+    for(const k of tuSplit(n)) visit(k); };
+  visit(r); return out; }
+const RECENS_NOM={forum:'Forum',palais:'Palais',temple:'Temple',enclos:'Enclos funéraire',port:'Port',canal:'Canal',pont:'Pont',enceinte:'Enceinte',ruines:'Ruines',halles:'Halles',casernes:'Casernes',ateliers:'Ateliers',entrepots:'Entrepôts',scriptoria:'Scriptoria',vergers:'Vergers'};
+function tuLigne(o,extra){ return `<div data-x="${o.x}" data-y="${o.y}" style="cursor:pointer"><span class="sw" style="background:${METIERS[o.t]&&METIERS[o.t].col?METIERS[o.t].col.replace('A','.6'):o.t==='vergers'?'#c9d4b4':PARCH}"></span>${esc(o.nom)}<small>${esc(extra||RECENS_NOM[o.t]||'')}</small></div>`; }
+function tuBrancherLignes(el){ el.querySelectorAll('[data-x]').forEach(d=>d.onclick=()=>tuAller({x:+d.dataset.x,y:+d.dataset.y})); }
+
+/* inventaire dans la fiche d'une maison (calculé quartier par quartier, sans bloquer) */
+function tuInventaire(key){ const g=groups.get(key); if(!g) return; const L=[], ids=g.idx.slice();
+  const pas=()=>{ if(selected!==key||!document.getElementById('tuInv')) return;
+    const t0=performance.now(); while(ids.length&&performance.now()-t0<30) L.push(...tuRecense(ids.shift()));
+    if(ids.length){ setTimeout(pas,0); return; }
+    const el=document.getElementById('tuInv'); const cnt={}; L.forEach(o=>cnt[o.t]=(cnt[o.t]||0)+1);
+    const lieux=L.filter(o=>['forum','palais','temple','enclos','port','canal','enceinte','ruines'].includes(o.t)), ponts=L.filter(o=>o.t==='pont');
+    const mets=['halles','ateliers','entrepots','casernes','scriptoria','vergers'].filter(t=>cnt[t]).map(t=>`${RECENS_NOM[t]} ${cnt[t]}`).join(' · ');
+    el.innerHTML=lieux.map(o=>tuLigne(o)).join('')+(ponts.length?`<div style="color:var(--mute);margin-top:4px">${ponts.length} pont${ponts.length>1?'s':''} nommé${ponts.length>1?'s':''}</div>`:'')+
+      (mets?`<div style="margin-top:6px"><b style="font-weight:600">Quartiers par métier</b> : ${mets}</div>`:'');
+    tuBrancherLignes(el); };
+  setTimeout(pas,0); }
+
+/* autour du groupe : le lieu utile le plus proche de chaque sorte, avec le temps à pied par les rues */
+function tuAutour(){ if(!pion) return; const el=document.getElementById('tuUtiles'); if(!el) return;
+  const ci=cellAt(pion.x,pion.y); if(ci<0){ el.innerHTML='<span style="color:var(--mute)">—</span>'; return; }
+  const zone=[ci,...ADJ[ci]].filter(i=>{ const g=groups.get(cells[i].o); return g&&g.t==='house'; }), L=[];
+  const pas=()=>{ if(!document.getElementById('tuUtiles')) return; const t0=performance.now();
+    while(zone.length&&performance.now()-t0<30) L.push(...tuRecense(zone.shift()));
+    if(zone.length){ setTimeout(pas,0); return; }
+    const best={}; for(const o of L){ if(!['temple','port','halles','casernes','pont','forum','enclos'].includes(o.t)) continue; const d=Math.hypot(o.x-pion.x,o.y-pion.y); if(!best[o.t]||d<best[o.t].d) best[o.t]={...o,d}; }
+    const liste=Object.values(best).sort((a,b)=>a.d-b.d), A={ci,x:pion.x,y:pion.y};
+    const rows=liste.map(o=>{ const b=cellAt(o.x,o.y); let km=o.d*KM*1.3; if(b>=0){ const T=tuTrajet(A,{ci:b,x:o.x,y:o.y}); if(T) km=T.km; } const h=km/3;
+      return tuLigne(o,(RECENS_NOM[o.t]||'')+' · '+(h<1?Math.max(1,Math.round(h*60))+' min':dur(h))+' à pied'); });
+    el.innerHTML=rows.join('')||'<span style="color:var(--mute)">Rien de notable à proximité</span>'; tuBrancherLignes(el); };
+  setTimeout(pas,0); }
 
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
@@ -1513,7 +1606,7 @@ function showGroup(key){
     openSide(h.nom,['Niveau '+h.niv,h.ecole,h.dom].concat(regionOf.has(key)?[regionOf.get(key)]:[]),bordBtn(key)+`<dl><dt>Population</dt><dd>≈ ${nbFr(tuPopMaison(key))} habitants <small style="color:var(--mute)">(estimation)</small></dd><dt>Dirigeant</dt><dd>${esc(h.chef)}</dd><dt>Gouvernement</dt><dd>${esc(h.type)}</dd>${h.sz&&houses.has(h.sz)?`<dt>Suzeraine</dt><dd>${mjOn?szSelect(h):`<a href="#" class="hl" data-k="${esc(h.sz)}">${esc(houses.get(h.sz).nom)}</a>`}</dd>`:'<dt>Rang</dt><dd>Maison principale</dd>'}<dt>Territoire</dt><dd>${g.idx.length} cellule${g.idx.length>1?'s':''} · ${Math.round(g.km2)} km²</dd></dl>
       <div class="devise">« ${esc(h.devise)} »</div>${axis('Militarisme',h.md,h.mdl)}${axis('Progrès',h.pt,h.ptl)}${axis('Indépendance',h.ic,h.icl)}
       ${(vassalsOf.get(key)||[]).length?`<h3>Vassales (${vassalsOf.get(key).length})</h3><div class="chips">${vassalsOf.get(key).map(k=>`<span class="hl" data-k="${esc(k)}" style="cursor:pointer;background:${houses.get(k).col}">${esc(houses.get(k).nom)} · ${houses.get(k).niv}</span>`).join('')}</div>`:''}
-      <h3>Blason</h3><div class="bl">${blasonSVG(h.blason,key)}<div>${esc(h.blason)}</div></div><h3>Extensions</h3><div class="chips">${(h.ext||[]).map(e=>`<span>${esc(e)}</span>`).join('')||'—'}</div>${REG}`);
+      <h3>Dans le quartier</h3><div class="near" id="tuInv"><span style="color:var(--mute)">Recensement…</span></div><h3>Blason</h3><div class="bl">${blasonSVG(h.blason,key)}<div>${esc(h.blason)}</div></div><h3>Extensions</h3><div class="chips">${(h.ext||[]).map(e=>`<span>${esc(e)}</span>`).join('')||'—'}</div>${REG}`); tuInventaire(key);
   } else if(g.t==='inst'){ const i=insts.get(key);
     openSide(i.nom,[{imperial:'Pouvoir impérial',ordre:'Grand ordre',academie:'Académie',port:'Port'}[i.t]||'Institution',g.idx.length+' cellule'+(g.idx.length>1?'s':'')+' · '+Math.round(g.km2)+' km²'].concat(regionOf.has(key)?[regionOf.get(key)]:[]),bordBtn(key)+`<div style="white-space:pre-line">${esc(i.fiche||'Fiche à rédiger.')}</div>${REG}`);
   } else { const m=mons.get(key);
@@ -1578,10 +1671,10 @@ function showAround(){
   const row=n=>`<div data-k="${esc(n.g.key)}"><span class="sw" style="background:${n.g.t==='house'?houses.get(n.g.key).col:PARCH}"></span>${esc(n.g.name)}<small>${n.d.toFixed(1)} km</small></div>`;
   const hs=near.filter(n=>n.g.t==='house').slice(0,14), is=near.filter(n=>n.g.t!=='house');
   openSide('Autour du groupe',[regionOf.get(here)||'—'],`<dl><dt>Adresse</dt><dd>${esc(tuAdresse(pion.x,pion.y)||'—')}</dd><dt>Sur le territoire de</dt><dd>${here?`<a href="#" data-k="${esc(here)}" style="color:var(--acc)">${esc(nameOf(here))}</a>`:'la mer'}</dd></dl>
-    <h3>Institutions proches</h3><div class="near">${is.map(row).join('')||'<span style="color:var(--mute)">Aucune à moins de 24 km</span>'}</div>
+    <h3>Lieux utiles</h3><div class="near" id="tuUtiles"><span style="color:var(--mute)">Calcul des trajets…</span></div><h3>Institutions proches</h3><div class="near">${is.map(row).join('')||'<span style="color:var(--mute)">Aucune à moins de 24 km</span>'}</div>
     <h3>Maisons voisines (moins de 15 km)</h3><div class="near">${hs.map(row).join('')||'—'}</div>`);
   $('#side').querySelectorAll('[data-k]').forEach(d=>d.onclick=e=>{ e.preventDefault(); const g=groups.get(d.dataset.k); if(g){ showGroup(g.key); fit(g.bb,Math.max(18,(g.bb[2]-g.bb[0])*.15),true); } });
-  selected=null; requestDraw();
+  selected=null; requestDraw(); tuAutour();
 }
 $('#tGroup').onclick=()=>{ if(!pion) return; showAround(); if(v.k>=TU.KD) tuVoir(pion.x,pion.y,v.k); else { const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); } };
 /* ---------- zoom par boutons ---------- */
@@ -1807,6 +1900,7 @@ window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,D
   }
   document.getElementById('side').addEventListener('click', e => {
     const a = e.target.closest('.reg-lien'); if (!a) return; e.preventDefault();
+    if (a.dataset.nom) { versRegistre(a.dataset.nom, ''); return; }
     const g = selected && groups.get(selected);
     const nom = g ? (g.t === 'house' ? houses.get(selected).nom.trim() : g.name) : (document.querySelector('#side h2') || {}).textContent;
     versRegistre(nom, g ? g.t : '');
