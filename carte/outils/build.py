@@ -167,6 +167,9 @@ rep("</style>", "body.monde .group,body.monde #tNames,body.monde #tCells,body.mo
 rep("  cv.className=(tool==='cells'||tool==='dist'||tool==='border')?'paint':(nh||lk?'pointer':'');", "  const na=nationAt(e.clientX,e.clientY); cv.className=(tool==='cells'||tool==='dist'||tool==='border')?'paint':(nh||lk||na?'pointer':'');")
 rep("  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }", "  const na=nationAt(e.clientX,e.clientY); if(na){ showNation(na); return; }\n  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }")
 
+# 22. le mode MJ redessine (il voit à travers la terra incognita)
+rep("renderPins(); if(!mjOn){", "renderPins(); requestDraw(); if(!mjOn){")
+
 # 21. recherche étendue au monde ; fiches du monde
 rep("  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());\n  return out;", "  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());\n  out.push(...mondeItems());\n  return out;")
 rep("function go(x){\n  if(x.k==='t'){ tuAller(x); return; }", "function go(x){\n  if(x.k==='w'){ mondeAller(x.o); return; }\n  if(x.k==='t'){ tuAller(x); return; }")
