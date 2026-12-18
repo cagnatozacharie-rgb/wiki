@@ -1268,19 +1268,29 @@ function archipel(){ if(ARCHI) return ARCHI;
   for(let a=0;a<N;a++) if(!rmax[a]) rmax[a]=rmax[(a+N-1)%N];
   const R=new Float64Array(N); for(let a=0;a<N;a++){ let m=0; for(let d=-14;d<=14;d++) m=Math.max(m,rmax[(a+d+N)%N]); R[a]=m; }
   const Rs=new Float64Array(N); for(let a=0;a<N;a++){ let s=0; for(let d=-10;d<=10;d++) s+=R[(a+d+N)%N]; Rs[a]=s/21; }
-  const DIST=20/KM, ring=t=>{ const f=((t%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*N, i=Math.floor(f)%N, u=f-Math.floor(f), r=Rs[i]*(1-u)+Rs[(i+1)%N]*u+DIST; return [ox+Math.cos(t)*r, oy+Math.sin(t)*r]; };
+  // distance aux côtes : ~30 km en moyenne, qui ondule le long de l'anneau (de 22 à 40 km)
+  const ond=t=>(30+5*Math.sin(t*3+1.3)+3*Math.sin(t*7+.4)+1.5*Math.sin(t*13+2.2))/KM;
+  const ring=t=>{ const f=((t%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*N, i=Math.floor(f)%N, u=f-Math.floor(f), r=Rs[i]*(1-u)+Rs[(i+1)%N]*u+ond(t); return [ox+Math.cos(t)*r, oy+Math.sin(t)*r]; };
+  // contour organique : bruit à plusieurs fréquences, caps et anses
+  const forme=(cx,cy,L,w,th,seed,M)=>{ const P=[], ph=[1,2,3,4,5,6].map(q=>tuHash(seed,40+q)*6.283), am=[.2,.14,.1,.07,.05,.035].map((a,q)=>a*(.6+tuHash(seed,50+q)*.8));
+    const bend=(tuHash(seed,60)-.5)*.5;   // île arquée
+    for(let j=0;j<M;j++){ const a=j/M*6.283; let nz=1; [2,3,5,7,11,17].forEach((f,q)=>nz+=am[q]*Math.sin(a*f+ph[q])); nz=Math.max(.45,nz);
+      let u=Math.cos(a)*L/2*nz, v2=Math.sin(a)*w/2*nz; v2+=bend*(u*u)/(L/2)*.9;
+      P.push(cx+u*Math.cos(th)-v2*Math.sin(th), cy+u*Math.sin(th)+v2*Math.cos(th)); } return P; };
   const iles=[]; let t=tuHash(7,1)*6.283, n=0; const t1=t+2*Math.PI;
-  while(t<t1&&n<120){ n++;
-    const [x,y]=ring(t), rr=Math.hypot(x-ox,y-oy), L=(5+tuHash(n,2)*17)/KM, w=(2.5+tuHash(n,3)*6)/KM, dt=L/rr;
-    const [cx,cy]=ring(t+dt/2), [ax,ay]=ring(t), [bx,by]=ring(t+dt), th=Math.atan2(by-ay,bx-ax), off=(tuHash(n,4)-.5)*4/KM;
-    const icx=cx+Math.cos(th+Math.PI/2)*off, icy=cy+Math.sin(th+Math.PI/2)*off, P=[], M=36;
-    for(let j=0;j<M;j++){ const a=j/M*6.283, nz=1+.22*Math.sin(a*3+tuHash(n,5)*6)+.12*Math.sin(a*5+tuHash(n,6)*6)+.06*Math.sin(a*9+tuHash(n,7)*6);
-      const u=Math.cos(a)*L/2*nz, v2=Math.sin(a)*w/2*nz; P.push(icx+u*Math.cos(th)-v2*Math.sin(th), icy+u*Math.sin(th)+v2*Math.cos(th)); }
-    iles.push({P,cx:icx,cy:icy,th,seed:n});
-    // quelques îlots satellites
-    if(tuHash(n,8)<.5){ const s=(.8+tuHash(n,9)*1.6)/KM, sx2=icx+Math.cos(th+Math.PI/2)*(w*.9+s)*(tuHash(n,10)<.5?1:-1), sy2=icy+Math.sin(th+Math.PI/2)*(w*.9+s)*(tuHash(n,10)<.5?1:-1), Q=[];
-      for(let j=0;j<16;j++){ const a=j/16*6.283, nz=1+.25*Math.sin(a*3+n); Q.push(sx2+Math.cos(a)*s*nz, sy2+Math.sin(a)*s*nz*.7); } iles.push({P:Q,cx:sx2,cy:sy2,th,seed:n+500,petit:true}); }
-    t+=dt+(1.5+tuHash(n,11)*5)/rr/KM;
+  while(t<t1&&n<160){ n++;
+    const [x,y]=ring(t), rr=Math.hypot(x-ox,y-oy), L=(3+Math.pow(tuHash(n,2),1.6)*24)/KM, w=Math.max((2+tuHash(n,3)*7)/KM,L*.28), dt=L/rr;
+    const [ax,ay]=ring(t), [bx,by]=ring(t+dt), th=Math.atan2(by-ay,bx-ax)+(tuHash(n,12)-.5)*.6;
+    const [cx,cy]=ring(t+dt/2), off=(tuHash(n,4)-.5)*9/KM, nx=Math.cos(th+Math.PI/2), ny=Math.sin(th+Math.PI/2);
+    const icx=cx+nx*off, icy=cy+ny*off;
+    iles.push({P:forme(icx,icy,L,w,th,n*13+1,48),cx:icx,cy:icy,th,seed:n});
+    // îlots satellites, parfois en chapelet
+    const ns=tuHash(n,8)<.55?1+Math.floor(tuHash(n,13)*3):0;
+    for(let q=0;q<ns;q++){ const s=(.6+tuHash(n*7+q,9)*1.8)/KM, side=tuHash(n*7+q,10)<.5?1:-1, along=(tuHash(n*7+q,14)-.5)*L*.9, d=w*.6+s*(1.4+q*1.2);
+      const sx2=icx+Math.cos(th)*along+nx*d*side, sy2=icy+Math.sin(th)*along+ny*d*side;
+      iles.push({P:forme(sx2,sy2,s*2*(1+tuHash(n*7+q,15)),s*1.4,th+tuHash(n*7+q,16)*2,n*131+q,20),cx:sx2,cy:sy2,th,seed:n*100+q+500,petit:true}); }
+    // passes irrégulières : étroits goulets ou larges détroits
+    const g=tuHash(n,11); t+=dt+(g<.6?1+g*5:5+(g-.6)*30)/rr/KM;
   }
   const all=new Path2D(); for(const I of iles){ tuPolyPath(all,I.P,0); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<I.P.length;q+=2){ x0=Math.min(x0,I.P[q]); x1=Math.max(x1,I.P[q]); y0=Math.min(y0,I.P[q+1]); y1=Math.max(y1,I.P[q+1]); } I.bb=[x0,y0,x1,y1]; }
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; iles.forEach(I=>{ x0=Math.min(x0,I.bb[0]); y0=Math.min(y0,I.bb[1]); x1=Math.max(x1,I.bb[2]); y1=Math.max(y1,I.bb[3]); });
