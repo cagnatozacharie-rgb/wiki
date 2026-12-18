@@ -1,0 +1,186 @@
+# Construit la carte avec le tissu urbain : version du site (dossier carte/) et maquette (une page autonome).
+# usage : python3 build.py <carte/index.html d'origine> <tissu.js> <geo v2 json> <etat.json> <sortie site index.html> <sortie maquette>
+import sys, json
+src, tissu, geo2, etat, out_site, out_maq = sys.argv[1:7]
+s = open(src).read()
+tu = open(tissu).read() + "\n" + open("monde-data.js").read() + open("monde.js").read()
+
+def rep(a, b, n=1):
+    global s
+    assert s.count(a) >= 1, 'introuvable : ' + a[:80]
+    s = s.replace(a, b, n)
+
+DECODE = r"""
+/* geo.json v2 : chaque frontière n'est stockée qu'une fois (arcs partagés), coordonnées entières au 1/q px, en écarts */
+function decodeGeo(g){
+  if(!g.av) return g;
+  const q=g.q, arcs=[]; let x=0,y=0,o=0;
+  for(const n of g.al){ const a=new Array(n*2); for(let i=0;i<n;i++){ x+=g.av[o++]; y+=g.av[o++]; a[2*i]=x/q; a[2*i+1]=y/q; } arcs.push(a); }
+  const un=d=>{ const r=[]; let x=0,y=0; for(let i=0;i<d.length;i+=2){ x+=d[i]; y+=d[i+1]; r.push(x/q,y/q); } return r; };
+  const C=un(g.c), own=new Map();
+  const cells=g.cells.map((refs,ci)=>{ const p=[]; for(const rf of refs){ const id=rf>=0?rf:~rf, a=arcs[id], n=a.length/2;
+      (own.get(id)||own.set(id,[]).get(id)).push(ci);
+      for(let t=0;t<n-1;t++){ const i=rf>=0?t:n-1-t; p.push(a[2*i],a[2*i+1]); } }
+    p.push(p[0],p[1]); return {c:[C[2*ci],C[2*ci+1]],p}; });
+  const adj=cells.map(()=>new Set());
+  for(const l of own.values()) if(l.length===2&&l[0]!==l[1]){ adj[l[0]].add(l[1]); adj[l[1]].add(l[0]); }
+  for(const [a,b] of g.adjMoins||[]){ adj[a].delete(b); adj[b].delete(a); }
+  for(const [a,b] of g.adjPlus||[]){ adj[a].add(b); adj[b].add(a); }
+  return {W:g.W,H:g.H,kmpx:g.kmpx,cells,adj:adj.map(x=>[...x].sort((a,b)=>a-b)),islets:g.islets.map(un)};
+}
+"""
+
+# 1. chargement : décode le nouveau format
+rep("const [geo,etat]=await Promise.all(", "let [geo,etat]=await Promise.all(")
+rep("D={...geo,...etat,", "geo=decodeGeo(geo); D={...geo,...etat,")
+rep("const SERIF=", DECODE + "\nconst SERIF=")
+
+# 2. tissu urbain, avant l'état
+rep("/* ---------- état ---------- */", tu + "\n/* ---------- état ---------- */")
+
+# 3. dessin : au-delà du zoom KV, tuiles mémorisées (le vieux calque d'une pièce reste pour l'export)
+rep("""  } else {
+    const inside=vc&&""", """  } else if(!exporting){ drawTiles(); } else {
+    const inside=vc&&""")
+rep("paintRelief(c,1/v.k); if(showRoads) paintRoads(c,1/v.k,true);\n  vc=",
+    "paintRelief(c,1/v.k); const od=paintDetail(c,[x0,y0,x0+cw/v.k,y0+ch/v.k],v.k); if(showRoads&&!paintAvenues(c,v.k)) paintRoads(c,1/v.k,true); od.after(c);\n  vc=")
+rep("function invalidate(){ landBmp=null; vc=null; }",
+    "function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); ROADINFO=null; ROADPOLY=null; TUIDX=null; TUIDX_I=0; QUAIS.clear(); }")
+rep("cv.width=Math.round(W*DPR);", "TILES.clear(); cv.width=Math.round(W*DPR);")
+
+# 4. survol : au zoom du tissu, on cerne la maison sans repeindre par-dessus le détail
+rep("ctx.lineWidth=w/v.k; ctx.strokeStyle=col; ctx.stroke(g.path); ctx.fillStyle=colorOf(g); ctx.fill(g.path);",
+    "ctx.lineWidth=w/v.k; ctx.strokeStyle=col; ctx.stroke(g.path); if(v.k>=TU.KD){ ctx.restore(); return; } ctx.fillStyle=colorOf(g); ctx.fill(g.path);")
+rep("if(mode==='maison'&&focus&&houses.has(focus)){", "if(mode==='maison'&&focus&&houses.has(focus)&&v.k<TU.KD){")
+
+# 5. étiquettes du tissu, après les lieux
+rep("  // 3. capitales hiérarchisées", "  drawPoi(); drawFlash();\n  // 3. capitales hiérarchisées")
+
+# 6. zoom plus profond
+s = s.replace("Math.min(14,k2)", "Math.min(120,k2)").replace("Math.min(14,v.k*Math.exp", "Math.min(120,v.k*Math.exp")
+
+# 7. distance : points exacts (un îlot, pas le centre de la cellule), rues comptées à l'entrée et à la sortie
+rep("let dPts=[], dPath=null;", "let dPts=[], dPath=null, distTarget=null, dLegs=[];")
+old_click = s[s.index("function distClick(ci){"):s.index("function setDist(on)")]
+new_click = r"""function distLeg(A,B){
+  if(v.k>=TU.KD){ const T=tuTrajet(A,B); if(T) return {km:T.km,rk:T.rk,poly:T.pts,path:[]}; }
+  const path=route(A.ci,B.ci); let km=0,rk=0;
+  for(let i=1;i<path.length;i++){ const a=cells[path[i-1]],b=cells[path[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(path[i-1],path[i]))) rk+=l; }
+  // départ et arrivée par les rues du quartier (un coude dans la trame)
+  const leg=(ci,x1,y1,x2,y2)=>tuChemin(ci,x1,y1,x2,y2)||tuCoude(ci,x1,y1,x2,y2);
+  if(A.ci===B.ci){ const c=leg(A.ci,A.x,A.y,B.x,B.y); return {km:c.len*KM,rk:0,path:[],legs:[c.pts]}; }
+  const ca=cells[A.ci], cb=cells[B.ci], la=leg(A.ci,A.x,A.y,ca.cx,ca.cy), lb=leg(B.ci,cb.cx,cb.cy,B.x,B.y);
+  return {km:km+(la.len+lb.len)*KM,rk,path,legs:[la.pts,lb.pts]};
+}
+/* itinéraire à étapes : chaque clic ajoute une étape ; Échap ou le bouton Distance terminent */
+function distClick(ci,x,y){
+  if(ci<0) return; if(dPts.length>=12){ dPts=[]; }
+  if(x===undefined){ x=cells[ci].cx; y=cells[ci].cy; }
+  dPts.push({ci,x,y});
+  if(distTarget&&dPts.length===1){ dPts.push(distTarget); distTarget=null; }
+  distCalc();
+}
+function distCalc(){
+  dPath=null; dLegs=[];
+  if(dPts.length<2){ $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>'; requestDraw(); return; }
+  dPath=[]; let km=0, rk=0;
+  for(let i=1;i<dPts.length;i++){ const L=distLeg(dPts[i-1],dPts[i]); km+=L.km; rk+=L.rk; if(L.poly) dLegs.push(L.poly); if(L.legs) dLegs.push(...L.legs); if(L.path.length>1){ if(dPath.length) dLegs.push((v.k>=TU.KD?roadPts(dPath):dPath.map(c=>[cells[c].cx,cells[c].cy]))), dPath=[]; dPath=L.path; } }
+  const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6, n=dPts.length;
+  const noms=[...new Set(dPts.map(q=>nameOf(cells[q.ci].o)))].slice(0,4).join(' → ');
+  $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les ${v.k>=TU.KD?'avenues':'routes'} · ${esc(noms)}</small><small>${n>2?(n-2)+' étape'+(n>3?'s':'')+' · ':''}cliquez pour ajouter une étape</small>`;
+  tuBoutonLien(); requestDraw();
+}
+"""
+s = s.replace(old_click, new_click)
+rep("dPts=[];dPath=null; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; } else { dPts=[];dPath=null; }",
+    "dPts=[];dPath=null; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; } else { dPts=[];dPath=null; distTarget=null; }")
+rep("const pts=dPath.map(i=>[cells[i].cx,cells[i].cy]); const p=new Path2D(); smooth(p,pts);",
+    "const same=dPath.length<2, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }")
+rep("for(const i of dPts){ const sx=cells[i].cx*v.k+v.x, sy=cells[i].cy*v.k+v.y;",
+    "for(const q of dPts){ const sx=q.x*v.k+v.x, sy=q.y*v.k+v.y;")
+rep("if(tool==='dist'){ distClick(ci); return; }", "if(tool==='dist'){ distClick(ci,wx,wy); return; }")
+
+# 8. clic sur un îlot au zoom du tissu
+rep("  if(ci>=0) showGroup(cells[ci].o);\n});", "  if(ci>=0&&v.k>=TU.KD&&showIlot(ci,wx,wy)) return;\n  if(ci>=0) showGroup(cells[ci].o);\n});")
+
+# 9. recherche : aussi les rues, avenues, forums, palais et ports (index construit à la première frappe)
+rep("  return out;\n}\nq.addEventListener('input'", "  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());\n  return out;\n}\nq.addEventListener('input'")
+rep("const r=allItems().filter(x=>norm(x.nom).includes(t)||norm(x.sub).includes(t)).slice(0,14);",
+    "const r=allItems().filter(x=>x.k==='t'?x._n.includes(t):(norm(x.nom).includes(t)||norm(x.sub).includes(t))).slice(0,14);")
+rep("function go(x){\n", "function go(x){\n  if(x.k==='t'){ tuAller(x); return; }\n")
+rep("if(x.k==='p'){ const p=x.p; fit([p.x-40,p.y-40,p.x+40,p.y+40],10,true); return; }", "if(x.k==='p'){ const p=x.p; tuVoir(p.x,p.y,Math.max(v.k,30)); return; }")
+
+# 10. pion et pins à l'échelle de la rue
+rep("if(tool==='pion'){ pion={x:wx,y:wy};", "if(tool==='pion'){ pion=tuPose(wx,wy);")
+rep("const z=pins.find(a=>a.id===id); fit([z.x-40,z.y-40,z.x+40,z.y+40],10,true); });", "const z=pins.find(a=>a.id===id); tuVoir(z.x,z.y,Math.max(v.k,30)); });")
+rep("${esc(x.title)}<span class=\"x\"", "${esc(x.title)}<small style=\"display:block;color:var(--mute)\">${esc(tuAdresse(x.x,x.y))}</small><span class=\"x\"")
+rep("`<dl><dt>Sur le territoire de</dt>", "`<dl><dt>Adresse</dt><dd>${esc(tuAdresse(pion.x,pion.y)||'—')}</dd><dt>Sur le territoire de</dt>")
+rep("$('#tGroup').onclick=()=>{ if(!pion) return; showAround(); const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); };",
+    "$('#tGroup').onclick=()=>{ if(!pion) return; showAround(); if(v.k>=TU.KD) tuVoir(pion.x,pion.y,v.k); else { const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); } };")
+
+rep("function openSide(title,tags,body){\n", "function openSide(title,tags,body){\n  tuSel=null;\n")
+# 11. liens partageables : #ilot=x,y et #trajet=x1,y1,x2,y2
+rep("if (h) setTimeout(() => centrer(h), 600);", "if (h) setTimeout(() => { if (!ouvrirLien(h)) centrer(h); }, 600);")
+
+# 12. calque et légende des métiers
+rep('<button class="btn" id="tRoads">Routes</button>', '<button class="btn" id="tRoads">Routes</button>\n  <button class="btn on" id="tMet" title="Quartiers par métier, visibles au zoom">Métiers</button>')
+rep("  $('#legend').innerHTML=h;\n}", "  try{ if(showMetiers) h+=`<h4 style=\"margin-top:10px\">Quartiers, au zoom</h4><div style=\"display:flex;flex-wrap:wrap;gap:2px 10px\">`+Object.entries(METIERS).filter(([k])=>k!=='ruines').map(([k,m])=>`<div class=\"row\"><span class=\"sw\" style=\"background:${k==='vergers'?'#c9d4b4':m.col.replace('A','.55')}\"></span>${m.mot}</div>`).join('')+`<div class=\"row\"><span class=\"sw\" style=\"background:rgba(190,180,160,.5);border:1px dashed #5f564a\"></span>Ruines</div></div>`; }catch(e){}\n  $('#legend').innerHTML=h;\n}")
+rep("tog('#tNames',on=>showNames=on);", "tog('#tNames',on=>showNames=on); tog('#tMet',on=>{ showMetiers=on; legend(); });")
+
+# 13. population estimée dans la fiche d'une maison
+rep("<dl><dt>Dirigeant</dt>", "<dl><dt>Population</dt><dd>≈ ${nbFr(tuPopMaison(key))} habitants <small style=\"color:var(--mute)\">(estimation)</small></dd><dt>Dirigeant</dt>")
+
+# 14. lien du Registre pour un lieu nommé de la carte (forum, temple, port…)
+rep("    const a = e.target.closest('.reg-lien'); if (!a) return; e.preventDefault();", "    const a = e.target.closest('.reg-lien'); if (!a) return; e.preventDefault();\n    if (a.dataset.nom) { versRegistre(a.dataset.nom, ''); return; }")
+
+# 15. inventaire du quartier dans la fiche d'une maison ; lieux utiles autour du groupe
+rep("<h3>Blason</h3>", "<h3>Dans le quartier</h3><div class=\"near\" id=\"tuInv\"><span style=\"color:var(--mute)\">Recensement…</span></div><h3>Blason</h3>")
+rep("${REG}`);\n  } else if(g.t==='inst'){", "${REG}`); tuInventaire(key);\n  } else if(g.t==='inst'){")
+rep("<h3>Institutions proches</h3>", "<h3>Lieux utiles</h3><div class=\"near\" id=\"tuUtiles\"><span style=\"color:var(--mute)\">Calcul des trajets…</span></div><h3>Institutions proches</h3>")
+rep("  selected=null; requestDraw();\n}\n$('#tGroup')", "  selected=null; requestDraw(); tuAutour();\n}\n$('#tGroup')")
+
+# 16. l'archipel nourricier autour de l'île, visible en dézoomant
+rep("  // survol, sélection (une seule maison à la fois)", "  paintArchipel();\n  // survol, sélection (une seule maison à la fois)")
+rep("resize(); fit(bounds,40,false); kmin=v.k*.7;", "resize(); fit(bounds,40,false); { const A=monde(), kw=Math.min(W/(A.bb[2]-A.bb[0]),H/(A.bb[3]-A.bb[1])); kmin=Math.min(v.k*.7,kw*.95); }")
+
+# 17. le monde au-delà des Voiles : continents au dézoom ; l'île n'est plus qu'une île
+rep("  paintArchipel();\n  // survol", "  paintMonde(); paintArchipel();\n  // survol")
+rep("  for(const l of lieuOrder){\n", "  for(const l of lieuOrder){ if(v.k<KW) break;\n")
+rep("  if(showNames&&v.k<1.9){", "  if(showNames&&v.k<1.9&&v.k>=KW){")
+rep("  // 5. distance, pins, pion", "  paintMondeNoms();\n  // 5. distance, pins, pion")
+rep("const opts=[1,2,5,10,20,50,100];", "const opts=[1,2,5,10,20,50,100,200,500,1000];")
+
+# 18. dézoom (échelle de 100 km et au-delà) : plus de sélection, l'île et son archipel ne s'appellent plus que « Les Arcanes »
+rep("  const [wx,wy]=toWorld(e.clientX,e.clientY); const ci=cellAt(wx,wy); const nh=ci>=0?cells[ci].o:null; const lk=lieuAt(e.clientX,e.clientY);", "  const [wx,wy]=toWorld(e.clientX,e.clientY); const ci=v.k<KW?-1:cellAt(wx,wy); const nh=ci>=0?cells[ci].o:null; const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY);")
+rep("  const ci=cellAt(wx,wy);\n  if(tool==='dist')", "  const ci=v.k<KW?-1:cellAt(wx,wy);\n  if(tool==='dist')")
+rep("  const lk=lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }", "  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }")
+rep("const realmView=showNames&&mode==='maison'&&v.k<1.6;", "const realmView=showNames&&mode==='maison'&&v.k<1.6&&v.k>=KW;")
+rep("  if(showNames&&!realmView){", "  if(showNames&&!realmView&&v.k>=KW){")
+
+# 19. vue lointaine : l'île simplifiée (une terre, sans maisons ni couleurs), filtres et légende cachés
+rep("  if(v.k<KV){\n    if(!landBmp) buildLand();", "  document.body.classList.toggle('monde',enMonde());\n  if(v.k<KW){ paintIleSimple(); }\n  else if(v.k<KV){\n    if(!landBmp) buildLand();")
+rep("const focus=(hover&&groups.has(hover))?hover:(selected&&groups.has(selected)?selected:null);", "const focus=v.k<KW?null:(hover&&groups.has(hover))?hover:(selected&&groups.has(selected)?selected:null);")
+rep("    if(selected&&groups.has(selected)) emph(groups.get(selected),ACC,5);", "    if(selected&&groups.has(selected)&&v.k>=KW) emph(groups.get(selected),ACC,5);")
+rep("</style>", "body.monde .group,body.monde #tNames,body.monde #tCells,body.monde #tCaps,body.monde #tRoads,body.monde #tMet,body.monde #legend{display:none}\n</style>")
+
+# 20. nations du Codex Arcana : clic sur leur nom en vue lointaine
+rep("  cv.className=(tool==='cells'||tool==='dist'||tool==='border')?'paint':(nh||lk?'pointer':'');", "  const na=nationAt(e.clientX,e.clientY); cv.className=(tool==='cells'||tool==='dist'||tool==='border')?'paint':(nh||lk||na?'pointer':'');")
+rep("  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }", "  const na=nationAt(e.clientX,e.clientY); if(na){ showNation(na); return; }\n  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }")
+
+# 21. recherche étendue au monde ; fiches du monde
+rep("  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());\n  return out;", "  if(norm(q.value.trim()).length>=3) out.push(...tuIndex());\n  out.push(...mondeItems());\n  return out;")
+rep("function go(x){\n  if(x.k==='t'){ tuAller(x); return; }", "function go(x){\n  if(x.k==='w'){ mondeAller(x.o); return; }\n  if(x.k==='t'){ tuAller(x); return; }")
+
+open(out_site, 'w').write(s)
+
+# maquette : données dans la page, note de bas de page
+m = s.replace("let [geo,etat]=await Promise.all(['data/geo.json','data/etat.json'].map(u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+' : '+r.status); return r.json(); })));",
+              "let geo=JSON.parse(document.getElementById('geo-data').textContent); const etat=JSON.parse(document.getElementById('etat-data').textContent);")
+assert "geo-data" in m
+s_geo = open(geo2).read(); s_etat = open(etat).read().replace('</', '<\\/')
+m = m.replace("<script", '<script type="application/json" id="geo-data">' + s_geo + '</script><script type="application/json" id="etat-data">' + s_etat + '</script><script', 1)
+m = m.replace("<title>Carte des Arcanes</title>", "<title>Carte des Arcanes, tissu urbain au zoom</title>\n<meta name=\"claude:search\" content=\"Maquette interactive de la carte d'une île-ville imaginaire. En zoomant, chaque quartier se découpe à la volée en rues nommées, îlots, lots, places, jardins, forums et palais, comme un plan de ville vu du dessus. Clic sur un îlot pour son quartier et un itinéraire. Style plan ancien clair, couleurs par grande maison.\">", 1)
+m = m.replace("Maquette : les modifications ne sont pas enregistrées.", "Maquette du 18/12 : zoomez sur une maison ; cliquez un îlot pour son quartier, sa rue et un itinéraire.")
+m = m.replace("kmin=Math.min(v.k*.7,kw*.95); }", "kmin=Math.min(v.k*.7,kw*.95); }\nwindow.__view=(x,y,k)=>{ v={k,x:W/2-x*k,y:H/2-y*k}; requestDraw(); }; window.__cap=id=>{ const g=groups.get(id); const c=cells[g.cap]; return [c.cx,c.cy]; }; window.__tiles=()=>[TILES.size,tileQ.length]; window.__P=(x,y)=>monde().P(x,y); window.__mondeMin=()=>{ const CO=[]; cote().forEach(E=>E.forEach(e=>CO.push(e[0],e[1]))); let b=1e18; monde().terres.forEach(T=>T.L.forEach(([x,y])=>{ for(let q=0;q<CO.length;q+=2){ const d=(CO[q]-x)**2+(CO[q+1]-y)**2; if(d<b) b=d; } })); return Math.sqrt(b)*KM; }; window.__draw=()=>draw(); window.__nat=()=>NAT_HIT.map(h=>[(h[0]+h[2])/2,(h[1]+h[3])/2,h[4].nom]); window.__roads=()=>JSON.stringify(ROADS.map(r=>[r.k,r.p]));", 1)
+open(out_maq, 'w').write(m)
+print('ok', len(s), len(m))
