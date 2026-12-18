@@ -1332,7 +1332,7 @@ function paintArchipel(){ const A=archipel(), k=v.k, vx0=-v.x/k, vy0=-v.y/k, vx1
   ctx.lineWidth=1.1/k; ctx.strokeStyle=BORDER; ctx.stroke(A.all);
   ctx.restore();
   // nom de l'anneau, en vue lointaine
-  if(k<1.6&&k>=KW*2){ ctx.save(); ctx.setTransform(DPR,0,0,DPR,0,0); ctx.font=`italic 500 ${Math.round(13+k*3)}px ${SERIF}`; ctx.textAlign='center'; ctx.fillStyle='rgba(74,90,96,.85)';
+  if(k<1.6&&k>=KW){ ctx.save(); ctx.setTransform(DPR,0,0,DPR,0,0); ctx.font=`italic 500 ${Math.round(13+k*3)}px ${SERIF}`; ctx.textAlign='center'; ctx.fillStyle='rgba(74,90,96,.85)';
     for(const t of [-Math.PI/2, Math.PI/2]){ const [x,y]=A.ring(t), [x2,y2]=A.ring(t+.01), sx=x*k+v.x, sy=y*k+v.y; if(sx<-100||sy<-40||sx>W+100||sy>H+40) continue;
       const r0=Math.hypot(x-A.ox,y-A.oy)*k, off=t<0?-26:30; ctx.save(); ctx.translate(sx,sy+off); ctx.fillText('Archipel nourricier',0,0); ctx.restore(); }
     ctx.restore(); } }
@@ -1342,9 +1342,9 @@ function paintArchipel(){ const A=archipel(), k=v.k, vx0=-v.x/k, vy0=-v.y/k, vx1
    Le continent des royaumes disparus à ~1 100 km (« dix jours de mer »), le détroit d'Eren entre lui et les terres selyar,
    Pyraxis au sud-est. Tout est proposition (non tranché au Registre) sauf les noms repris du canon. */
 let MONDE=null;
-const KW=0.13;                          // en dessous : vue du monde (l'île n'est plus qu'une île)
+const KW=0.272;                         // en dessous (échelle de 100 km et plus) : vue du monde, l'île n'est plus qu'une île
 function monde(){ if(MONDE) return MONDE;
-  const A=archipel(), ox=A.ox, oy=A.oy, P=(x,y)=>[ox-x/KM, oy+y/KM];
+  const A=archipel(), ox=A.ox, oy=A.oy, S=1.22, P=(x,y)=>[ox-x*S/KM, oy+y*S/KM];   // S : tout le monde recule, plus de 1 000 km de mer
   // ligne fractale : déplacement du milieu, graine fixe
   const frac=(pts,closed,lev,rough,seed)=>{ let L=pts.map(p=>P(p[0],p[1]));
     for(let l=0;l<lev;l++){ const N=[], n=L.length, m=closed?n:n-1;
@@ -1357,11 +1357,14 @@ function monde(){ if(MONDE) return MONDE;
     {nom:'Le continent', lab:[2600,150], pts:[[1150,-560],[1060,-430],[1110,-300],[1050,-200],[1090,-40],[1040,90],[1120,180],[1075,262],[1180,420],[1130,620],[1240,800],[1190,1040],[1340,1240],[1560,1390],[1900,1330],[2300,1500],[2800,1390],[3300,1560],[3950,1300],[4150,200],[3950,-820],[3400,-520],[2800,-380],[2200,-450],[1700,-610],[1420,-630]]},
     {nom:'Terres selyar', lab:[1700,-1700], pts:[[1180,-660],[1450,-720],[1800,-870],[2400,-1010],[3000,-950],[3600,-1120],[4100,-1200],[4200,-2500],[3000,-2800],[1800,-2650],[900,-2450],[280,-2050],[-120,-1700],[260,-1380],[600,-1170],[830,-960],[1000,-790]]},
     {nom:'Pyraxis', lab:[-1100,2150], pts:[[-2400,1550],[-1550,1330],[-820,1470],[-300,1260],[180,1520],[700,1760],[1020,2120],[820,2600],[200,3020],[-800,3250],[-1850,3050],[-2550,2450]]}];
-  terres.forEach((T,i)=>{ T.L=frac(T.pts,true,9,.6,11+i*5); T.path=path(T.L,true); });
+  const CO=[]; cote().forEach(E=>E.forEach((e,j)=>{ if(j%6===0) CO.push(e[0],e[1]); }));
+  const dC=(x,y)=>{ let b=1e18; for(let q=0;q<CO.length;q+=2){ const d=(CO[q]-x)**2+(CO[q+1]-y)**2; if(d<b) b=d; } return Math.sqrt(b); }, LOIN=1000/KM;
+  const ecarter=L=>L.map(([x,y])=>{ const d=dC(x,y); if(d>=LOIN+20/KM) return [x,y]; const r=Math.hypot(x-ox,y-oy), f=(r+LOIN+20/KM-d)/r; return [ox+(x-ox)*f, oy+(y-oy)*f]; });
+  terres.forEach((T,i)=>{ T.L=ecarter(frac(T.pts,true,9,.6,11+i*5)); T.path=path(T.L,true); });
   // petites îles du large
-  const iles=[]; for(let j=0;j<26;j++){ const a=tuHash(j,91)*6.283, r=500+tuHash(j,92)*2600, x=Math.cos(a)*r, y=Math.sin(a)*r;
+  const iles=[]; for(let j=0;j<40;j++){ const a=tuHash(j,91)*6.283, r=500+tuHash(j,92)*2600, x=Math.cos(a)*r, y=Math.sin(a)*r;
     if(terres.some(T=>tuInside(T.L.flat(),...P(x,y)))) continue; const s=15+Math.pow(tuHash(j,93),2)*90, q=[]; for(let m=0;m<7;m++){ const b=m/7*6.283; q.push([x+Math.cos(b)*s*(.6+tuHash(j*9+m,94)*.6),y+Math.sin(b)*s*(.5+tuHash(j*9+m,95)*.5)]); }
-    const L=frac(q,true,6,.34,200+j); iles.push(path(L,true)); }
+    const L=frac(q,true,6,.34,200+j); if(L.some(([a,b])=>dC(a,b)<LOIN+20/KM)) continue; iles.push(path(L,true)); }
   // reliefs, fleuves, lac, plateau, frontières des royaumes disparus
   const chaines=[ {pts:[[1750,1180],[2150,960],[2600,900],[3100,1150],[3500,1050]], volc:false},          // Vael, montagnes et citadelles
     {pts:[[3300,-300],[3500,300],[3700,900]], volc:false},
@@ -1382,7 +1385,7 @@ function monde(){ if(MONDE) return MONDE;
     [[2050,380],[2050,100]], [[2500,-30],[2700,180]], [[2720,480],[3000,600],[3400,800]], [[2800,-380],[2700,-30]] ]
     .map((f,i)=>path(frac(f,false,4,.18,600+i),false));
   // les Voiles : un anneau mouvant à ~300 km des côtes
-  const voile=(dk)=>{ const L=[]; for(let j=0;j<=240;j++){ const t=j/240*6.283, r=330+45*Math.sin(t*3+1.1)+28*Math.sin(t*7+.3)+14*Math.sin(t*13+2)+dk; L.push(P(Math.cos(t)*r,Math.sin(t)*r)); } return path(L,true); };
+  const voile=(dk)=>{ const L=[]; for(let j=0;j<=240;j++){ const t=j/240*6.283, r=330+45*Math.sin(t*3+1.1)+28*Math.sin(t*7+.3)+14*Math.sin(t*13+2)+dk; L.push(P(Math.cos(t)*r/S,Math.sin(t)*r/S)); } return path(L,true); };
   const voiles=[voile(-40),voile(0),voile(40)];
   // lieux : nom, position, sorte (ville, ruine, vallée…)
   const lieux=[ ['Velkar',1095,-255,'ville','Ancienne colonie de l’Empire'], ['Eren',1205,-600,'ville','Le détroit d’Eren'], ['Tharos',1380,-380,'region','plaines de Tharos'],
@@ -1435,8 +1438,8 @@ function paintMondeNoms(){ const M=monde(), k=v.k; if(k>.9) return;
   const caps=(t,sx,sy,fs,col)=>{ ctx.font=`600 ${fs}px ${DISPLAY}`; const T=t.toUpperCase(), sp=fs*.35; let tw=0; const ws=[...T].map(c=>{ const w=ctx.measureText(c).width; tw+=w+sp; return w; }); tw-=sp;
     if(!occFree(sx,sy,tw/2,fs*.6)) return; occMark(sx,sy,tw/2,fs*.6); let x=sx-tw/2; [...T].forEach((c,i)=>{ ctx.lineWidth=3; ctx.strokeStyle='rgba(251,250,248,.7)'; ctx.strokeText(c,x+ws[i]/2,sy); ctx.fillStyle=col; ctx.fillText(c,x+ws[i]/2,sy); x+=ws[i]+sp; }); };
   // l'île elle-même, quand elle n'est plus qu'une île
-  if(k<KW){ const sx=M.ox*k+v.x, sy=M.oy*k+v.y; ctx.font=`700 ${Math.round(12+k*40)}px ${DISPLAY}`; txt('Les Arcanes',sx,sy+(bounds[3]-M.oy)*k+26,ctx.font,INK,4); }
-  if(k<.6){ const R=M.P(0,-372), sx=R[0]*k+v.x, sy=R[1]*k+v.y; txt('Les Voiles',sx,sy,`italic 500 ${Math.round(12+k*8)}px ${SERIF}`,'rgba(86,96,140,.85)',3); }
+  if(k<KW){ const A=archipel(), sx=M.ox*k+v.x, sy=A.bb[3]*k+v.y+16; ctx.font=`700 ${Math.round(13+k*30)}px ${DISPLAY}`; txt('Les Arcanes',sx,sy,ctx.font,INK,4); }
+  if(k<.6){ const R=M.P(0,-372/1.22), sx=R[0]*k+v.x, sy=R[1]*k+v.y; txt('Les Voiles',sx,sy,`italic 500 ${Math.round(12+k*8)}px ${SERIF}`,'rgba(86,96,140,.85)',3); }
   if(k<.35) for(const T of M.terres){ const fs=Math.round(Math.min(26,14+k*90)); caps(T.nom,T.lx*k+v.x,T.ly*k+v.y,fs,'rgba(58,53,46,.55)'); }
   if(k>=.025) for(const R of M.royaumes){ const fs=Math.round(Math.min(18,11+k*40)); txt(R.nom,R.x*k+v.x,R.y*k+v.y,`italic 600 ${fs}px ${SERIF}`,'rgba(90,70,60,.75)',3.5); }
   if(k>=.04){ for(const q of M.selyar){ const sx=q[0]*k+v.x, sy=q[1]*k+v.y; ctx.beginPath(); ctx.arc(sx,sy,2.6,0,7); ctx.fillStyle=INK; ctx.fill(); }
@@ -1526,9 +1529,9 @@ function draw(){
   }
   // 4. noms des maisons et monuments, courbés, sans chevauchement
   const minNiv=v.k<1.6?13:v.k<2.6?11:v.k<4?8:0;
-  const realmView=showNames&&mode==='maison'&&v.k<1.6;
+  const realmView=showNames&&mode==='maison'&&v.k<1.6&&v.k>=KW;
   if(realmView){ for(const R of realms){ const sx=R.lab.x*v.k+v.x, sy=R.lab.y*v.k+v.y; if(sx<-300||sy<-100||sx>W+300||sy>H+100) continue; const fs=Math.min(19,R.lab.len*v.k*.95/(R.name.length*.6)); if(fs>=8) curvedLabel(R,fs); } }
-  if(showNames&&!realmView){
+  if(showNames&&!realmView&&v.k>=KW){
     for(const k of nameOrder){
       const g=groups.get(k); if(!g) continue;
       if(g.t==='house'&&houses.get(k).niv<minNiv) continue;
@@ -1940,7 +1943,7 @@ cv.addEventListener('pointermove',e=>{
   lastMove=e; if(!mvq) mvq=requestAnimationFrame(()=>{ mvq=0; hoverAt(lastMove); });
 });
 function hoverAt(e){
-  const [wx,wy]=toWorld(e.clientX,e.clientY); const ci=cellAt(wx,wy); const nh=ci>=0?cells[ci].o:null; const lk=lieuAt(e.clientX,e.clientY);
+  const [wx,wy]=toWorld(e.clientX,e.clientY); const ci=v.k<KW?-1:cellAt(wx,wy); const nh=ci>=0?cells[ci].o:null; const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY);
   if(nh!==hover){ hover=nh; requestDraw(); }
   cv.className=(tool==='cells'||tool==='dist'||tool==='border')?'paint':(nh||lk?'pointer':'');
   const tip=$('#tip');
@@ -1958,11 +1961,11 @@ cv.addEventListener('pointerup',e=>{
   const [wx,wy]=toWorld(e.clientX,e.clientY);
   if(tool==='pion'){ pion=tuPose(wx,wy); $('#tGroup').style.display=''; setTool('select'); requestDraw(); return; }
   if(tool==='pin'){ pendingPin={x:wx,y:wy}; const f=$('#pinform'); f.style.display='block'; f.style.left=Math.min(W-270,e.clientX+10)+'px'; f.style.top=Math.min(H-230,e.clientY+10)+'px'; $('#pTitle').value='';$('#pText').value=''; $('#pTitle').focus(); return; }
-  const ci=cellAt(wx,wy);
+  const ci=v.k<KW?-1:cellAt(wx,wy);
   if(tool==='dist'){ distClick(ci,wx,wy); return; }
   if(tool==='border'){ bordClick(e,ci); return; }
   if(tool==='cells'){ if(ci>=0){ sel.has(ci)?sel.delete(ci):sel.add(ci); updSel(); requestDraw(); } return; }
-  const lk=lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }
+  const lk=v.k<KW?null:lieuAt(e.clientX,e.clientY); if(lk){ showLieu(lk); return; }
   if(ci>=0&&v.k>=TU.KD&&showIlot(ci,wx,wy)) return;
   if(ci>=0) showGroup(cells[ci].o);
 });
