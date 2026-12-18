@@ -6,7 +6,7 @@ Les données viennent de la feuille Google « Archives des Arcanes » : on écri
 - `index.html`, `style.css`, `registre.js` : le Registre.
 - `bibliotheque.js` : la Bibliothèque (servie par l'Apps Script dont l'adresse est dans `config.js`).
 - `blasons.js` : dessins des blasons (RegistreBlasons).
-- `carte/` : carte interactive de l'île.
+- `carte/` : carte interactive de l’île. Au zoom, le tissu urbain (rues nommées, îlots, forums, palais, bâtiments des extensions) est généré dans la page à partir du numéro de chaque cellule : rien n’est stocké. `data/geo.json` est au format v2 (frontières partagées) ; `carte/outils/encoder-geo.py` le refait depuis l’ancien format.
 - `origines/` : onglet Origines (groupes, origines, voies, passé lourd), lu en direct dans les onglets « Origines » et « Voies d’Origine » du Codex Arcana V2 ; `?mj` ajoute l’ancienne origine reprise et le tableau de correspondance.
 - `#/commencer` : parcours « Par où commencer » (lignes « Par où commencer · Groupe » de l’onglet Accueil) ; `?mj#/relecture` : page de relecture du MJ.
 - `config.js` : réglages (feuille, mot de passe MJ, Bibliothèque).
