@@ -635,7 +635,9 @@ function tuSplit(n){
   for(let i=0;i<n.poly.length;i+=2){ const pu=n.poly[i]*ux+n.poly[i+1]*uy, pv=n.poly[i]*vx+n.poly[i+1]*vy; u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv); }
   const cutU=(u1-u0)>=(v1-v0);
   const t=.38+r(3)*.24; let nx,ny,c;
-  if(cutU){ nx=ux;ny=uy;c=u0+(u1-u0)*t; } else { nx=vx;ny=vy;c=v0+(v1-v0)*t; }
+  // les petites rues ne tombent pas à angle droit : coupe de biais, de plus en plus libre en descendant
+  const J=isLot?.16:(n.d<=2?.1:.5), phi=(cutU?th:th+Math.PI/2)+(r(7)-.5)*J; nx=Math.cos(phi); ny=Math.sin(phi);
+  { let c0=1e9,c1=-1e9; for(let i=0;i<n.poly.length;i+=2){ const q=n.poly[i]*nx+n.poly[i+1]*ny; if(q<c0)c0=q; if(q>c1)c1=q; } c=c0+(c1-c0)*t; }
   const [A,cA]=tuClip(n.poly,nx,ny,c,1), [B]=tuClip(n.poly,nx,ny,c,-1);
   if(A.length<6||B.length<6) return n.kids;
   if(cA.length>=4) n.seg=[cA[0],cA[1],cA[2],cA[3]];
@@ -828,6 +830,35 @@ function showIlot(ci,x,y){
 function tuThAt(ci,x,y){ let n=tuRoot(ci); while(n.d<5){ const k=tuSplit(n), ch=k.find(c=>tuInside(c.poly,x,y)); if(!ch) break; n=ch; } return n.th; }
 function tuCoude(ci,ax,ay,bx,by){ const th=tuThAt(ci,ax,ay), ux=Math.cos(th), uy=Math.sin(th), du=(bx-ax)*ux+(by-ay)*uy, dv=(bx-ax)*-uy+(by-ay)*ux;
   return {pts:[[ax,ay],[ax+ux*du,ay+uy*du],[bx,by]], len:Math.abs(du)+Math.abs(dv)}; }
+
+/* ---------- trajets par les rues ----------
+   Réseau d'une cellule : son pourtour, ses grandes rues et ses rues jusqu'à la profondeur 7 ; plus court chemin. */
+function tuReseau(ci,maxD){
+  const r=tuRoot(ci), S=[], ring=r.poly;
+  for(let i=0;i<ring.length;i+=2){ const j=(i+2)%ring.length; S.push([ring[i],ring[i+1],ring[j],ring[j+1]]); }
+  if(r.rad) r.rad.forEach(q=>S.push([q.x1,q.y1,q.x2,q.y2]));
+  const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg) S.push(n.seg.slice()); k.forEach(go); };
+  go(r); return S;
+}
+function tuChemin(ci,ax,ay,bx,by){
+  const S=tuReseau(ci,7);
+  const snap=(x,y)=>{ let best=null,bd=1e18; for(const q of S){ const dx=q[2]-q[0],dy=q[3]-q[1],l=dx*dx+dy*dy; let t=l?((x-q[0])*dx+(y-q[1])*dy)/l:0; t=Math.max(0,Math.min(1,t)); const px=q[0]+dx*t,py=q[1]+dy*t,d=(px-x)**2+(py-y)**2; if(d<bd){bd=d;best=[px,py];} } return best; };
+  const A=snap(ax,ay), B=snap(bx,by); if(!A||!B) return null;
+  const pts=[A,B]; S.forEach(q=>pts.push([q[0],q[1]],[q[2],q[3]]));
+  const key=p=>Math.round(p[0]*1e4)+','+Math.round(p[1]*1e4), id=new Map(), P=[];
+  const nid=p=>{ const k=key(p); let i=id.get(k); if(i===undefined){ i=P.length; id.set(k,i); P.push(p); } return i; };
+  pts.forEach(nid);
+  const adj=P.map(()=>[]);
+  for(const q of S){ const dx=q[2]-q[0],dy=q[3]-q[1],l=Math.hypot(dx,dy); if(!l) continue; const on=[];
+    for(let i=0;i<P.length;i++){ const p=P[i], t=((p[0]-q[0])*dx+(p[1]-q[1])*dy)/(l*l); if(t<-1e-9||t>1+1e-9) continue; const ex=q[0]+dx*t-p[0], ey=q[1]+dy*t-p[1]; if(ex*ex+ey*ey<1e-8) on.push([t,i]); }
+    on.sort((a,b)=>a[0]-b[0]); for(let j=1;j<on.length;j++){ const a=on[j-1][1], b=on[j][1]; if(a===b) continue; const w=(on[j][0]-on[j-1][0])*l; adj[a].push([b,w]); adj[b].push([a,w]); } }
+  const s0=id.get(key(A)), s1=id.get(key(B)), n=P.length, dist=new Float64Array(n).fill(1e18), prev=new Int32Array(n).fill(-1), done=new Uint8Array(n); dist[s0]=0;
+  for(;;){ let u=-1,bd=1e18; for(let i=0;i<n;i++) if(!done[i]&&dist[i]<bd){bd=dist[i];u=i;} if(u<0||u===s1) break; done[u]=1; for(const [w,c] of adj[u]) if(dist[u]+c<dist[w]){ dist[w]=dist[u]+c; prev[w]=u; } }
+  if(dist[s1]>=1e18) return null;
+  const path=[]; for(let u=s1;u>=0;u=prev[u]) path.push(P[u]); path.reverse();
+  const len=dist[s1]+Math.hypot(ax-A[0],ay-A[1])+Math.hypot(bx-B[0],by-B[1]);
+  return {pts:[[ax,ay],...path,[bx,by]],len};
+}
 
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
@@ -1210,8 +1241,9 @@ function distClick(ci,x,y){
   if(dPts.length===2){ const A=dPts[0], B=dPts[1]; dPath=route(A.ci,B.ci); let km=0,rk=0;
     for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
     // départ et arrivée par les rues du quartier (un coude dans la trame)
-    if(A.ci===B.ci){ const c=tuCoude(A.ci,A.x,A.y,B.x,B.y); km=c.len*KM; dLegs=[c.pts]; }
-    else { const ca=cells[A.ci], cb=cells[B.ci], la=tuCoude(A.ci,A.x,A.y,ca.cx,ca.cy), lb=tuCoude(B.ci,cb.cx,cb.cy,B.x,B.y); km+=(la.len+lb.len)*KM; dLegs=[la.pts,lb.pts]; }
+    const leg=(ci,x1,y1,x2,y2)=>tuChemin(ci,x1,y1,x2,y2)||tuCoude(ci,x1,y1,x2,y2);
+    if(A.ci===B.ci){ const c=leg(A.ci,A.x,A.y,B.x,B.y); km=c.len*KM; dLegs=[c.pts]; }
+    else { const ca=cells[A.ci], cb=cells[B.ci], la=leg(A.ci,A.x,A.y,ca.cx,ca.cy), lb=leg(B.ci,cb.cx,cb.cy,B.x,B.y); km+=(la.len+lb.len)*KM; dLegs=[la.pts,lb.pts]; }
     const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6;
     $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[A.ci].o))} → ${esc(nameOf(cells[B.ci].o))}</small>`; }
   else $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>';
