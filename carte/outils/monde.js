@@ -108,6 +108,7 @@ function paintMonde(){ if(v.k>=.6&&!enMonde()) return; const M=monde(), k=v.k, v
   for(const [w,col] of [[60,'#d6dee0'],[16,'#e2e8e9']]){ ctx.lineWidth=Math.min(Math.max(w/KM,w/12/k),w*2/k); ctx.strokeStyle=col; ctx.stroke(G.p); }
   ctx.fillStyle='#e9e4d6'; ctx.fill(G.p,'evenodd');
   ctx.save(); ctx.clip(G.p,'evenodd');
+  paintBiomesTeinte(k);
   for(const N of M.nations){ ctx.globalAlpha=.2; ctx.fillStyle=N.teinte; ctx.fill(N.zone,'evenodd'); ctx.globalAlpha=.55; ctx.lineWidth=1.2/k; ctx.strokeStyle=N.teinte; ctx.stroke(N.zone); ctx.globalAlpha=1; }
   const Z1=k>=.014, Z2=k>=.022;    // le plus large : territoires et capitales seulement
   if(Z1){ ctx.fillStyle='rgba(176,150,112,.22)'; ctx.fill(M.collines,'evenodd');
@@ -125,8 +126,9 @@ function paintMonde(){ if(v.k>=.6&&!enMonde()) return; const M=monde(), k=v.k, v
   // montagnes et volcans
   if(!Z1){ paintInconnu(M,k); ctx.restore(); return; }
   const hz=Math.max(16/KM,5/k);
+  ctx.save(); ctx.clip(G.p,'evenodd'); const bioOk=paintBiomesIcones(k,vx0,vy0,vx1,vy1); ctx.restore();
   ctx.lineWidth=1.1/k; ctx.strokeStyle='rgba(96,86,72,.75)';
-  ctx.beginPath(); for(let i=0;i<M.crêtes.length;i+=2){ const x=M.crêtes[i], y=M.crêtes[i+1]; if(x<vx0-hz||x>vx1+hz||y<vy0-hz||y>vy1+hz) continue; const h=hz*(.8+tuHash(i,7)*.5); ctx.moveTo(x-h*.8,y+h*.35); ctx.lineTo(x,y-h*.6); ctx.lineTo(x+h*.8,y+h*.35); } ctx.stroke();
+  if(!bioOk){ ctx.beginPath(); for(let i=0;i<M.crêtes.length;i+=2){ const x=M.crêtes[i], y=M.crêtes[i+1]; if(x<vx0-hz||x>vx1+hz||y<vy0-hz||y>vy1+hz) continue; const h=hz*(.8+tuHash(i,7)*.5); ctx.moveTo(x-h*.8,y+h*.35); ctx.lineTo(x,y-h*.6); ctx.lineTo(x+h*.8,y+h*.35); } ctx.stroke(); }
   ctx.strokeStyle='rgba(138,62,40,.85)'; for(const q of M.volc){ if(voile(q)) continue; const [x,y]=q, h=hz*1.2; ctx.beginPath(); ctx.moveTo(x-h,y+h*.45); ctx.lineTo(x-h*.2,y-h*.6); ctx.lineTo(x+h*.2,y-h*.6); ctx.lineTo(x+h,y+h*.45); ctx.stroke(); }
   paintInconnu(M,k);
   ctx.restore(); }
@@ -341,3 +343,59 @@ function mondeItems(){ const M=monde(), out=[], it=(nom,sub,col,o)=>out.push({k:
 function mondeAller(o){ const kk=o.type==='nation'?.025:o.type==='ville'?(o.cap?.9:1.3):o.type==='mer'?.015:.06;
   const x=o.type==='nation'&&o.cites.length?o.cites.find(c=>c.cap)||o:o; tuVoir(x.x,x.y,kk);
   if(o.type!=='mer') showNation(o); }
+/* ---------- biomes des continents : teinte douce + semis d'icônes (Azgaar, style « illustrated », MIT) ----------
+   Une case = 30 km. Classe : 1 glace 2 toundra 3 taïga froide 4 taïga 5 forêt 6 steppe 7 désert 8 désert chaud
+   9 savane 10 jungle 11 marais 12 montagne 13 montagne enneigée ; +16 = collines. */
+let BIOMES=null;
+const BIO_TEINTE=[null,'#eef1f0','#d8d7c6','#b7c3ad','#a8bb9c','#b3c79a','#dfd6a8','#ecdcb0','#efd39c','#dccf98','#9cbd8c','#a7baa4','#c7b79e','#ece9e2'];
+function biomes(){ if(BIOMES) return BIOMES.pret?BIOMES:null;
+  const D=BIOMES_DATA; BIOMES={pret:false};
+  const ic={}, noms=Object.keys(D.ic); let reste=noms.length+1;
+  const fini=()=>{ if(--reste) return; construireBiomes(img,ic); BIOMES.pret=true; requestDraw(); };
+  noms.forEach(n=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=96; c.getContext('2d').drawImage(im,0,0,96,96); ic[n]=c; fini(); }; im.onerror=fini; im.src=D.ic[n]; });
+  const img=new Image(); img.onload=fini; img.src=D.png; return null; }
+function construireBiomes(img,ic){ const D=BIOMES_DATA, M=monde(), w=D.w, h=D.h;
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0);
+  const px=x.getImageData(0,0,w,h).data, cl=new Uint8Array(w*h); for(let i=0;i<w*h;i++) cl[i]=px[i*4];
+  // teinte
+  const t=x.createImageData(w,h); for(let i=0;i<w*h;i++){ const b=cl[i]&15; if(!b) continue; const v=parseInt(BIO_TEINTE[b].slice(1),16);
+    t.data[i*4]=v>>16; t.data[i*4+1]=v>>8&255; t.data[i*4+2]=v&255; t.data[i*4+3]=255; }
+  x.putImageData(t,0,0);
+  // adoucie : agrandie deux fois avec un léger flou, pour effacer les marches des cases
+  const c2=document.createElement('canvas'); c2.width=w*2; c2.height=h*2; const x2=c2.getContext('2d'); x2.filter='blur(1.6px)'; x2.imageSmoothingEnabled=true; x2.drawImage(c,0,0,w*2,h*2);
+  // semis : une case sur deux, en quinconce ; niveaux 0 (240 km), 1 (120 km), 2 (60 km)
+  const L=[], H=(i,s)=>tuHash(i*7+s,13), pick=(a,n)=>a+'-'+(1+Math.floor(n*0));
+  const has=n=>ic[n]?n:ic[n.replace(/-\d+$/,'-1')]?n.replace(/-\d+$/,'-1'):null;
+  for(let j=0;j<h;j+=2) for(let i=(j/2%2);i<w;i+=2){ const q=j*w+i, v=cl[q]; if(!v) continue;
+    const b=v&15, col=v>=16, r=H(q,1), r2=H(q,2); let n=null, s=1.5;
+    if(b===12||b===13){ n=(b===13?'mountSnow-':'mount-')+(1+Math.floor(r2*6)); s=2.1; }
+    else if(col&&r<.5){ n='hill-'+(1+Math.floor(r2*4)); s=1.5; }
+    else if(b===3) n='coniferSnow-1';
+    else if(b===4) n='conifer-'+(1+Math.floor(r2*2));
+    else if(b===5){ if(r<.88) n='deciduous-'+(1+Math.floor(r2*2)); }
+    else if(b===10) n=r<.4?'palm-1':'deciduous-'+(1+Math.floor(r2*2));
+    else if(b===9){ if(r<.45){ n='acacia-1'; s=1.7; } else if(r<.7){ n='grass-1'; s=1.3; } }
+    else if(b===6){ if(r<.4){ n='grass-1'; s=1.3; } }
+    else if(b===7){ if(r<.5){ n='dune-1'; s=1.4; } }
+    else if(b===8){ if(r<.5){ n='dune-1'; s=1.4; } else if(r<.65) n='cactus-'+(1+Math.floor(r2*3)); }
+    else if(b===11) n='swamp-'+(1+Math.floor(r2*2));
+    else if(b===2){ if(r<.12){ n='grass-1'; s=1.2; } else if(r<.18) n='deadTree-'+(1+Math.floor(r2*2)); }
+    n=n&&has(n); if(!n) continue;
+    const niv=(i%8===0&&j%8===0)?0:(i%4===0&&j%4===0)?1:2;
+    const kx=D.x0+(i+.5+(H(q,3)-.5)*1.3)*D.pas, ky=D.y0+(j+.5+(H(q,4)-.5)*1.3)*D.pas, [X,Y]=M.P(kx,ky);
+    L.push({x:X,y:Y,c:ic[n],s,niv,inc:false}); }
+  L.sort((a,b)=>a.y-b.y);
+  const tc=document.createElement('canvas').getContext('2d'); if(MONDE_DATA.inc) L.forEach(o=>o.inc=tc.isPointInPath(M.inc,o.x,o.y,'evenodd'));
+  const [X0,Y0]=M.P(D.x0,D.y0);
+  Object.assign(BIOMES,{teinte:c2,X0,Y0,Wm:w*D.pas/KM,Hm:h*D.pas/KM,ic:L}); }
+// teinte des biomes, sous les territoires (dans le clip des terres)
+function paintBiomesTeinte(k){ const B=biomes(); if(!B) return; ctx.save(); ctx.globalAlpha=.75; ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+  ctx.drawImage(B.teinte,B.X0,B.Y0,B.Wm,B.Hm); ctx.restore(); }
+// icônes : niveaux montrés selon l'écart à l'écran ; taille plafonnée
+function paintBiomesIcones(k,vx0,vy0,vx1,vy1){ const B=biomes(); if(!B) return false; const ppk=k/KM;
+  let nmax=-1; for(let n=0;n<3;n++) if(60*Math.pow(2,2-n)*ppk>=13) nmax=n; if(nmax<0) return true;
+  const ecart=60*Math.pow(2,2-nmax)*ppk, taille=Math.min(30,ecart*1.05)/k, m=taille*2;
+  const a=Math.min(1,(k-.012)/.006); ctx.save(); ctx.globalAlpha=a;
+  for(const o of B.ic){ if(o.niv>nmax||o.y<vy0-m||o.y>vy1+m||o.x<vx0-m||o.x>vx1+m) continue; if(o.inc&&!mjOn) continue;
+    const t=taille*o.s/1.5; ctx.drawImage(o.c,o.x-t/2,o.y-t*.82,t,t); }
+  ctx.restore(); return true; }

@@ -3,7 +3,7 @@
 import sys, json
 src, tissu, geo2, etat, out_site, out_maq = sys.argv[1:7]
 s = open(src).read()
-tu = open(tissu).read() + "\n" + open("monde-data.js").read() + open("monde.js").read()
+tu = open(tissu).read() + "\n" + open("monde-data.js").read() + open("biomes-data.js").read() + open("monde.js").read()
 
 def rep(a, b, n=1):
     global s
