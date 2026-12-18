@@ -710,12 +710,11 @@ function paintDetail(c,cull,k){
     walk(tuRoot(i)); P0.addPath(cc.path); any=true;
   }
   if(!any){ out.after=()=>{}; return out; }
-  c.save(); c.lineCap='butt'; c.lineJoin='round';
+  c.save(); c.clip(P0); c.lineCap='butt'; c.lineJoin='round';   // rien ne déborde des quartiers (baies, côtes creuses)
   if(k>=10){ c.fillStyle=`rgba(244,240,232,${Math.min(.42,(k-10)/30)})`; c.fill(P0); } // au plus près, la couleur de la maison s'adoucit
   c.fillStyle=`rgba(70,60,48,${.16*fade})`; c.fill(built,'evenodd');
   c.fillStyle=`rgba(70,60,48,${.13*fade})`; c.fill(built);
   for(const t in MP){ c.fillStyle=METIERS[t].col.replace("A",String(.32*fade)); c.fill(MP[t]); }
-  if(k>=4) paintQuais(c,cull,k,fade,out);
   if(showLots){ c.fillStyle='rgba(251,250,248,.55)'; c.fill(court); c.lineWidth=1/k; c.strokeStyle='rgba(60,50,40,.5)'; c.stroke(lots); }
   const ws=Object.keys(ST).map(Number).sort((a,b)=>b-a);
   for(const w of ws){ const px=w*TU.M*k; if(px<.35) continue; c.lineWidth=Math.max(w*TU.M,.7/k); c.globalAlpha=fade*Math.min(1,px/1.2+.25); c.strokeStyle='#f7f4ee'; c.stroke(ST[w]); }
@@ -727,6 +726,7 @@ function paintDetail(c,cull,k){
   if(showBuilt){ c.fillStyle='rgba(190,180,160,.35)'; c.fill(ruines); c.setLineDash([5/k,3.5/k]); c.lineWidth=Math.max(1.1/k,6*TU.M); c.strokeStyle='rgba(95,86,74,.75)'; c.stroke(ruines); c.setLineDash([]);
     c.fillStyle='rgba(95,86,74,.7)'; const pr=Math.max(5*TU.M,.9/k); for(let j=0;j<pierres.length;j+=2) c.fillRect(pierres[j]-pr,pierres[j+1]-pr,pr*2,pr*2); }
   c.restore();
+  if(k>=4) paintQuais(c,cull,k,fade,out);     // hors du découpage : les jetées avancent dans l'eau
   // forum, palais et places du centre : posés après les avenues, qui s'arrêtent à leur bord
   out.after=c=>{ c.save(); c.globalAlpha=fade; c.lineJoin='round';
     c.fillStyle='#f3efe6'; c.fill(cplaces); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(cplaces);
@@ -742,7 +742,7 @@ function roadPts(p){ const P=[[cells[p[0]].cx,cells[p[0]].cy]]; for(let i=1;i<p.
 function paintAvenues(c,k){
   if(k<TU.KD) return false;
   if(!ROADPOLY){ ROADPOLY={1:new Path2D(),2:new Path2D(),3:new Path2D()}; for(const r of ROADS){ const P=roadPts(r.p), Q=ROADPOLY[r.k]; Q.moveTo(P[0][0],P[0][1]); for(const q of P.slice(1)) Q.lineTo(q[0],q[1]); } }
-  c.save(); c.lineJoin='round'; c.lineCap='round';
+  c.save(); c.clip(allPath); c.lineJoin='round'; c.lineCap='round';
   if(k<5){ for(const [lvl,w,col] of [[3,1.1,'#9a8060'],[2,1.5,'#8a6a4a'],[1,2.6,'#6b4a30']]){ c.lineWidth=(w+1.8)/k; c.strokeStyle='rgba(251,250,248,.65)'; c.stroke(ROADPOLY[lvl]); c.lineWidth=w/k; c.strokeStyle=col; c.stroke(ROADPOLY[lvl]); } c.restore(); return true; }
   for(const lvl of [3,2,1]){ c.lineWidth=AV_W[lvl]*TU.M+2.4/k; c.strokeStyle='rgba(111,104,93,.55)'; c.stroke(ROADPOLY[lvl]); }
   for(const lvl of [3,2,1]){ c.lineWidth=AV_W[lvl]*TU.M; c.strokeStyle='#efe9dc'; c.stroke(ROADPOLY[lvl]); }
@@ -856,8 +856,8 @@ function tuCoude(ci,ax,ay,bx,by){ const th=tuThAt(ci,ax,ay), ux=Math.cos(th), uy
 function tuReseau(ci,maxD){
   const r=tuRoot(ci), S=[], ring=r.poly;
   for(let i=0;i<ring.length;i+=2){ const j=(i+2)%ring.length; S.push([ring[i],ring[i+1],ring[j],ring[j+1]]); }
-  if(r.rad) r.rad.forEach(q=>S.push([q.x1,q.y1,q.x2,q.y2]));
-  const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg) S.push(n.seg.slice()); k.forEach(go); };
+  if(r.rad) r.rad.forEach(q=>{ if(tuSegDans(ring,q.x1,q.y1,q.x2,q.y2)) S.push([q.x1,q.y1,q.x2,q.y2]); });
+  const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg&&tuSegDans(ring,...n.seg)) S.push(n.seg.slice()); k.forEach(go); };
   go(r); return S;
 }
 function tuChemin(ci,ax,ay,bx,by){
@@ -884,14 +884,15 @@ function tuChemin(ci,ax,ay,bx,by){
    Couloir : les cellules du trajet grossier et leurs voisines. Rues fines (profondeur 7) dans les cellules
    de départ et d'arrivée, grandes rues seulement (profondeur 3) ailleurs, comme un vrai calcul d'itinéraire.
    Temps : 5 km/h sur les avenues, 3 km/h dans les rues (mêmes allures que l'outil Distance). */
+function tuSegDans(ring,x1,y1,x2,y2){ for(const t of [.15,.35,.5,.65,.85]) if(!tuInside(ring,x1+(x2-x1)*t,y1+(y2-y1)*t)) return false; return true; }
 function tuTrajet(A,B){
   const coarse=route(A.ci,B.ci), set=new Set(coarse); coarse.forEach(i=>ADJ[i].forEach(j=>set.add(j)));
   const S=[];
   for(const ci of set){ const g=groups.get(cells[ci].o); const r=tuRoot(ci), ring=r.poly;
     for(let i=0;i<ring.length;i+=2){ const j=(i+2)%ring.length; S.push([ring[i],ring[i+1],ring[j],ring[j+1],0]); }
-    if(r.rad) r.rad.forEach(q=>S.push([q.x1,q.y1,q.x2,q.y2,q.road?1:0]));
+    if(r.rad) r.rad.forEach(q=>{ if(tuSegDans(ring,q.x1,q.y1,q.x2,q.y2)) S.push([q.x1,q.y1,q.x2,q.y2,q.road?1:0]); });
     const maxD=(ci===A.ci||ci===B.ci)?7:3;
-    const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg) S.push([...n.seg,0]); k.forEach(go); };
+    const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg&&tuSegDans(ring,...n.seg)) S.push([...n.seg,0]); k.forEach(go); };
     if(g&&g.t==='house') go(r); }
   const snapIn=(ci,x,y)=>{ const ring=tuRoot(ci).poly; let best=null,bd=1e18;
     for(const q of S){ const mx=(q[0]+q[2])/2,my=(q[1]+q[3])/2; if(!tuInside(ring,mx,my)&&!tuInside(ring,q[0],q[1])) continue;
@@ -967,10 +968,10 @@ function cote(){ if(COTE) return COTE; const cnt=new Map(), E=[];
 function quai(i){ if(QUAIS.has(i)) return QUAIS.get(i);
   const E=cote()[i]; let Q=null;
   const g=groups.get(cells[i].o);
-  if(E.length&&g&&g.t==='house'){ const cx=cells[i].cx, cy=cells[i].cy, m=1/(KM*1000); Q={edges:E,jet:[],bassin:null,port:null};
+  if(E.length&&g&&g.t==='house'){ const cx=cells[i].cx, cy=cells[i].cy, m=1/(KM*1000); Q={edges:E,jet:[],bassin:null,port:null}; const ring=tuRing(i);
     let best=null, bl=0;
     for(const [x1,y1,x2,y2] of E){ const dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy); if(!L) continue; const ux=dx/L, uy=dy/L; let nx=-uy, ny=ux;
-      if((x1+x2)/2*nx+(y1+y2)/2*ny<cx*nx+cy*ny){ nx=-nx; ny=-ny; }   // normale vers la mer
+      { const e2=L*.02, mx=(x1+x2)/2, my=(y1+y2)/2; if(tuInside(ring,mx+nx*e2,my+ny*e2)){ nx=-nx; ny=-ny; } }   // normale vers la mer (un côté creux trompe le centre)
       const e={x1,y1,ux,uy,nx,ny,L}; if(L>bl){ bl=L; best=e; }
       const nj=Math.floor(L/(170*m));
       for(let j=0;j<nj;j++){ const s=tuHash(i*131+j,Math.round(x1*7)&1023); if(s>.42) continue;
