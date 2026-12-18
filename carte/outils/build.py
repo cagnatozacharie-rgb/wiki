@@ -1,9 +1,12 @@
 # Construit la carte avec le tissu urbain : version du site (dossier carte/) et maquette (une page autonome).
 # usage : python3 build.py <carte/index.html d'origine> <tissu.js> <geo v2 json> <etat.json> <sortie site index.html> <sortie maquette>
-import sys, json
+import sys, json, os, hashlib
 src, tissu, geo2, etat, out_site, out_maq = sys.argv[1:7]
+out_data = sys.argv[7] if len(sys.argv) > 7 else os.path.join(os.path.dirname(os.path.abspath(out_site)), "site-data")
 s = open(src).read()
-tu = open(tissu).read() + "\n" + open("monde-data.js").read() + open("biomes-data.js").read() + open("monde.js").read()
+# les données du monde : dans la maquette, dans la page ; sur le site, deux fichiers à part (chargés au premier dézoom)
+DONNEES = "/*@DONNEES_MONDE@*/"
+tu = open(tissu).read() + "\n" + DONNEES + "\n" + open("monde.js").read()
 
 def rep(a, b, n=1):
     global s
@@ -205,10 +208,109 @@ async function mjOuvrir(){ if(mjDroit()||!MJ_CONF) return true;
 if(MJ_CONF&&!mjDroit()&&!(MJ_DEMANDE&&!MJ_CADRE)) $('#tMJ').style.display='none';
 $('#tMJ').onclick=async()=>{ if(!mjOn&&!(await mjOuvrir())) return; mjOn=!mjOn;""")
 
-open(out_site, 'w').write(s)
+# 26. optimisation : fond mis en cache (vue arrêtée, à l'échelle exacte, avec une marge), recopié en glissant ;
+#     en zoomant, peint directement (moitié moins de pixels sur écran haute densité) et sans les noms
+rep("let rq=0; function requestDraw(){ if(!rq) rq=requestAnimationFrame(()=>{rq=0;draw();}); }",
+"""let rq=0, FV=0; function requestVue(){ if(!rq) rq=requestAnimationFrame(()=>{rq=0;draw();}); }
+function requestDraw(){ FV++; requestVue(); }   // quelque chose a changé : le fond mis en cache est à refaire ; requestVue : seule la vue (glisser, zoom, survol)
+/* ---------- fond mis en cache ----------
+   La mer, la terre (tuiles), le monde et l'archipel sont peints une fois pour une vue arrêtée, avec une marge, dans une image
+   à l'échelle exacte ; en glissant on ne fait que la recopier, sans l'étirer. En zoomant (ou tant que des tuiles arrivent),
+   on peint directement, et le cache est refait à l'arrêt. Sur écran haute densité, le zoom est peint à moitié moins de pixels. */
+const FMARGE=160;
+let FOND=null, FZK=0, FZT=-1e9, FVV=-1, FVT=-1e9, FAG=false, FMANQUE=false, FTIMER=0, FRED=null, FZOOM=false;
+function fondPlus(ms){ clearTimeout(FTIMER); FTIMER=setTimeout(requestVue,ms); }
+function fondReduit(){ const s={ctx,DPR}; if(!FRED||FRED.width!==W||FRED.height!==H) FRED=mk(W,H);
+  ctx=FRED.getContext('2d'); DPR=1; try{ peindreFond(); } finally{ ctx=s.ctx; DPR=s.DPR; }
+  ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingQuality='low'; ctx.drawImage(FRED,0,0,W*DPR,H*DPR); }
+function fondConstruire(){ const m=FMARGE, w=W+2*m, h=H+2*m;
+  if(!FOND||FOND.cv.width!==Math.round(w*DPR)||FOND.cv.height!==Math.round(h*DPR)) FOND={cv:mk(Math.round(w*DPR),Math.round(h*DPR))};
+  const s={ctx,v,W,H}; ctx=FOND.cv.getContext('2d'); W=w; H=h; v={k:s.v.k,x:s.v.x+m,y:s.v.y+m};
+  try{ peindreFond(); } finally{ ctx=s.ctx; v=s.v; W=s.W; H=s.H; }
+  Object.assign(FOND,{sig:FV+'|'+mjOn,k:v.k,x:v.x,y:v.y,dpr:DPR}); }
+function fondDessiner(){ const now=performance.now();
+  if(v.k!==FZK){ FZK=v.k; FZT=now; }
+  if(FV!==FVV){ FAG=now-FVT<150; FVV=FV; FVT=now; } else if(now-FVT>=150) FAG=false;
+  FZOOM=now-FZT<150;
+  if(exporting||VOILE_TRAIT){ peindreFond(); return; }
+  if(FZOOM){ if(DPR>1.01) fondReduit(); else peindreFond(); fondPlus(170); return; }
+  if(FMANQUE||FAG){ FMANQUE=false; peindreFond(); fondPlus(170); return; }
+  const m=FMARGE, ok=FOND&&FOND.sig===FV+'|'+mjOn&&FOND.k===v.k&&FOND.dpr===DPR&&Math.abs(v.x-FOND.x)<=m&&Math.abs(v.y-FOND.y)<=m;
+  if(!ok) fondConstruire();
+  ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(FOND.cv,Math.round((v.x-FOND.x-m)*DPR),Math.round((v.y-FOND.y-m)*DPR)); }""")
+rep("""function draw(){
+  if(!W) return; const t0=performance.now();
+  if(!seaBmp) buildSea();
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=SEA; ctx.fillRect(0,0,W,H);""",
+"""function draw(){
+  if(!W) return; const t0=performance.now(); budgetNeuf();
+  if(!seaBmp) buildSea();
+  document.body.classList.toggle('monde',enMonde());
+  fondDessiner(); voilesPlacer();
+  if(BUD.manque){ FOND=null; FMANQUE=true; requestVue(); }
+  dessus(t0); }
+/* le fond : mer, île ou tuiles, monde, archipel (rien qui dépende du survol) */
+function peindreFond(){
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=SEA; ctx.fillRect(0,0,W,H);""")
+rep("""  ctx.drawImage(seaBmp,-M0*v.k+v.x,-M0*v.k+v.y,seaBmp.width*v.k,seaBmp.height*v.k);
+  document.body.classList.toggle('monde',enMonde());
+  if(v.k<KW){ paintIleSimple(); }""","""  ctx.drawImage(seaBmp,-M0*v.k+v.x,-M0*v.k+v.y,seaBmp.width*v.k,seaBmp.height*v.k);
+  if(v.k<KW){ paintIleSimple(); }""")
+rep("""  paintMonde(); paintArchipel();
+  // survol, sélection (une seule maison à la fois)""","""  paintMonde(); paintArchipel(); }
+/* par-dessus le fond, à chaque image : survol, sélection, noms, épingles */
+function dessus(t0){
+  // survol, sélection (une seule maison à la fois)""")
+rep("""  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+  occReset();""","""  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+  // pendant un zoom, pas de noms (ils reviennent à l'arrêt)
+  if(FZOOM&&!exporting) NAT_HIT=[]; else {
+  occReset();""")
+rep("  drawPoi(); drawFlash();\n","  drawPoi();\n")
+rep("""  paintMondeNoms();
+  // 5. distance, pins, pion""","""  paintMondeNoms(); }
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; drawFlash();
+  // 5. distance, pins, pion""")
+# survol, glisser, zoom, animation du repère : la vue seule (le fond en cache reste bon)
+rep("  if(moving){ moving.sx=e.clientX; moving.sy=e.clientY; requestDraw(); return; }","  if(moving){ moving.sx=e.clientX; moving.sy=e.clientY; requestVue(); return; }")
+rep("if(drag.moved){ v.x=drag.vx+dx; v.y=drag.vy+dy; requestDraw(); } return; }","if(drag.moved){ v.x=drag.vx+dx; v.y=drag.vy+dy; requestVue(); } return; }")
+rep("  if(nh!==hover){ hover=nh; requestDraw(); }","  if(nh!==hover){ hover=nh; requestVue(); }")
+rep("if(hover){hover=null;requestDraw();} });","if(hover){hover=null;requestVue();} });")
+rep("v.y=e.clientY-(e.clientY-v.y)*(k2/v.k); v.k=k2; requestDraw();","v.y=e.clientY-(e.clientY-v.y)*(k2/v.k); v.k=k2; requestVue();")
+s=s.replace("(function f(){ requestDraw(); if(tuFlash&&performance.now()-tuFlash.t<2600) requestAnimationFrame(f); else { tuFlash=null; requestDraw(); } })()","(function f(){ requestVue(); if(tuFlash&&performance.now()-tuFlash.t<2600) requestAnimationFrame(f); else { tuFlash=null; requestVue(); } })()")
+assert s.count("(function f(){ requestVue();")==2
+rep("function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth;H=innerHeight; TILES.clear();","function resize(){ DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth;H=innerHeight; TILES.clear(); FOND=null; FRED=null;")
+# calculs d'avance quand la vue s'arrête
+rep("  (window.__t=window.__t||[]).push(performance.now()-t0);","  if(!FZOOM&&!BUD.manque) prepPlus();\n  (window.__t=window.__t||[]).push(performance.now()-t0);")
+# calque des Voiles animées
+rep("</style>", "#voilesAnim{position:absolute;left:0;top:0;pointer-events:none;display:none;transform-origin:0 0;will-change:transform}\n#voilesAnim .vr{position:absolute;inset:0;animation:voileTourne 31s ease-in-out infinite alternate}\n#voilesAnim .vc{position:absolute;inset:0;width:100%;height:100%;animation:voileOnde 14s ease-in-out infinite alternate,voileLueur 9s ease-in-out infinite alternate}\n@keyframes voileTourne{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}\n@keyframes voileOnde{from{transform:scale(.982)}to{transform:scale(1.018)}}\n@keyframes voileLueur{from{opacity:.5}to{opacity:1}}\n</style>")
+
+# 27. site : les données du monde dans deux fichiers à part, au nom tiré de leur contenu (mis en cache pour de bon)
+def objet(js, nom):
+    i = js.index('const ' + nom + '=') + len('const ' + nom + '='); j = js.rindex('}')
+    return json.loads(js[i:j + 1])
+md = open("monde-data.js").read(); bd = open("biomes-data.js").read()
+MD = objet(md, 'MONDE_DATA'); BD = objet(bd, 'BIOMES_DATA')
+BD['licence'] = bd[bd.index('/*') + 2:bd.index('*/')].strip()
+os.makedirs(out_data, exist_ok=True)
+for f in os.listdir(out_data):
+    if f.startswith(('monde-', 'biomes-')) and f.endswith('.json'): os.remove(os.path.join(out_data, f))
+noms = {}
+for nom, obj in (('monde', MD), ('biomes', BD)):
+    txt = json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+    h = hashlib.sha256(txt.encode()).hexdigest()[:8]
+    noms[nom] = nom + '-' + h + '.json'
+    open(os.path.join(out_data, noms[nom]), 'w').write(txt)
+site_decl = ("/* données du monde chargées au premier dézoom (voir mondeCharger) ; icônes de relief des biomes : Azgaar, MIT, notice dans le fichier des biomes */\n"
+    "let MONDE_DATA=null, BIOMES_DATA=null;\nconst MONDE_BB=" + json.dumps(MD['bb']) + ", MONDE_URL='data/" + noms['monde'] + "', BIOMES_URL='data/" + noms['biomes'] + "';")
+
+assert s.count(DONNEES) == 1
+open(out_site, 'w').write(s.replace(DONNEES, site_decl))
+print('données du site :', out_data, noms)
 
 # maquette : données dans la page, note de bas de page
-m = s.replace("let [geo,etat]=await Promise.all(['data/geo.json','data/etat.json'].map(u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+' : '+r.status); return r.json(); })));",
+m = s.replace(DONNEES, md + bd)
+m = m.replace("let [geo,etat]=await Promise.all(['data/geo.json','data/etat.json'].map(u=>fetch(u).then(r=>{ if(!r.ok) throw new Error(u+' : '+r.status); return r.json(); })));",
               "let geo=JSON.parse(document.getElementById('geo-data').textContent); const etat=JSON.parse(document.getElementById('etat-data').textContent);")
 assert "geo-data" in m
 s_geo = open(geo2).read(); s_etat = open(etat).read().replace('</', '<\\/')
@@ -217,6 +319,6 @@ m = m.replace("<title>Carte des Arcanes</title>", "<title>Carte des Arcanes, tis
 m = m.replace("const r=await fetch('data/decouvertes.json',{cache:'no-store'}); if(r.ok) pub=await r.json();", "")
 m = m.replace("<script src=\"../config.js\"></script>\n", "")
 m = m.replace("Maquette : les modifications ne sont pas enregistrées.", "Maquette du 18/12 : zoomez sur une maison ; cliquez un îlot pour son quartier, sa rue et un itinéraire.")
-m = m.replace("kmin=Math.min(v.k*.7,kw*.95); }", "kmin=Math.min(v.k*.7,kw*.95); }\nwindow.__view=(x,y,k)=>{ v={k,x:W/2-x*k,y:H/2-y*k}; requestDraw(); }; window.__cap=id=>{ const g=groups.get(id); const c=cells[g.cap]; return [c.cx,c.cy]; }; window.__tiles=()=>[TILES.size,tileQ.length]; window.__P=(x,y)=>monde().P(x,y); window.__M=()=>monde(); window.__mondeMin=()=>{ const CO=[]; cote().forEach(E=>E.forEach(e=>CO.push(e[0],e[1]))); let b=1e18; monde().terres.forEach(T=>T.L.forEach(([x,y])=>{ for(let q=0;q<CO.length;q+=2){ const d=(CO[q]-x)**2+(CO[q+1]-y)**2; if(d<b) b=d; } })); return Math.sqrt(b)*KM; }; window.__draw=()=>draw(); window.__nat=()=>NAT_HIT.map(h=>[(h[0]+h[2])/2,(h[1]+h[3])/2,h[4].nom]); window.__roads=()=>JSON.stringify(ROADS.map(r=>[r.k,r.p]));", 1)
+m = m.replace("kmin=Math.min(v.k*.7,kw*.95); }", "kmin=Math.min(v.k*.7,kw*.95); }\nwindow.__view=(x,y,k)=>{ v={k,x:W/2-x*k,y:H/2-y*k}; requestVue(); }; window.__cap=id=>{ const g=groups.get(id); const c=cells[g.cap]; return [c.cx,c.cy]; }; window.__tiles=()=>[TILES.size,tileQ.length]; window.__P=(x,y)=>monde().P(x,y); window.__M=()=>monde(); window.__A=()=>archipel(); window.__fond=()=>FOND?{k:FOND.k,sig:FOND.sig,w:FOND.cv.width,fv:FV}:{fv:FV}; window.__mondeMin=()=>{ const CO=[]; cote().forEach(E=>E.forEach(e=>CO.push(e[0],e[1]))); let b=1e18; monde().terres.forEach(T=>T.L.forEach(([x,y])=>{ for(let q=0;q<CO.length;q+=2){ const d=(CO[q]-x)**2+(CO[q+1]-y)**2; if(d<b) b=d; } })); return Math.sqrt(b)*KM; }; window.__draw=()=>draw(); window.__nat=()=>NAT_HIT.map(h=>[(h[0]+h[2])/2,(h[1]+h[3])/2,h[4].nom]); window.__roads=()=>JSON.stringify(ROADS.map(r=>[r.k,r.p]));", 1)
 open(out_maq, 'w').write(m)
 print('ok', len(s), len(m))
