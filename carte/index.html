@@ -860,6 +860,50 @@ function tuChemin(ci,ax,ay,bx,by){
   return {pts:[[ax,ay],...path,[bx,by]],len};
 }
 
+/* ---------- plus court chemin entre deux points, sur toutes les rues ----------
+   Couloir : les cellules du trajet grossier et leurs voisines. Rues fines (profondeur 7) dans les cellules
+   de départ et d'arrivée, grandes rues seulement (profondeur 3) ailleurs, comme un vrai calcul d'itinéraire.
+   Temps : 5 km/h sur les avenues, 3 km/h dans les rues (mêmes allures que l'outil Distance). */
+function tuTrajet(A,B){
+  const coarse=route(A.ci,B.ci), set=new Set(coarse); coarse.forEach(i=>ADJ[i].forEach(j=>set.add(j)));
+  const S=[];
+  for(const ci of set){ const g=groups.get(cells[ci].o); const r=tuRoot(ci), ring=r.poly;
+    for(let i=0;i<ring.length;i+=2){ const j=(i+2)%ring.length; S.push([ring[i],ring[i+1],ring[j],ring[j+1],0]); }
+    if(r.rad) r.rad.forEach(q=>S.push([q.x1,q.y1,q.x2,q.y2,q.road?1:0]));
+    const maxD=(ci===A.ci||ci===B.ci)?7:3;
+    const go=n=>{ if(n.d>maxD||n.kind==='ilot'||n.kind==='lot') return; const k=tuSplit(n); if(n.seg) S.push([...n.seg,0]); k.forEach(go); };
+    if(g&&g.t==='house') go(r); }
+  const snapIn=(ci,x,y)=>{ const ring=tuRoot(ci).poly; let best=null,bd=1e18;
+    for(const q of S){ const mx=(q[0]+q[2])/2,my=(q[1]+q[3])/2; if(!tuInside(ring,mx,my)&&!tuInside(ring,q[0],q[1])) continue;
+      const dx=q[2]-q[0],dy=q[3]-q[1],l=dx*dx+dy*dy; let t=l?((x-q[0])*dx+(y-q[1])*dy)/l:0; t=Math.max(0,Math.min(1,t)); const px=q[0]+dx*t,py=q[1]+dy*t,d=(px-x)**2+(py-y)**2; if(d<bd){bd=d;best=[px,py];} }
+    return best; };
+  const a=snapIn(A.ci,A.x,A.y), b=snapIn(B.ci,B.x,B.y); if(!a||!b) return null;
+  // sommets : bouts de segments + points de départ et d'arrivée, rangés dans une grille
+  const key=p=>Math.round(p[0]*1e4)+','+Math.round(p[1]*1e4), id=new Map(), P=[], GS=.5, grid=new Map();
+  const nid=p=>{ const k=key(p); let i=id.get(k); if(i===undefined){ i=P.length; id.set(k,i); P.push(p); const gk=Math.floor(p[0]/GS)+':'+Math.floor(p[1]/GS); (grid.get(gk)||grid.set(gk,[]).get(gk)).push(i); } return i; };
+  nid(a); nid(b); S.forEach(q=>{ nid([q[0],q[1]]); nid([q[2],q[3]]); });
+  const adj=P.map(()=>[]);
+  for(const q of S){ const dx=q[2]-q[0],dy=q[3]-q[1],l=Math.hypot(dx,dy); if(!l) continue; const on=[];
+    const x0=Math.floor(Math.min(q[0],q[2])/GS), x1=Math.floor(Math.max(q[0],q[2])/GS), y0=Math.floor(Math.min(q[1],q[3])/GS), y1=Math.floor(Math.max(q[1],q[3])/GS);
+    const steps=Math.max(x1-x0,y1-y0)+1;
+    // on ne parcourt que les cases de la grille le long du segment
+    const seen=new Set();
+    for(let s2=0;s2<=steps*2;s2++){ const t=s2/(steps*2), cx=Math.floor((q[0]+dx*t)/GS), cy=Math.floor((q[1]+dy*t)/GS);
+      for(let ox=-1;ox<=1;ox++) for(let oy=-1;oy<=1;oy++){ const gk=(cx+ox)+':'+(cy+oy); if(seen.has(gk)) continue; seen.add(gk); const L=grid.get(gk); if(!L) continue;
+        for(const i of L){ const p=P[i], tt=((p[0]-q[0])*dx+(p[1]-q[1])*dy)/(l*l); if(tt<-1e-9||tt>1+1e-9) continue; const ex=q[0]+dx*tt-p[0], ey=q[1]+dy*tt-p[1]; if(ex*ex+ey*ey<1e-8) on.push([tt,i]); } } }
+    on.sort((u,w)=>u[0]-w[0]); const sp=q[4]?1.03:1; // le plus court en distance ; une avenue ne gagne qu’à longueur presque égale
+    for(let j=1;j<on.length;j++){ const u=on[j-1][1], w=on[j][1]; if(u===w) continue; const len=(on[j][0]-on[j-1][0])*l; adj[u].push([w,len/sp,len,q[4]]); adj[w].push([u,len/sp,len,q[4]]); } }
+  // Dijkstra avec un tas
+  const s0=id.get(key(a)), s1=id.get(key(b)), n=P.length, dist=new Float64Array(n).fill(1e18), prev=new Int32Array(n).fill(-1), pe=new Array(n), heap=[[0,s0]]; dist[s0]=0;
+  const push=x=>{ heap.push(x); let i=heap.length-1; while(i>0){ const pa=(i-1)>>1; if(heap[pa][0]<=heap[i][0]) break; [heap[pa],heap[i]]=[heap[i],heap[pa]]; i=pa; } };
+  const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ const l2=2*i+1,r2=l2+1; let m=i; if(l2<heap.length&&heap[l2][0]<heap[m][0]) m=l2; if(r2<heap.length&&heap[r2][0]<heap[m][0]) m=r2; if(m===i) break; [heap[m],heap[i]]=[heap[i],heap[m]]; i=m; } } return top; };
+  while(heap.length){ const [d,u]=pop(); if(d>dist[u]) continue; if(u===s1) break; for(const e of adj[u]){ const nd=d+e[1]; if(nd<dist[e[0]]){ dist[e[0]]=nd; prev[e[0]]=u; pe[e[0]]=e; push([nd,e[0]]); } } }
+  if(dist[s1]>=1e18) return null;
+  const pts=[]; let len=0, road=0; for(let u=s1;u>=0;u=prev[u]){ pts.push(P[u]); if(pe[u]){ len+=pe[u][2]; if(pe[u][3]) road+=pe[u][2]; } }
+  pts.reverse(); const ext=Math.hypot(A.x-a[0],A.y-a[1])+Math.hypot(B.x-b[0],B.y-b[1]);
+  return {pts:[[A.x,A.y],...pts,[B.x,B.y]], km:(len+ext)*KM, rk:road*KM};
+}
+
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
 let hover=null, selected=null, sel=new Set(), pion=null, pins=[], pinSeq=1, pendingPin=null;
@@ -911,7 +955,7 @@ function draw(){
   }
   if(sel.size){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.fillStyle='rgba(138,42,34,.35)'; ctx.strokeStyle=ACC; ctx.lineWidth=1.4/v.k; sel.forEach(i=>{ctx.fill(cells[i].path);ctx.stroke(cells[i].path);}); ctx.restore(); }
   if(dPath){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round'; ctx.lineCap='round';
-    const same=dPts[0].ci===dPts[1].ci, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
+    const same=dPts[0].ci===dPts[1].ci||!dPath.length, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
     ctx.lineWidth=7/v.k; ctx.strokeStyle='rgba(251,250,248,.9)'; ctx.stroke(p); ctx.lineWidth=3.2/v.k; ctx.strokeStyle=ACC; ctx.stroke(p); ctx.restore(); }
   // espace écran
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
@@ -1238,6 +1282,8 @@ function distClick(ci,x,y){
   if(x===undefined){ x=cells[ci].cx; y=cells[ci].cy; }
   dPts.push({ci,x,y});
   if(distTarget&&dPts.length===1){ dPts.push(distTarget); distTarget=null; }
+  if(dPts.length===2&&v.k>=TU.KD){ const T=tuTrajet(dPts[0],dPts[1]); if(T){ dPath=[]; dLegs=[T.pts]; const off=T.km-T.rk, hp=T.rk/5+off/3, hc=T.rk/12+off/6;
+      $('#dist').innerHTML=`<b>${T.km<1?Math.round(T.km*1000)+' m':T.km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${T.rk.toFixed(1)} km par les avenues · ${esc(nameOf(cells[dPts[0].ci].o))} → ${esc(nameOf(cells[dPts[1].ci].o))}</small>`; requestDraw(); return; } }
   if(dPts.length===2){ const A=dPts[0], B=dPts[1]; dPath=route(A.ci,B.ci); let km=0,rk=0;
     for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
     // départ et arrivée par les rues du quartier (un coude dans la trame)
