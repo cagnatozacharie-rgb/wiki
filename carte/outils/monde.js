@@ -5,7 +5,7 @@
    Les noms viennent du canon ; leur place sur ces terres est une proposition (rien au Registre). */
 let MONDE=null;
 // cadre du monde sans construire le monde (pour le dézoom minimal)
-function mondeBB(){ const A=archipel(), P=(x,y)=>[A.ox+x/KM, A.oy+y/KM], [x0,y0]=P(-5000,-4000), [x1,y1]=P(5300,5000); return [x0,y0,x1,y1]; }
+function mondeBB(){ const A=archipel(), P=(x,y)=>[A.ox+x/KM, A.oy+y/KM], [x0,y0]=P(-6600,-6600), [x1,y1]=P(6650,6650); return [x0,y0,x1,y1]; }
 const KW=0.272;                         // en dessous (échelle de 100 km et plus) : vue du monde, l'île n'est plus qu'une île
 function monde(){ if(MONDE) return MONDE;
   const A=archipel(), ox=A.ox, oy=A.oy, P=(x,y)=>[ox+x/KM, oy+y/KM], Dm=MONDE_DATA;
@@ -62,7 +62,7 @@ function monde(){ if(MONDE) return MONDE;
   const buts=[villes.find(c=>c.nom==='Velkar'),villes.find(c=>c.nom==='Edran'),villes.find(c=>c.nom==='Eren'),{x:selyar[0][0],y:selyar[0][1]}];
   const routes=buts.map((b,i)=>{ const mx=(g0[0]+b.x)/2, my=(g0[1]+b.y)/2, dx=b.x-g0[0], dy=b.y-g0[1], c=.1*(i%2?1:-1);
     const p=new Path2D(); p.moveTo(g0[0],g0[1]); p.quadraticCurveTo(mx-dy*c,my+dx*c,b.x,b.y); return p; });
-  const [x0,y0]=P(-5000,-4000), [x1,y1]=P(5300,5000);
+  const [x0,y0]=P(-6600,-6600), [x1,y1]=P(6650,6650);
   return MONDE={lod,get terres(){ return lod(3).rings.map(R=>({L:R.F,bb:R.bb})); },cites,routesT,merv,ely,bast,ruinesA,mers,nations,collines,monts,plateau,crêtes,fl,voiles,villes,selyar,volc,royaumes,noms,routes,bb:[x0,y0,x1,y1],ox,oy,P}; }
 /* côtes à dessiner pour la vue : niveau de détail selon le zoom ; au-delà d'un certain zoom,
    chaque contour est découpé au cadre de la vue (plus une marge), pour ne tracer que ce qui se voit */
