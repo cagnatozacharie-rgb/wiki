@@ -592,6 +592,8 @@ function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
     if(r.kids&&h.ext&&h.ext.length){ let best=null; r.kids.forEach((k,j)=>{ if(j!==0&&(!best||k.size>best.size)) best=k; }); (best||r.kids[0]).exts=h.ext.slice(); }
   } else r.obs.push({kind:'place',poly:tuRect(cx,cy,.24,.24,th0)});
   tuCanalMur(i,r,poly,cx,cy);
+  if(r.cap) tuCulte(i,r,poly,cx,cy);
+  if(tuHash(i,120)<.07){ const Rr=Math.sqrt(tuArea(poly))*(.22+.1*tuHash(i,121)); r.colline={x:cx+(tuHash(i,122)-.5)*Rr*.8,y:cy+(tuHash(i,123)-.5)*Rr*.8,R:Rr,a:tuHash(i,124)*6.283,nom:nomAncien(i*11+2)+' (colline)'}; }
   r.obs.forEach(o=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<o.poly.length;q+=2){ x0=Math.min(x0,o.poly[q]); x1=Math.max(x1,o.poly[q]); y0=Math.min(y0,o.poly[q+1]); y1=Math.max(y1,o.poly[q+1]); } o.bb=[x0,y0,x1,y1]; });
   return r;
 }
@@ -675,7 +677,7 @@ function paintDetail(c,cull,k){
   const showBuilt=k>=9, showLots=k>=34;
   const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
   const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
-  const MP={}, ruines=new Path2D(), pierres=[], murs=new Path2D(), canaux=[], ponts=[];
+  const MP={}, ruines=new Path2D(), pierres=[], murs=new Path2D(), canaux=[], ponts=[], cultes=[], collines=[], segs=[];
   const bati=(n,inset)=>{ if(tuOnRoad(n)) return;
     if(MT(n)){ const t=MT(n).t;
       if(t==='ruines'){ tuPolyPath(ruines,n.poly,.82); for(let j=0;j<4;j++){ const [cx,cy]=tuCentroid(n.poly); pierres.push(cx+(tuHash(n.seed,60+j)-.5)*n.size*.6, cy+(tuHash(n.seed,70+j)-.5)*n.size*.6); } return; }
@@ -695,9 +697,11 @@ function paintDetail(c,cull,k){
       return; }
     if(n.d===0){ // grandes rues rayonnantes, forum, palais, place du centre
       if(n.rad) for(const q of n.rad){ const P=ST[34]||(ST[34]=new Path2D()); P.moveTo(q.x1,q.y1); P.lineTo(q.x2,q.y2); out.rues.push({x1:q.x1,y1:q.y1,x2:q.x2,y2:q.y2,nom:q.nom,d:q.road?-1:0}); }
+      if(n.colline){ collines.push(n.colline); out.poi.push({x:n.colline.x,y:n.colline.y-n.colline.R*.5,nom:n.colline.nom,rang:3,t:'ruines'}); }
       for(const o of n.obs){ const [ox,oy]=tuCentroid(o.poly);
         if(o.kind==='forum'){ forums.push(o); out.poi.push({x:ox,y:oy,nom:'Forum '+o.house.nom,rang:0}); }
         else if(o.kind==='palais'){ if(showBuilt) tuPolyPath(palais,o.poly,1); out.poi.push({x:ox,y:oy,nom:'Palais '+o.house.nom,rang:1}); }
+        else if(o.kind==='temple'||o.kind==='cimetiere'){ cultes.push(o); out.poi.push({x:o.cx,y:o.cy,nom:o.nom,rang:o.kind==='temple'?1:2}); }
         else if(o.kind==='mur'){ if(k>=6) tuPolyPath(murs,o.poly,1); if(o.nom) out.poi.push({x:o.lx,y:o.ly,nom:o.nom,rang:3,t:'ruines'}); }
         else if(o.kind==='canal'){ canaux.push(o); out.poi.push({x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2,nom:o.nom,rang:4,t:'port'}); for(const b of n.ponts||[]){ ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } }
         else if(k>5) tuPolyPath(cplaces,o.poly,1); } }
@@ -708,7 +712,7 @@ function paintDetail(c,cull,k){
       return; }
     if(n.seg){ const lot=n.kind==='lot'||n.kind==='ilot';
       if(lot){ if(MT(n)&&(MT(n).t==='ruines'||MT(n).t==='vergers')){} else if(!tuOnRoad(n)){ lots.moveTo(n.seg[0],n.seg[1]); lots.lineTo(n.seg[2],n.seg[3]); } }
-      else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); const cn=TUcache.get(n.cell).canal; if(cn){ const X=segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],cn.x1,cn.y1,cn.x2,cn.y2); if(X){ const b={x:X[0],y:X[1],ang:Math.atan2(n.seg[3]-n.seg[1],n.seg[2]-n.seg[0]),w,nom:n.rue?tuNomPont(n):null}; ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } } if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
+      else { const w=tuWidth(n.d), P=ST[w]||(ST[w]=new Path2D()); P.moveTo(n.seg[0],n.seg[1]); P.lineTo(n.seg[2],n.seg[3]); segs.push([n.seg,w]); const cn=TUcache.get(n.cell).canal; if(cn){ const X=segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],cn.x1,cn.y1,cn.x2,cn.y2); if(X){ const b={x:X[0],y:X[1],ang:Math.atan2(n.seg[3]-n.seg[1],n.seg[2]-n.seg[0]),w,nom:n.rue?tuNomPont(n):null}; ponts.push(b); if(b.nom) out.poi.push({x:b.x,y:b.y,nom:b.nom,rang:2}); } } if(n.rue) out.rues.push({x1:n.seg[0],y1:n.seg[1],x2:n.seg[2],y2:n.seg[3],nom:n.rue,d:n.d}); } }
     if(n.kind==='ilot'&&showBuilt) bati(n,.9);
     if(n.kind==='ilot'&&MT(n)&&(MT(n).t==='ruines'||MT(n).t==='vergers')) return;
     for(const ch of kids) walk(ch);
@@ -726,9 +730,11 @@ function paintDetail(c,cull,k){
   c.fillStyle=`rgba(70,60,48,${.13*fade})`; c.fill(built);
   for(const t in MP){ c.fillStyle=METIERS[t].col.replace("A",String(.32*fade)); c.fill(MP[t]); }
   if(showLots){ c.fillStyle='rgba(251,250,248,.55)'; c.fill(court); c.lineWidth=1/k; c.strokeStyle='rgba(60,50,40,.5)'; c.stroke(lots); }
+  if(collines.length) tuCourbes(c,collines,k);
   const ws=Object.keys(ST).map(Number).sort((a,b)=>b-a);
   for(const w of ws){ const px=w*TU.M*k; if(px<.35) continue; c.lineWidth=Math.max(w*TU.M,.7/k); c.globalAlpha=fade*Math.min(1,px/1.2+.25); c.strokeStyle='#f7f4ee'; c.stroke(ST[w]); }
   c.globalAlpha=fade;
+  if(collines.length) tuEscaliers(c,collines,segs,n0=>n0,k);
   if(k>=6){ c.fillStyle='#857b6c'; c.fill(murs); c.lineWidth=.6/k; c.strokeStyle='rgba(60,52,44,.8)'; c.stroke(murs); }
   c.fillStyle='#f3efe6'; c.fill(places); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(places);
   c.fillStyle='#c9d4b4'; c.fill(gardens);
@@ -747,6 +753,7 @@ function paintDetail(c,cull,k){
     for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,1); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
       if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.8); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
         const [cx,cy]=tuCentroid(f.poly); c.beginPath(); c.arc(cx,cy,Math.max(10*TU.M,2/k),0,7); c.fillStyle=ACC; c.fill(); } }
+    if(showBuilt) for(const o of cultes) tuPeindreCulte(c,o,k);
     c.fillStyle='#b9766c'; c.fill(palais); c.lineWidth=.8/k; c.strokeStyle='rgba(90,30,24,.8)'; c.stroke(palais); c.restore(); };
   return out;
 }
@@ -846,12 +853,13 @@ function tuAt(ci,x,y){
 function showIlot(ci,x,y){
   const r=tuAt(ci,x,y); if(!r) return false;
   const h=houses.get(cells[ci].o), n=r.n;
-  const met=n.met, quoi={place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':met?(met.t==='ruines'?'Ruines':met.t==='vergers'?'Vergers':'Îlot · '+METIERS[met.t].mot):'Îlot');
+  const ob=tuRoot(ci).obs.find(o=>(o.kind==='temple'||o.kind==='cimetiere')&&tuInside(o.poly,x,y));
+  const met=n.met, quoi=ob?ob.nom+(ob.kind==='temple'?' (temple)':' (enclos funéraire)'):{place:'Place',jardin:'Jardin',forum:'Forum',palais:'Palais de la maison',ext:n.ext||'Bâtiment de la maison'}[n.kind]||(n.road?'Bord d’avenue (dégagé)':met?(met.t==='ruines'?'Ruines':met.t==='vergers'?'Vergers':'Îlot · '+METIERS[met.t].mot):'Îlot');
   const m2=Math.round(n.size*n.size*KM*KM*1e6/100)*100;
   selected=h.id;
   openSide(quoi,[h.nom,'Niveau '+h.niv].concat(regionOf.has(h.id)?[regionOf.get(h.id)]:[]),
     `<dl>${met?`<dt>Lieu-dit</dt><dd>${esc(met.nom)}</dd>`:''}<dt>Quartier</dt><dd>Maison <a href="#" class="hl" data-k="${esc(h.id)}">${esc(h.nom)}</a>${h.sz&&houses.has(h.sz)?` (vassale de ${esc(houses.get(h.sz).nom)})`:''}</dd>`+
-    `${r.rue?`<dt>Rue</dt><dd>${esc(r.rue)}${r.rueM>40?` <small>(à ${r.rueM<1000?Math.round(r.rueM/10)*10+' m':(r.rueM/1000).toFixed(1)+' km'})</small>`:''}</dd>`:''}<dt>Surface</dt><dd>${m2<10000?m2+' m²':(m2/10000).toFixed(1)+' ha'}</dd></dl>`+
+    `${r.rue?`<dt>Rue</dt><dd>${esc(r.rue)}${r.rueM>40?` <small>(à ${r.rueM<1000?Math.round(r.rueM/10)*10+' m':(r.rueM/1000).toFixed(1)+' km'})</small>`:''}</dd>`:''}<dt>Surface</dt><dd>${m2<10000?m2+' m²':(m2/10000).toFixed(1)+' ha'}</dd>${(()=>{ const p=tuPopIlot(n); return p?`<dt>Habitants</dt><dd>≈ ${nbFr(p)}</dd>`:''; })()}</dl>`+
     `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm on" id="itFrom">Itinéraire depuis ici</button><button class="btn sm" id="itTo">Itinéraire jusqu’ici</button><button class="btn sm" id="itLien">Copier le lien</button></div>`);
   wireLinks(); tuSel={x,y};
   $('#itLien').onclick=e=>tuCopier('ilot='+f2(x)+','+f2(y),e.currentTarget);
@@ -1023,16 +1031,18 @@ function tuCopier(h,btn){ const u=location.href.split('#')[0]+'#'+h;
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,()=>{ btn.textContent='Lien dans la barre d’adresse'; });
   else btn.textContent='Lien dans la barre d’adresse'; }
 const f2=x=>(+x).toFixed(2);
-function tuBoutonLien(){ if(dPts.length<2) return; const A=dPts[0], B=dPts[1];
+function tuBoutonLien(){ if(dPts.length<2) return;
   const d=$('#dist'), b=document.createElement('button'); b.className='btn sm'; b.style.marginTop='8px'; b.textContent='Copier le lien'; d.appendChild(b);
-  b.onclick=()=>tuCopier('trajet='+[A.x,A.y,B.x,B.y].map(f2).join(','),b); }
+  b.onclick=()=>tuCopier('trajet='+dPts.map(q=>f2(q.x)+','+f2(q.y)).join(','),b); }
 function ouvrirLien(h){
   let m=/^ilot=(-?[\d.]+),(-?[\d.]+)$/.exec(h);
   if(m){ const x=+m[1], y=+m[2], ci=cellAt(x,y); if(ci<0) return false; tuVoir(x,y,40); if(showIlot(ci,x,y)) tuVoir(x,y,40); return true; }
-  m=/^trajet=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/.exec(h);
-  if(m){ const [x1,y1,x2,y2]=m.slice(1).map(Number), a=cellAt(x1,y1), b=cellAt(x2,y2); if(a<0||b<0) return false;
-    const d=Math.hypot(x2-x1,y2-y1), k=Math.max(TU.KD*1.3,Math.min(60,(Math.min(W,H)-200)/Math.max(d,.01)));
-    $('#side').classList.remove('on'); tuVoir((x1+x2)/2,(y1+y2)/2,k); setDist(true); distClick(a,x1,y1); distClick(b,x2,y2); return true; }
+  m=/^trajet=([-\d.,]+)$/.exec(h);
+  if(m){ const n=m[1].split(',').map(Number); if(n.length<4||n.length%2||n.some(isNaN)) return false;
+    const P=[]; for(let i=0;i<n.length;i+=2){ const ci=cellAt(n[i],n[i+1]); if(ci<0) return false; P.push({ci,x:n[i],y:n[i+1]}); }
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; P.forEach(q=>{ x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); });
+    const d=Math.max(x1-x0,y1-y0), k=Math.max(TU.KD*1.3,Math.min(60,(Math.min(W,H)-200)/Math.max(d,.01)));
+    $('#side').classList.remove('on'); tuVoir((x0+x1)/2,(y0+y1)/2,k); setDist(true); P.forEach(q=>distClick(q.ci,q.x,q.y)); return true; }
   return false; }
 addEventListener('hashchange',()=>{ const h=decodeURIComponent((location.hash||'').slice(1)); if(h) ouvrirLien(h); });
 
@@ -1044,6 +1054,7 @@ function tuIndex(fond,t0){ if(TUIDX) return TUIDX; if(TUIDX_I===0){ TUIDX_OUT=[]
   for(let i=TUIDX_I;i<cells.length;i++){ if(fond&&performance.now()-t0>25) return null; TUIDX_I=i+1; const g=groups.get(cells[i].o); if(!g||g.t!=='house') continue; const h=houses.get(g.key), r=tuRoot(i);
     const add=(nom,sub,x,y,seg)=>{ const key=nom+'|'+g.key; if(vu.has(key)) return; vu.add(key); out.push({k:'t',id:key,nom,sub,col:h.col||PARCH,x,y,seg,_n:norm(nom)}); };
     if(r.canal){ add(r.canal.nom,'Canal · '+h.nom,(r.canal.x1+r.canal.x2)/2,(r.canal.y1+r.canal.y2)/2); (r.ponts||[]).forEach(b=>b.nom&&add(b.nom,'Pont · '+h.nom,b.x,b.y)); }
+    for(const o of r.obs) if(o.kind==='temple'||o.kind==='cimetiere') add(o.nom,(o.kind==='temple'?'Temple':'Enclos funéraire')+' · '+h.nom,o.cx,o.cy);
     for(const o of r.obs) if(o.kind==='forum'||o.kind==='palais'){ const [x,y]=tuCentroid(o.poly); add((o.kind==='forum'?'Forum ':'Palais ')+h.nom,o.kind==='forum'?'Forum':'Palais de la maison',x,y); }
     if(r.rad) r.rad.forEach(q=>add(q.nom,(q.road?'Avenue':'Grande rue')+' · '+h.nom,(q.x1+q.x2)/2,(q.y1+q.y2)/2,[q.x1,q.y1,q.x2,q.y2]));
     const go=n=>{ if(n.d>3) return; const k=tuSplit(n); if(n.rue&&n.seg){ add(n.rue,'Rue · '+h.nom,(n.seg[0]+n.seg[2])/2,(n.seg[1]+n.seg[3])/2,n.seg); const cn=r.canal, X=cn&&segInter(n.seg[0],n.seg[1],n.seg[2],n.seg[3],cn.x1,cn.y1,cn.x2,cn.y2); if(X) add(tuNomPont(n),'Pont · '+h.nom,X[0],X[1]); } k.forEach(go); }; go(r);
@@ -1107,6 +1118,76 @@ function tuCanalMur(i,r,ring,cx,cy){
     if(first){ const mid=P[Math.floor(P.length/2)]; first.nom=nomAncien(i*5+1)+' (enceinte)'; first.lx=mid[0]; first.ly=mid[1]; } }
 }
 
+/* ---------- population estimée ----------
+   Densité selon la richesse : ~460 hab./ha chez les petites maisons, ~160 chez les grandes ; part bâtie 62 %. */
+function tuDensite(ci){ return 160+300*(1-tuRich(ci)); }
+const POP_MET={halles:.7,ateliers:.9,entrepots:.15,casernes:1.3,scriptoria:.5,vergers:.05,ruines:0};
+function tuHa(a){ return a*KM*KM*100; }
+function tuArrondi(n){ return n<1000?Math.round(n/10)*10:n<100000?Math.round(n/100)*100:Math.round(n/1000)*1000; }
+function tuPopMaison(key){ const g=groups.get(key); if(!g) return 0; let p=0; for(const i of g.idx){ tuRoot(i); p+=tuHa(tuArea(tuRing(i)))*.62*tuDensite(i); } return tuArrondi(p); }
+function tuPopIlot(n){ if(n.kind==='palais'){ return Math.round(40+160*tuRich(n.cell)); }
+  if(n.kind&&n.kind!=='ilot'&&n.kind!=='lot'&&n.kind!=='ext') return 0;
+  const f=n.met?POP_MET[n.met.t]:1; return tuArrondi(tuHa(n.size*n.size)*.85*tuDensite(n.cell)*f); }
+const nbFr=n=>n.toLocaleString('fr-FR');
+
+/* ---------- temples et enclos funéraires, selon le domaine de la maison ----------
+   Noms savants (racine du domaine + suffixe de lieu), jamais un mot existant. */
+const CULTE={Aegis:{nom:'Aegidarium',forme:'bastion'},Thyraios:{nom:'Thyreum',forme:'feu'},Tempus:{nom:'Temporium',forme:'rond'},Morphos:{nom:'Morphéum',forme:'jardin'},Arcana:{nom:'Arcanarium',forme:'etoile'}};
+function tuCulte(i,r,ring,cx,cy){
+  const h=r.cap, G=portes().byCell[i]; if(!G||G.length<3) return;
+  const m=1/(KM*1000), C=CULTE[h.dom]||{nom:'Sacrarium',forme:'rect'}, th=r.th||0;
+  const bis=j=>{ const a=Math.atan2(G[j].y-cy,G[j].x-cx), b=Math.atan2(G[(j+1)%G.length].y-cy,G[(j+1)%G.length].x-cx); let d=b-a; while(d<0) d+=2*Math.PI; return a+d/2; };
+  const libre=(P)=>{ for(let q=0;q<P.length;q+=2) if(!tuInside(ring,P[q],P[q+1])) return false; return !r.obs.some(o=>o.kind!=='place'&&polysTouch(o.poly,P)); };
+  const ext=r.kids?r.kids.findIndex(k=>k.exts):-1, essais=[];
+  for(let j=1;j<G.length;j++) if(j!==ext) essais.push(j);
+  essais.sort((a,b)=>tuHash(i*3+a,110)-tuHash(i*3+b,110));
+  const poser=(kind,dist,hw,hh)=>{ for(const j of essais){ const a=bis(j); for(const dd of [dist,dist*.8,dist*1.25]){ const x=cx+Math.cos(a)*dd, y=cy+Math.sin(a)*dd, P=tuRect(x,y,hw,hh,a);
+      if(libre(P)){ essais.splice(essais.indexOf(j),1); return {x,y,a,P}; } } } return null; };
+  const s=.7+.6*r.rich;
+  const t=poser('temple',2.3,.32*s,.22*s);
+  if(t) r.obs.push({kind:'temple',poly:t.P,cx:t.x,cy:t.y,a:t.a,forme:C.forme,dom:h.dom,nom:C.nom+' '+h.nom,hw:.32*s,hh:.22*s});
+  const e=poser('cimetiere',3.2,.42*s,.3*s);
+  if(e) r.obs.push({kind:'cimetiere',poly:e.P,cx:e.x,cy:e.y,a:e.a,nom:'Quiétorium '+h.nom,hw:.42*s,hh:.3*s,seed:i});
+}
+function tuPeindreCulte(c,o,k){
+  c.save(); c.translate(o.cx,o.cy); c.rotate(o.a); const w=o.hw, hgt=o.hh;
+  if(o.kind==='cimetiere'){ c.fillStyle='#d3d6c2'; c.fillRect(-w,-hgt,2*w,2*hgt); c.lineWidth=Math.max(5*TU.M,.8/k); c.strokeStyle='#8f8a78'; c.strokeRect(-w,-hgt,2*w,2*hgt);
+    if(k>14){ c.fillStyle='rgba(95,90,78,.75)'; const st=Math.max(3*TU.M,.7/k); for(let a=-w*.8;a<=w*.8;a+=w*.2) for(let b=-hgt*.75;b<=hgt*.75;b+=hgt*.25) if(tuHash(o.seed*977+Math.round(a*1e3),Math.round(b*1e3)&4095)<.7) c.fillRect(a-st,b-st*1.6,st*2,st*3.2); }
+    c.restore(); return; }
+  const col=(typeof DOMC!=='undefined'&&DOMC[o.dom])||'#b9a98e';
+  c.fillStyle=col; c.strokeStyle='rgba(58,53,46,.85)'; c.lineWidth=Math.max(4*TU.M,.9/k);
+  if(o.forme==='jardin'){ c.fillStyle='#c9d4b4'; c.fillRect(-w*1.25,-hgt*1.35,w*2.5,hgt*2.7); c.fillStyle=col; }
+  c.beginPath();
+  if(o.forme==='rond'){ c.arc(0,0,hgt*1.1,0,7); }
+  else if(o.forme==='etoile'){ for(let q=0;q<16;q++){ const a=q*Math.PI/8, rr=q%2?hgt*.7:hgt*1.25; q?c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):c.moveTo(Math.cos(a)*rr,Math.sin(a)*rr); } c.closePath(); }
+  else c.rect(-w,-hgt,2*w,2*hgt);
+  c.fill(); c.stroke();
+  if(o.forme==='bastion'){ const tw=hgt*.42; for(const [a,b] of [[-w,-hgt],[w,-hgt],[w,hgt],[-w,hgt]]){ c.fillRect(a-tw/2,b-tw/2,tw,tw); c.strokeRect(a-tw/2,b-tw/2,tw,tw); } }
+  if(o.forme==='feu'){ c.beginPath(); c.arc(0,0,hgt*.38,0,7); c.fillStyle='#8a2a22'; c.fill(); }
+  if(o.forme==='rect'||o.forme==='jardin'){ c.beginPath(); c.moveTo(-w*.6,-hgt); c.lineTo(-w*.6,hgt); c.moveTo(w*.6,-hgt); c.lineTo(w*.6,hgt); c.lineWidth=.6/k; c.stroke(); }
+  c.restore(); }
+
+/* ---------- collines (essai) : relief, courbes de niveau, hachures, escaliers dans les rues en pente ---------- */
+function tuCourbes(c,H,k){ c.save(); c.lineWidth=Math.max(.8/k,3*TU.M);
+  for(const h of H){
+    // relief : lumière au nord-ouest, ombre au sud-est
+    const g=c.createRadialGradient(h.x-h.R*.3,h.y-h.R*.3,h.R*.05,h.x,h.y,h.R*1.05); g.addColorStop(0,'rgba(255,250,236,.32)'); g.addColorStop(.55,'rgba(255,250,236,0)'); g.addColorStop(1,'rgba(100,78,48,.22)');
+    c.fillStyle=g; c.beginPath(); c.ellipse(h.x,h.y,h.R*1.05,h.R*1.05*.82,h.a,0,7); c.fill();
+    c.strokeStyle='rgba(122,96,62,.55)';
+    for(const f of [1,.74,.5,.28]){ c.beginPath(); c.ellipse(h.x,h.y,h.R*f,h.R*f*.82,h.a,0,7); c.stroke(); }
+    if(k>=8){ c.strokeStyle='rgba(122,96,62,.32)'; c.beginPath(); const n=Math.round(h.R*k/5); for(let j=0;j<n;j++){ const t=j/n*6.283, ca=Math.cos(t), sa=Math.sin(t), rot=(x,y)=>[h.x+x*Math.cos(h.a)-y*Math.sin(h.a),h.y+x*Math.sin(h.a)+y*Math.cos(h.a)];
+      const [x1,y1]=rot(ca*h.R,sa*h.R*.82), [x2,y2]=rot(ca*h.R*.88,sa*h.R*.82*.88); c.moveTo(x1,y1); c.lineTo(x2,y2); } c.stroke(); } }
+  c.restore(); }
+function tuEscaliers(c,H,segs,_,k){ if(k<14) return; c.save();
+  for(const h of H){ const dans=(x,y)=>{ const dx=x-h.x, dy=y-h.y, u=dx*Math.cos(h.a)+dy*Math.sin(h.a), v=(-dx*Math.sin(h.a)+dy*Math.cos(h.a))/.82, d=Math.hypot(u,v)/h.R; return d>.3&&d<.76; };
+    // escaliers : marches en travers des rues, là où la pente est forte
+    c.strokeStyle='rgba(96,84,66,.6)'; c.lineWidth=Math.max(.6/k,2*TU.M); c.beginPath();
+    for(const [q,w] of segs){ const L=Math.hypot(q[2]-q[0],q[3]-q[1]); if(!L) continue; const ux=(q[2]-q[0])/L, uy=(q[3]-q[1])/L, hw=w*TU.M/2, st=Math.max(7*TU.M,3/k);
+      for(let t=0;t<L;t+=st){ const x=q[0]+ux*t, y=q[1]+uy*t; if(!dans(x,y)) continue; c.moveTo(x-uy*hw,y+ux*hw); c.lineTo(x+uy*hw,y-ux*hw); } }
+    c.stroke();
+  }
+  c.restore(); }
+
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
 let hover=null, selected=null, sel=new Set(), pion=null, pins=[], pinSeq=1, pendingPin=null;
@@ -1158,7 +1239,7 @@ function draw(){
   }
   if(sel.size){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.fillStyle='rgba(138,42,34,.35)'; ctx.strokeStyle=ACC; ctx.lineWidth=1.4/v.k; sel.forEach(i=>{ctx.fill(cells[i].path);ctx.stroke(cells[i].path);}); ctx.restore(); }
   if(dPath){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round'; ctx.lineCap='round';
-    const same=dPts[0].ci===dPts[1].ci||!dPath.length, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
+    const same=dPath.length<2, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
     ctx.lineWidth=7/v.k; ctx.strokeStyle='rgba(251,250,248,.9)'; ctx.stroke(p); ctx.lineWidth=3.2/v.k; ctx.strokeStyle=ACC; ctx.stroke(p); ctx.restore(); }
   // espace écran
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
@@ -1452,7 +1533,7 @@ const REG='<p style="margin-top:14px"><a href="#" class="reg-lien" style="color:
 function showGroup(key){
   const g=groups.get(key); if(!g) return; selected=key;
   if(g.t==='house'){ const h=houses.get(key);
-    openSide(h.nom,['Niveau '+h.niv,h.ecole,h.dom].concat(regionOf.has(key)?[regionOf.get(key)]:[]),bordBtn(key)+`<dl><dt>Dirigeant</dt><dd>${esc(h.chef)}</dd><dt>Gouvernement</dt><dd>${esc(h.type)}</dd>${h.sz&&houses.has(h.sz)?`<dt>Suzeraine</dt><dd>${mjOn?szSelect(h):`<a href="#" class="hl" data-k="${esc(h.sz)}">${esc(houses.get(h.sz).nom)}</a>`}</dd>`:'<dt>Rang</dt><dd>Maison principale</dd>'}<dt>Territoire</dt><dd>${g.idx.length} cellule${g.idx.length>1?'s':''} · ${Math.round(g.km2)} km²</dd></dl>
+    openSide(h.nom,['Niveau '+h.niv,h.ecole,h.dom].concat(regionOf.has(key)?[regionOf.get(key)]:[]),bordBtn(key)+`<dl><dt>Population</dt><dd>≈ ${nbFr(tuPopMaison(key))} habitants <small style="color:var(--mute)">(estimation)</small></dd><dt>Dirigeant</dt><dd>${esc(h.chef)}</dd><dt>Gouvernement</dt><dd>${esc(h.type)}</dd>${h.sz&&houses.has(h.sz)?`<dt>Suzeraine</dt><dd>${mjOn?szSelect(h):`<a href="#" class="hl" data-k="${esc(h.sz)}">${esc(houses.get(h.sz).nom)}</a>`}</dd>`:'<dt>Rang</dt><dd>Maison principale</dd>'}<dt>Territoire</dt><dd>${g.idx.length} cellule${g.idx.length>1?'s':''} · ${Math.round(g.km2)} km²</dd></dl>
       <div class="devise">« ${esc(h.devise)} »</div>${axis('Militarisme',h.md,h.mdl)}${axis('Progrès',h.pt,h.ptl)}${axis('Indépendance',h.ic,h.icl)}
       ${(vassalsOf.get(key)||[]).length?`<h3>Vassales (${vassalsOf.get(key).length})</h3><div class="chips">${vassalsOf.get(key).map(k=>`<span class="hl" data-k="${esc(k)}" style="cursor:pointer;background:${houses.get(k).col}">${esc(houses.get(k).nom)} · ${houses.get(k).niv}</span>`).join('')}</div>`:''}
       <h3>Blason</h3><div class="bl">${blasonSVG(h.blason,key)}<div>${esc(h.blason)}</div></div><h3>Extensions</h3><div class="chips">${(h.ext||[]).map(e=>`<span>${esc(e)}</span>`).join('')||'—'}</div>${REG}`);
@@ -1481,23 +1562,33 @@ function route(a,b){
     for(const w of ADJ[u]){ const e=Math.hypot(cells[u].cx-cells[w].cx,cells[u].cy-cells[w].cy)*(roadSet.has(rkey(u,w))?1:2.4); if(dist[u]+e<dist[w]){dist[w]=dist[u]+e;prev[w]=u;} } }
   const p=[b]; while(p[p.length-1]!==a&&prev[p[p.length-1]]>=0) p.push(prev[p[p.length-1]]); return p.reverse();
 }
+function distLeg(A,B){
+  if(v.k>=TU.KD){ const T=tuTrajet(A,B); if(T) return {km:T.km,rk:T.rk,poly:T.pts,path:[]}; }
+  const path=route(A.ci,B.ci); let km=0,rk=0;
+  for(let i=1;i<path.length;i++){ const a=cells[path[i-1]],b=cells[path[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(path[i-1],path[i]))) rk+=l; }
+  // départ et arrivée par les rues du quartier (un coude dans la trame)
+  const leg=(ci,x1,y1,x2,y2)=>tuChemin(ci,x1,y1,x2,y2)||tuCoude(ci,x1,y1,x2,y2);
+  if(A.ci===B.ci){ const c=leg(A.ci,A.x,A.y,B.x,B.y); return {km:c.len*KM,rk:0,path:[],legs:[c.pts]}; }
+  const ca=cells[A.ci], cb=cells[B.ci], la=leg(A.ci,A.x,A.y,ca.cx,ca.cy), lb=leg(B.ci,cb.cx,cb.cy,B.x,B.y);
+  return {km:km+(la.len+lb.len)*KM,rk,path,legs:[la.pts,lb.pts]};
+}
+/* itinéraire à étapes : chaque clic ajoute une étape ; Échap ou le bouton Distance terminent */
 function distClick(ci,x,y){
-  if(ci<0) return; if(dPts.length>=2){ dPts=[]; dPath=null; }
+  if(ci<0) return; if(dPts.length>=12){ dPts=[]; }
   if(x===undefined){ x=cells[ci].cx; y=cells[ci].cy; }
   dPts.push({ci,x,y});
   if(distTarget&&dPts.length===1){ dPts.push(distTarget); distTarget=null; }
-  if(dPts.length===2&&v.k>=TU.KD){ const T=tuTrajet(dPts[0],dPts[1]); if(T){ dPath=[]; dLegs=[T.pts]; const off=T.km-T.rk, hp=T.rk/5+off/3, hc=T.rk/12+off/6;
-      $('#dist').innerHTML=`<b>${T.km<1?Math.round(T.km*1000)+' m':T.km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${T.rk.toFixed(1)} km par les avenues · ${esc(nameOf(cells[dPts[0].ci].o))} → ${esc(nameOf(cells[dPts[1].ci].o))}</small>`; tuBoutonLien(); requestDraw(); return; } }
-  if(dPts.length===2){ const A=dPts[0], B=dPts[1]; dPath=route(A.ci,B.ci); let km=0,rk=0;
-    for(let i=1;i<dPath.length;i++){ const a=cells[dPath[i-1]],b=cells[dPath[i]],l=Math.hypot(a.cx-b.cx,a.cy-b.cy)*KM; km+=l; if(roadSet.has(rkey(dPath[i-1],dPath[i]))) rk+=l; }
-    // départ et arrivée par les rues du quartier (un coude dans la trame)
-    const leg=(ci,x1,y1,x2,y2)=>tuChemin(ci,x1,y1,x2,y2)||tuCoude(ci,x1,y1,x2,y2);
-    if(A.ci===B.ci){ const c=leg(A.ci,A.x,A.y,B.x,B.y); km=c.len*KM; dLegs=[c.pts]; }
-    else { const ca=cells[A.ci], cb=cells[B.ci], la=leg(A.ci,A.x,A.y,ca.cx,ca.cy), lb=leg(B.ci,cb.cx,cb.cy,B.x,B.y); km+=(la.len+lb.len)*KM; dLegs=[la.pts,lb.pts]; }
-    const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6;
-    $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les routes · ${esc(nameOf(cells[A.ci].o))} → ${esc(nameOf(cells[B.ci].o))}</small>`; tuBoutonLien(); }
-  else $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>';
-  requestDraw();
+  distCalc();
+}
+function distCalc(){
+  dPath=null; dLegs=[];
+  if(dPts.length<2){ $('#dist').innerHTML='<small>Cliquez sur le point d’arrivée</small>'; requestDraw(); return; }
+  dPath=[]; let km=0, rk=0;
+  for(let i=1;i<dPts.length;i++){ const L=distLeg(dPts[i-1],dPts[i]); km+=L.km; rk+=L.rk; if(L.poly) dLegs.push(L.poly); if(L.legs) dLegs.push(...L.legs); if(L.path.length>1){ if(dPath.length) dLegs.push((v.k>=TU.KD?roadPts(dPath):dPath.map(c=>[cells[c].cx,cells[c].cy]))), dPath=[]; dPath=L.path; } }
+  const off=km-rk, hp=rk/5+off/3, hc=rk/12+off/6, n=dPts.length;
+  const noms=[...new Set(dPts.map(q=>nameOf(cells[q.ci].o)))].slice(0,4).join(' → ');
+  $('#dist').innerHTML=`<b>${km<1?Math.round(km*1000)+' m':km.toFixed(1)+' km'}</b><small>à pied ${dur(hp)} · à cheval ${dur(hc)} (journées de 8 h)</small><small>dont ${rk.toFixed(1)} km par les ${v.k>=TU.KD?'avenues':'routes'} · ${esc(noms)}</small><small>${n>2?(n-2)+' étape'+(n>3?'s':'')+' · ':''}cliquez pour ajouter une étape</small>`;
+  tuBoutonLien(); requestDraw();
 }
 function setDist(on){ tool=on?'dist':'select'; $('#tDist').classList.toggle('on',on); $('#dist').classList.toggle('on',on); if(on){ setToolUI(); dPts=[];dPath=null; $('#dist').innerHTML='<small>Cliquez sur le point de départ</small>'; } else { dPts=[];dPath=null; distTarget=null; } cv.className=on?'paint':''; requestDraw(); }
 /* ---------- autour du groupe ---------- */
