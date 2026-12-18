@@ -1258,6 +1258,65 @@ function tuAutour(){ if(!pion) return; const el=document.getElementById('tuUtile
     el.innerHTML=rows.join('')||'<span style="color:var(--mute)">Rien de notable à proximité</span>'; tuBrancherLignes(el); };
   setTimeout(pas,0); }
 
+/* ---------- l'archipel nourricier : un anneau d'îles à ~20 km des côtes ----------
+   Généré une fois (graine fixe) : forme de l'île relevée par secteurs d'angle, lissée, puis repoussée de 20 km.
+   Les îles portent des champs et des villages ; ni noms ni propriétaires (pas encore tranchés dans le lore). */
+let ARCHI=null;
+function archipel(){ if(ARCHI) return ARCHI;
+  const N=360, rmax=new Float64Array(N); let sx=0,sy=0; cells.forEach(c=>{ sx+=c.cx; sy+=c.cy; }); const ox=sx/cells.length, oy=sy/cells.length;
+  for(const c of D.cells){ const p=c.p; for(let q=0;q<p.length;q+=2){ const dx=p[q]-ox, dy=p[q+1]-oy, a=Math.floor(((Math.atan2(dy,dx)+Math.PI*3)%(Math.PI*2))/(Math.PI*2)*N)%N, d=Math.hypot(dx,dy); if(d>rmax[a]) rmax[a]=d; } }
+  for(let a=0;a<N;a++) if(!rmax[a]) rmax[a]=rmax[(a+N-1)%N];
+  const R=new Float64Array(N); for(let a=0;a<N;a++){ let m=0; for(let d=-14;d<=14;d++) m=Math.max(m,rmax[(a+d+N)%N]); R[a]=m; }
+  const Rs=new Float64Array(N); for(let a=0;a<N;a++){ let s=0; for(let d=-10;d<=10;d++) s+=R[(a+d+N)%N]; Rs[a]=s/21; }
+  const DIST=20/KM, ring=t=>{ const f=((t%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*N, i=Math.floor(f)%N, u=f-Math.floor(f), r=Rs[i]*(1-u)+Rs[(i+1)%N]*u+DIST; return [ox+Math.cos(t)*r, oy+Math.sin(t)*r]; };
+  const iles=[]; let t=tuHash(7,1)*6.283, n=0; const t1=t+2*Math.PI;
+  while(t<t1&&n<120){ n++;
+    const [x,y]=ring(t), rr=Math.hypot(x-ox,y-oy), L=(5+tuHash(n,2)*17)/KM, w=(2.5+tuHash(n,3)*6)/KM, dt=L/rr;
+    const [cx,cy]=ring(t+dt/2), [ax,ay]=ring(t), [bx,by]=ring(t+dt), th=Math.atan2(by-ay,bx-ax), off=(tuHash(n,4)-.5)*4/KM;
+    const icx=cx+Math.cos(th+Math.PI/2)*off, icy=cy+Math.sin(th+Math.PI/2)*off, P=[], M=36;
+    for(let j=0;j<M;j++){ const a=j/M*6.283, nz=1+.22*Math.sin(a*3+tuHash(n,5)*6)+.12*Math.sin(a*5+tuHash(n,6)*6)+.06*Math.sin(a*9+tuHash(n,7)*6);
+      const u=Math.cos(a)*L/2*nz, v2=Math.sin(a)*w/2*nz; P.push(icx+u*Math.cos(th)-v2*Math.sin(th), icy+u*Math.sin(th)+v2*Math.cos(th)); }
+    iles.push({P,cx:icx,cy:icy,th,seed:n});
+    // quelques îlots satellites
+    if(tuHash(n,8)<.5){ const s=(.8+tuHash(n,9)*1.6)/KM, sx2=icx+Math.cos(th+Math.PI/2)*(w*.9+s)*(tuHash(n,10)<.5?1:-1), sy2=icy+Math.sin(th+Math.PI/2)*(w*.9+s)*(tuHash(n,10)<.5?1:-1), Q=[];
+      for(let j=0;j<16;j++){ const a=j/16*6.283, nz=1+.25*Math.sin(a*3+n); Q.push(sx2+Math.cos(a)*s*nz, sy2+Math.sin(a)*s*nz*.7); } iles.push({P:Q,cx:sx2,cy:sy2,th,seed:n+500,petit:true}); }
+    t+=dt+(1.5+tuHash(n,11)*5)/rr/KM;
+  }
+  const all=new Path2D(); for(const I of iles){ tuPolyPath(all,I.P,0); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<I.P.length;q+=2){ x0=Math.min(x0,I.P[q]); x1=Math.max(x1,I.P[q]); y0=Math.min(y0,I.P[q+1]); y1=Math.max(y1,I.P[q+1]); } I.bb=[x0,y0,x1,y1]; }
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; iles.forEach(I=>{ x0=Math.min(x0,I.bb[0]); y0=Math.min(y0,I.bb[1]); x1=Math.max(x1,I.bb[2]); y1=Math.max(y1,I.bb[3]); });
+  return ARCHI={iles,all,ox,oy,ring,bb:[x0,y0,x1,y1],champs:null}; }
+/* champs : chaque île découpée en parcelles d'environ 1 km, quelques villages */
+const CHAMPS=['#dfe3c4','#e8dfbd','#d6dfba','#e4e0c8','#d9d6b0','#cfdcb3'];
+function archiChamps(){ const A=archipel(); if(A.champs) return A.champs;
+  const F=CHAMPS.map(()=>new Path2D()), haies=new Path2D(), vill=[];
+  const cut=(P,th,seed,d)=>{ const a=tuArea(P), size=Math.sqrt(a)*KM;
+    if(size<1.1||d>9){ F[Math.floor(tuHash(seed,1)*F.length)].addPath((()=>{ const q=new Path2D(); tuPolyPath(q,P,0); return q; })()); tuPolyPath(haies,P,0);
+      if(tuHash(seed,2)<.07){ const [x,y]=tuCentroid(P); vill.push(x,y,seed); } return; }
+    let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9; const ux=Math.cos(th),uy=Math.sin(th);
+    for(let q=0;q<P.length;q+=2){ const pu=P[q]*ux+P[q+1]*uy, pv=-P[q]*uy+P[q+1]*ux; u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv); }
+    const alongU=(u1-u0)>=(v1-v0), phi=(alongU?th:th+Math.PI/2)+(tuHash(seed,3)-.5)*.5, nx=Math.cos(phi), ny=Math.sin(phi);
+    let c0=1e9,c1=-1e9; for(let q=0;q<P.length;q+=2){ const z=P[q]*nx+P[q+1]*ny; c0=Math.min(c0,z); c1=Math.max(c1,z); }
+    const c=c0+(c1-c0)*(.35+tuHash(seed,4)*.3), [A1]=tuClip(P,nx,ny,c,1), [B1]=tuClip(P,nx,ny,c,-1);
+    if(A1.length<6||B1.length<6){ F[0].addPath((()=>{ const q=new Path2D(); tuPolyPath(q,P,0); return q; })()); return; }
+    cut(A1,th+(tuHash(seed,5)-.5)*.3,(seed*31+1)>>>0,d+1); cut(B1,th+(tuHash(seed,6)-.5)*.3,(seed*31+2)>>>0,d+1); };
+  for(const I of A.iles) cut(I.P,I.th,(I.seed*7919+3)>>>0,0);
+  return A.champs={F,haies,vill}; }
+function paintArchipel(){ const A=archipel(), k=v.k, vx0=-v.x/k, vy0=-v.y/k, vx1=(W-v.x)/k, vy1=(H-v.y)/k;
+  if(A.bb[2]<vx0||A.bb[0]>vx1||A.bb[3]<vy0||A.bb[1]>vy1) return;
+  ctx.save(); ctx.setTransform(DPR*k,0,0,DPR*k,v.x*DPR,v.y*DPR); ctx.lineJoin='round';
+  // houle autour des îles, comme sur la côte de la Cité
+  for(const [w,col] of [[16,'#d3dcde'],[9,'#dbe3e4'],[4,'#e4eaeb']]){ ctx.lineWidth=w; ctx.strokeStyle=col; ctx.stroke(A.all); }
+  if(k>=2.2){ const C=archiChamps(); C.F.forEach((p,i)=>{ ctx.fillStyle=CHAMPS[i]; ctx.fill(p); }); if(k>=4){ ctx.lineWidth=.7/k; ctx.strokeStyle='rgba(120,130,90,.55)'; ctx.stroke(C.haies); }
+    if(k>=3){ ctx.fillStyle='rgba(90,78,62,.8)'; for(let j=0;j<C.vill.length;j+=3){ const s=C.vill[j+2]; for(let q=0;q<6;q++){ const r=.25/KM*Math.sqrt(tuHash(s,20+q)), a=tuHash(s,30+q)*6.283, z=Math.max(.06/KM,1.2/k); ctx.fillRect(C.vill[j]+Math.cos(a)*r-z/2,C.vill[j+1]+Math.sin(a)*r-z/2,z,z); } } } }
+  else { ctx.fillStyle='#e1e3c8'; ctx.fill(A.all); }
+  ctx.lineWidth=1.1/k; ctx.strokeStyle=BORDER; ctx.stroke(A.all);
+  ctx.restore();
+  // nom de l'anneau, en vue lointaine
+  if(k<1.6){ ctx.save(); ctx.setTransform(DPR,0,0,DPR,0,0); ctx.font=`italic 500 ${Math.round(13+k*3)}px ${SERIF}`; ctx.textAlign='center'; ctx.fillStyle='rgba(74,90,96,.85)';
+    for(const t of [-Math.PI/2, Math.PI/2]){ const [x,y]=A.ring(t), [x2,y2]=A.ring(t+.01), sx=x*k+v.x, sy=y*k+v.y; if(sx<-100||sy<-40||sx>W+100||sy>H+40) continue;
+      const r0=Math.hypot(x-A.ox,y-A.oy)*k, off=t<0?-26:30; ctx.save(); ctx.translate(sx,sy+off); ctx.fillText('Archipel nourricier',0,0); ctx.restore(); }
+    ctx.restore(); } }
+
 /* ---------- état ---------- */
 let showRoads=true, showNames=true, showCells=true, showCaps=true, mjOn=false, tool='select';
 let hover=null, selected=null, sel=new Set(), pion=null, pins=[], pinSeq=1, pendingPin=null;
@@ -1289,6 +1348,7 @@ function draw(){
     }
     if(vc) ctx.drawImage(vc.cv,vc.x0*v.k+v.x,vc.y0*v.k+v.y,vc.w*v.k/vc.k,vc.h*v.k/vc.k);
   }
+  paintArchipel();
   // survol, sélection (une seule maison à la fois)
   const emph=(g,col,w)=>{ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round';
     ctx.lineWidth=w/v.k; ctx.strokeStyle=col; ctx.stroke(g.path); if(v.k>=TU.KD){ ctx.restore(); return; } ctx.fillStyle=colorOf(g); ctx.fill(g.path);
@@ -1885,7 +1945,7 @@ $('#bUndo').onclick=undo; $('#bRedo').onclick=redo; updUndo();
 addEventListener('keydown',e=>{ if(mjOn&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ const k=e.key.toLowerCase(); if(k==='z'&&!e.shiftKey){e.preventDefault();undo();return;} if((k==='z'&&e.shiftKey)||k==='y'){e.preventDefault();redo();return;} }
   if(e.key==='Escape'){ if(tool==='dist') setDist(false); setTool('select'); sel.clear(); updSel(); requestDraw(); } });
 addEventListener('resize',resize);
-resize(); fit(bounds,40,false); kmin=v.k*.7;
+resize(); fit(bounds,40,false); { const A=archipel(), kw=Math.min(W/(A.bb[2]-A.bb[0]+60),H/(A.bb[3]-A.bb[1]+60)); kmin=Math.min(v.k*.7,kw*.95); }
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ groups.forEach(g=>g.w100=0); requestDraw(); });
 window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','maison-des-seuils','conservatoire-hemicycle','chancellerie-sceaux','cabinet-augures','hospice-baume','lanterne','academie-arches','arpenteurs-loi','jardins-mue','cercle-liens','triangle','reliquaire','thymorium','procellarium','tar-khelun','ar-sylaeth','ar-thaelgar','ar-haelion','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
 
