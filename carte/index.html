@@ -500,10 +500,10 @@ function buildVC(){
   const x0=(-v.x-m)/v.k, y0=(-v.y-m)/v.k;
   const cvs=mk(Math.round(cw*DPR),Math.round(ch*DPR)); const c=cvs.getContext('2d');
   c.setTransform(DPR*v.k,0,0,DPR*v.k,-x0*DPR*v.k,-y0*DPR*v.k);
-  paintIslets(c,1/v.k); paintLand(c,2.4/v.k,3/v.k,.8/v.k,showCells,[x0,y0,x0+cw/v.k,y0+ch/v.k]); paintRelief(c,1/v.k); paintDetail(c,[x0,y0,x0+cw/v.k,y0+ch/v.k],v.k); if(showRoads&&!paintAvenues(c,v.k)) paintRoads(c,1/v.k,true);
+  paintIslets(c,1/v.k); paintLand(c,2.4/v.k,3/v.k,.8/v.k,showCells,[x0,y0,x0+cw/v.k,y0+ch/v.k]); paintRelief(c,1/v.k); const od=paintDetail(c,[x0,y0,x0+cw/v.k,y0+ch/v.k],v.k); if(showRoads&&!paintAvenues(c,v.k)) paintRoads(c,1/v.k,true); od.after(c);
   vc={cv:cvs,k:v.k,x0,y0,w:cw,h:ch};
 }
-function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); AVG=null; }
+function invalidate(){ landBmp=null; vc=null; TILES.clear(); TUcache.clear(); ROADINFO=null; ROADPOLY=null; }
 
 /* ---------- tissu urbain généré au zoom ----------
    Chaque cellule est découpée à la volée en quartiers, îlots, lots, bâtiments.
@@ -526,51 +526,96 @@ function tuClip(p,nx,ny,c,sign){ // garde dot(p,n)*sign <= c*sign ; renvoie [pol
 }
 function tuNode(poly,d,th,seed,cell,kind){ const a=tuArea(poly); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let i=0;i<poly.length;i+=2){ const x=poly[i],y=poly[i+1]; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
   return {poly,d,th,seed,cell,kind:kind||'',size:Math.sqrt(a),bb:[x0,y0,x1,y1],kids:null,seg:null,road:undefined}; }
+/* ---------- portes : chaque frontière entre deux cellules reçoit une porte en son milieu ----------
+   Les grandes rues vont du centre de chaque quartier à ses portes : une grande rue continue donc chez le voisin,
+   et les avenues passent par les mêmes portes. */
+let PORTES=null;
+function tuRing(i){ const p=D.cells[i].p.slice(); if(p.length>=4&&p[0]===p[p.length-2]&&p[1]===p[p.length-1]) p.length-=2; return p; }
+function portes(){
+  if(PORTES) return PORTES;
+  const emap=new Map(), K=(x1,y1,x2,y2)=>{ const a=x1+','+y1, b=x2+','+y2; return a<b?a+'|'+b:b+'|'+a; };
+  const rings=cells.map((c,i)=>tuRing(i));
+  rings.forEach((r,ci)=>{ const n=r.length/2; for(let e=0;e<n;e++){ const f=(e+1)%n, k=K(r[2*e],r[2*e+1],r[2*f],r[2*f+1]), l=emap.get(k); if(l) l.push(ci); else emap.set(k,[ci]); } });
+  const byCell=[], byPair=new Map();
+  rings.forEach((r,ci)=>{ const n=r.length/2, nb=[];
+    for(let e=0;e<n;e++){ const f=(e+1)%n, l=emap.get(K(r[2*e],r[2*e+1],r[2*f],r[2*f+1])); const o=l.find(x=>x!==ci); nb.push(o===undefined?-1:o); }
+    let s0=0; while(s0<n&&nb[s0]===nb[(s0-1+n)%n]) s0++; if(s0===n) s0=0;
+    const list=[]; let e=0;
+    while(e<n){ const cur=nb[(s0+e)%n]; let j=e; while(j<n&&nb[(s0+j)%n]===cur) j++;
+      if(cur>=0){ const pts=[]; for(let t=e;t<=j;t++){ const v=(s0+t)%n; pts.push([r[2*v],r[2*v+1]]); }
+        // milieu pris depuis le bout « le plus petit » : les deux voisins trouvent exactement le même point
+        const a=pts[0], b=pts[pts.length-1], rev=a[0]>b[0]||(a[0]===b[0]&&a[1]>b[1]), P=rev?pts.slice().reverse():pts, N=P.length;
+        let L=0; for(let q=1;q<N;q++) L+=Math.hypot(P[q][0]-P[q-1][0],P[q][1]-P[q-1][1]);
+        let acc=0, gx=P[0][0], gy=P[0][1], m=0, tt=0;
+        for(let q=1;q<N;q++){ const l=Math.hypot(P[q][0]-P[q-1][0],P[q][1]-P[q-1][1]); if(acc+l>=L/2){ const u=(L/2-acc)/(l||1); gx=P[q-1][0]+(P[q][0]-P[q-1][0])*u; gy=P[q-1][1]+(P[q][1]-P[q-1][1])*u; m=rev?N-1-q:q-1; tt=rev?1-u:u; break; } acc+=l; }
+        const key=ci<cur?ci+'-'+cur:cur+'-'+ci, g={x:gx,y:gy,edge:(s0+e+m)%n,t:tt,nb:cur,key};
+        list.push(g); if(!byPair.has(key)) byPair.set(key,g); }
+      e=j; }
+    list.sort((a,b)=>a.edge-b.edge||a.t-b.t); byCell.push(list); });
+  PORTES={byCell,byPair,rings}; return PORTES;
+}
+function porte(a,b){ return portes().byPair.get(a<b?a+'-'+b:b+'-'+a); }
+/* rang et nom des avenues : chaque route a un nom sur toute sa longueur */
+let ROADINFO=null;
+function roadInfo(){
+  if(ROADINFO) return ROADINFO; const m=new Map();
+  [...ROADS].sort((a,b)=>a.k-b.k).forEach(r=>{ const nom=(r.k===1?'Voie ':'Avenue ')+nomPropre(r.p[0]*7919+r.p[r.p.length-1]*104729);
+    for(let i=1;i<r.p.length;i++){ const a=r.p[i-1], b=r.p[i], k=a<b?a+'-'+b:b+'-'+a; if(!m.has(k)) m.set(k,{k:r.k,nom}); } });
+  ROADINFO=m; return m;
+}
+function tuRect(cx,cy,hw,hh,th){ const c=Math.cos(th), s=Math.sin(th), P=[]; for(const [u,v] of [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]]) P.push(cx+u*c-v*s, cy+u*s+v*c); return P; }
 function tuRoot(i){ let r=TUcache.get(i); if(r) return r;
-  const poly=D.cells[i].p.slice(); if(poly[0]===poly[poly.length-2]&&poly[1]===poly[poly.length-1]) poly.length-=2;
+  const poly=tuRing(i), cx=cells[i].cx, cy=cells[i].cy;
   r=tuNode(poly,0,tuHash(i,7)*Math.PI,i*7919+13,i); TUcache.set(i,r);
-  const g=groups.get(cells[i].o);
-  if(g&&g.t==='house'&&g.cap===i) r.cap=houses.get(g.key); // forum et palais au centre de la capitale
+  const G=portes().byCell[i], RI=roadInfo();
+  r.obs=[];
+  if(G.length>=2){
+    r.th=Math.atan2(G[0].y-cy,G[0].x-cx);
+    const n=poly.length/2, sect=[];
+    for(let j=0;j<G.length;j++){ const a=G[j], b=G[(j+1)%G.length]; const P=[cx,cy,a.x,a.y];
+      let cnt=(b.edge-a.edge+n)%n; if(cnt===0&&j===G.length-1&&b.t<=a.t) cnt=n;
+      for(let q=1;q<=cnt;q++){ const v=(a.edge+q)%n; P.push(poly[2*v],poly[2*v+1]); }
+      P.push(b.x,b.y);
+      const s=tuNode(P,1,Math.atan2(a.y-cy,a.x-cx),(i*7919+13+j*101)>>>0,i); s.up=r; sect.push(s); }
+    r.kids=sect;
+    r.rad=G.map(g=>{ const ri=RI.get(g.key), sd=g.key.split('-').map(Number); return {x1:cx,y1:cy,x2:g.x,y2:g.y,road:ri?ri.k:0,nom:ri?ri.nom:'Grande-Rue '+nomPropre(sd[0]*4099+sd[1])}; });
+  }
+  // au centre : le forum et le palais dans une capitale, une petite place ailleurs
+  const g=groups.get(cells[i].o), th0=r.th;
+  if(g&&g.t==='house'&&g.cap===i){ const h=houses.get(g.key); r.cap=h;
+    r.obs.push({kind:'forum',poly:tuRect(cx,cy,.55,.55,th0),house:h});
+    let bis=th0+.5; if(G.length>=2){ const a=Math.atan2(G[0].y-cy,G[0].x-cx), b=Math.atan2(G[1].y-cy,G[1].x-cx); let d=b-a; while(d<0) d+=2*Math.PI; bis=a+d/2; }
+    r.obs.push({kind:'palais',poly:tuRect(cx+Math.cos(bis)*1.5,cy+Math.sin(bis)*1.5,.45,.36,th0),house:h});
+    if(r.kids&&h.ext&&h.ext.length){ let best=null; r.kids.forEach((k,j)=>{ if(j!==0&&(!best||k.size>best.size)) best=k; }); (best||r.kids[0]).exts=h.ext.slice(); }
+  } else r.obs.push({kind:'place',poly:tuRect(cx,cy,.24,.24,th0)});
+  r.obs.forEach(o=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(let q=0;q<o.poly.length;q+=2){ x0=Math.min(x0,o.poly[q]); x1=Math.max(x1,o.poly[q]); y0=Math.min(y0,o.poly[q+1]); y1=Math.max(y1,o.poly[q+1]); } o.bb=[x0,y0,x1,y1]; });
   return r;
 }
 /* largeur des rues selon la profondeur (en mètres) */
-function tuWidth(d){ return d<=1?34:d<=3?22:d<=6?14:d<=9?9:6; }
+function tuWidth(d){ return d===0?34:d<=2?22:d<=5?14:d<=8?9:6; }
 
 /* ---------- noms de rues : seulement les grandes (3 premiers niveaux de chaque cellule) ----------
    Couche ancienne des noms (sonorités des grandes Maisons), sans « X de Y ». */
 const RUE_A=['Ar','Tar','Vael','Rhae','Thae','Syl','Cael','Hael','Ny','Lyr','Ith','Mae','Eld','Saer','Quen','Or'];
 const RUE_B=['a','e','i','y','ae','o','ri','ly','the','ra','va','ne'];
 const RUE_C=['ys','ar','ion','ael','ûn','dûn','eth','or','ane','is','ith','ûr'];
-function nomRue(seed,d){ const r=k=>tuHash(seed,40+k), p=(a,k)=>a[Math.floor(r(k)*a.length)];
-  let n=p(RUE_A,1)+(r(2)<.55?p(RUE_B,3):'')+p(RUE_C,4); n=n.replace(/([aeiouyâôû])\1/g,'$1');
-  return (d===0?'Grande-Rue ':d===1?'Avenue ':'Rue ')+n; }
+function nomPropre(seed){ const r=k=>tuHash(seed,40+k), p=(a,k)=>a[Math.floor(r(k)*a.length)];
+  return (p(RUE_A,1)+(r(2)<.55?p(RUE_B,3):'')+p(RUE_C,4)).replace(/([aeiouyâôû])\1/g,'$1'); }
+function nomRue(seed,d){ return (d===0?'Grande-Rue ':'Rue ')+nomPropre(seed); }
 
-/* ---------- avenues : tout bâtiment qu'elles touchent disparaît entier ---------- */
-const AV_W={1:60,2:42,3:30};                 // largeur des avenues (m), selon le rang de la route
-let AVG=null;                                // grille des segments d'avenue
-function avenueGrid(){
-  if(AVG) return AVG; const GS2=8, m=new Map(); const X=cells.map(c=>c.cx), Y=cells.map(c=>c.cy);
-  const add=(ax,ay,bx,by,hw)=>{ const s=[ax,ay,bx,by,hw]; for(let gx=Math.floor((Math.min(ax,bx)-hw)/GS2);gx<=Math.floor((Math.max(ax,bx)+hw)/GS2);gx++) for(let gy=Math.floor((Math.min(ay,by)-hw)/GS2);gy<=Math.floor((Math.max(ay,by)+hw)/GS2);gy++){ const k=gx+':'+gy; (m.get(k)||m.set(k,[]).get(k)).push(s); } };
-  for(const r of ROADS){ const P=r.p.map(i=>[X[i],Y[i]]), hw=(AV_W[r.k]||30)*TU.M/2+4*TU.M;
-    // même courbe que smooth() : Catmull-Rom échantillonnée
-    for(let i=0;i<P.length-1;i++){ const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
-      const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
-      let px=p1[0],py=p1[1]; for(let s=1;s<=12;s++){ const t=s/12,u=1-t; const x=u*u*u*p1[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*p2[0], y=u*u*u*p1[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*p2[1]; add(px,py,x,y,hw); px=x;py=y; } } }
-  AVG={m,GS2}; return AVG;
-}
+/* ---------- obstacles : rien ne se construit sur le forum, le palais ou la place du centre ---------- */
 function segDist2(px,py,ax,ay,bx,by){ const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy; let t=l?((px-ax)*dx+(py-ay)*dy)/l:0; t=Math.max(0,Math.min(1,t)); const x=ax+dx*t-px,y=ay+dy*t-py; return x*x+y*y; }
 function segsCross(ax,ay,bx,by,cx,cy,dx,dy){ const d1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax), d2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax), d3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx), d4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx); return (d1>0)!==(d2>0)&&(d3>0)!==(d4>0); }
+function polysTouch(A,B){
+  for(let i=0;i<A.length;i+=2) if(tuInside(B,A[i],A[i+1])) return true;
+  for(let i=0;i<B.length;i+=2) if(tuInside(A,B[i],B[i+1])) return true;
+  for(let i=0;i<A.length;i+=2){ const i2=(i+2)%A.length; for(let j=0;j<B.length;j+=2){ const j2=(j+2)%B.length; if(segsCross(A[i],A[i+1],A[i2],A[i2+1],B[j],B[j+1],B[j2],B[j2+1])) return true; } }
+  return false;
+}
 function tuOnRoad(n){
-  if(n.road!==undefined) return n.road; n.road=false; if(!showRoads) return false;
-  const G=avenueGrid(), p=n.poly, b=n.bb, seen=new Set();
-  for(let gx=Math.floor(b[0]/G.GS2);gx<=Math.floor(b[2]/G.GS2);gx++) for(let gy=Math.floor(b[1]/G.GS2);gy<=Math.floor(b[3]/G.GS2);gy++){
-    const L=G.m.get(gx+':'+gy); if(!L) continue;
-    for(const s of L){ if(seen.has(s)) continue; seen.add(s); const [ax,ay,bx,by,hw]=s, h2=hw*hw;
-      if(Math.max(ax,bx)+hw<b[0]||Math.min(ax,bx)-hw>b[2]||Math.max(ay,by)+hw<b[1]||Math.min(ay,by)-hw>b[3]) continue;
-      if(tuInside(p,ax,ay)) return n.road=true;
-      for(let i=0;i<p.length;i+=2){ const j=(i+2)%p.length;
-        if(segDist2(p[i],p[i+1],ax,ay,bx,by)<h2) return n.road=true;
-        if(segsCross(p[i],p[i+1],p[j],p[j+1],ax,ay,bx,by)) return n.road=true; } } }
+  if(n.road!==undefined) return n.road; n.road=false;
+  const r=TUcache.get(n.cell); if(!r||!r.obs) return false; const b=n.bb;
+  for(const o of r.obs){ if(o.bb[2]<b[0]||o.bb[0]>b[2]||o.bb[3]<b[1]||o.bb[1]>b[3]) continue; if(polysTouch(n.poly,o.poly)) return n.road=true; }
   return false;
 }
 
@@ -584,7 +629,7 @@ function tuSplit(n){
   if(isLot&&n.size<MIN_LOT*1.6) return n.kids;
   const r=k=>tuHash(n.seed,k);
   // orientation : héritée, avec un léger écart ; nouveaux axes pour chaque quartier (profondeur 3)
-  let th=n.th+(r(1)-.5)*.08; if(n.d===3) th=n.th+(r(2)-.5)*.5;
+  let th=n.th+(r(1)-.5)*.03; if(n.d===4) th=n.th+(r(2)-.5)*.12;
   const ux=Math.cos(th),uy=Math.sin(th), vx=-uy,vy=ux;
   let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
   for(let i=0;i<n.poly.length;i+=2){ const pu=n.poly[i]*ux+n.poly[i+1]*uy, pv=n.poly[i]*vx+n.poly[i+1]*vy; u0=Math.min(u0,pu);u1=Math.max(u1,pu);v0=Math.min(v0,pv);v1=Math.max(v1,pv); }
@@ -603,13 +648,6 @@ function tuSplit(n){
     if(ch.kind) continue; const q=tuHash(ch.seed,k2);
     if(ch.size<1.3&&ch.size>.45){ if(q<.014) ch.kind='place'; else if(q<.03) ch.kind='jardin'; }
   }
-  const h=n.cap||n.capPath;
-  if(h){ // descend vers le centre de la cellule pour y poser le forum, le palais à côté
-    const cx=cells[n.cell].cx, cy=cells[n.cell].cy, inA=cx*nx+cy*ny<=c, tgt=inA?a:b, other=inA?b:a;
-    if(tgt.size<2.1){ tgt.kind='forum'; tgt.house=h; other.kind='palais'; other.house=h; }
-    else tgt.capPath=h;
-    if(n.d===4&&h.ext&&h.ext.length) other.exts=h.ext.slice(); // extensions de la maison autour du forum
-  }
   if(n.exts&&n.exts.length){ if(n.size<1.0){ n.kids=[]; n.kind='ext'; n.ext=n.exts[0]; return n.kids; }
     const half=Math.ceil(n.exts.length/2); a.exts=n.exts.slice(0,half); b.exts=n.exts.slice(half); if(!a.exts.length) a.exts=null; if(!b.exts.length) b.exts=null; }
   n.kids=[a,b]; return n.kids;
@@ -618,9 +656,9 @@ function tuPolyPath(P,p,inset){ if(inset){ const [cx,cy]=tuCentroid(p); P.moveTo
   P.moveTo(p[0],p[1]); for(let i=2;i<p.length;i+=2) P.lineTo(p[i],p[i+1]); P.closePath(); }
 /* dessine le tissu dans c (repère carte) pour la zone cull, au zoom k ; renvoie les lieux et rues à nommer */
 function paintDetail(c,cull,k){
-  const out={poi:[],rues:[]}; if(k<TU.KD) return out;
+  const out={poi:[],rues:[],after:()=>{}}; if(k<TU.KD) return out;
   const fade=Math.min(1,(k-TU.KD)/1.2);
-  const ST={}; const lots=new Path2D(), built=new Path2D(), court=new Path2D(), places=new Path2D(), gardens=new Path2D(), trees=[], forums=[], palais=new Path2D(), exts=new Path2D();
+  const ST={}; const cplaces=new Path2D(); const lots=new Path2D(), built=new Path2D(), court=new Path2D(), places=new Path2D(), gardens=new Path2D(), trees=[], forums=[], palais=new Path2D(), exts=new Path2D();
   const showBuilt=k>=9, showLots=k>=34;
   const TH=34/k;                           // un nœud est ouvert s'il fait plus de 34 px à l'écran
   const vis=n=>!(n.bb[2]<cull[0]||n.bb[0]>cull[2]||n.bb[3]<cull[1]||n.bb[1]>cull[3]);
@@ -631,10 +669,16 @@ function paintDetail(c,cull,k){
     if(n.kind==='jardin'){ if(n.size*k>6&&!tuOnRoad(n)){ tuPolyPath(gardens,n.poly,.88); if(k>14){ const [cx,cy]=tuCentroid(n.poly); for(let j=0;j<9;j++) trees.push(cx+(tuHash(n.seed,j)-.5)*n.size*.7, cy+(tuHash(n.seed,j+20)-.5)*n.size*.7); } } return; }
     if(n.kind==='forum'){ forums.push(n); const [fx,fy]=tuCentroid(n.poly); out.poi.push({x:fx,y:fy,nom:'Forum '+n.house.nom,rang:0}); return; }
     if(n.kind==='palais'){ if(showBuilt) tuPolyPath(palais,n.poly,.78); const [px,py]=tuCentroid(n.poly); out.poi.push({x:px,y:py,nom:'Palais '+n.house.nom,rang:1}); return; }
-    if(n.kind==='ext'){ if(showBuilt) tuPolyPath(exts,n.poly,.72); const [cx,cy]=tuCentroid(n.poly); out.poi.push({x:cx,y:cy,nom:n.ext,rang:2}); return; }
+    if(n.kind==='ext'){ if(tuOnRoad(n)) return; if(showBuilt) tuPolyPath(exts,n.poly,.72); const [cx,cy]=tuCentroid(n.poly); out.poi.push({x:cx,y:cy,nom:n.ext,rang:2}); return; }
     if(n.size<TH){ // trop petit pour être ouvert : son bâti en bloc
       if(showBuilt&&(n.kind==='ilot'||n.kind==='lot')) bati(n,n.kind==='ilot'?.9:0);
       return; }
+    if(n.d===0){ // grandes rues rayonnantes, forum, palais, place du centre
+      if(n.rad) for(const q of n.rad){ const P=ST[34]||(ST[34]=new Path2D()); P.moveTo(q.x1,q.y1); P.lineTo(q.x2,q.y2); out.rues.push({x1:q.x1,y1:q.y1,x2:q.x2,y2:q.y2,nom:q.nom,d:q.road?-1:0}); }
+      for(const o of n.obs){ const [ox,oy]=tuCentroid(o.poly);
+        if(o.kind==='forum'){ forums.push(o); out.poi.push({x:ox,y:oy,nom:'Forum '+o.house.nom,rang:0}); }
+        else if(o.kind==='palais'){ if(showBuilt) tuPolyPath(palais,o.poly,1); out.poi.push({x:ox,y:oy,nom:'Palais '+o.house.nom,rang:1}); }
+        else if(k>5) tuPolyPath(cplaces,o.poly,1); } }
     const kids=tuSplit(n);
     if(!kids.length){ // feuille
       if((n.kind==='lot'||n.kind==='ilot')&&showBuilt&&!tuOnRoad(n)){ tuPolyPath(built,n.poly,n.kind==='ilot'?.9:0); if(showLots&&n.size>.11&&tuHash(n.seed,9)<.6) tuPolyPath(court,n.poly,.42); }
@@ -651,7 +695,7 @@ function paintDetail(c,cull,k){
     const g=groups.get(cc.o); if(!g||g.t!=='house') continue;
     walk(tuRoot(i)); P0.addPath(cc.path); any=true;
   }
-  if(!any) return out;
+  if(!any){ out.after=()=>{}; return out; }
   c.save(); c.lineCap='butt'; c.lineJoin='round';
   if(k>=10){ c.fillStyle=`rgba(244,240,232,${Math.min(.42,(k-10)/30)})`; c.fill(P0); } // au plus près, la couleur de la maison s'adoucit
   c.fillStyle=`rgba(70,60,48,${.16*fade})`; c.fill(built,'evenodd');
@@ -663,23 +707,31 @@ function paintDetail(c,cull,k){
   c.fillStyle='#f3efe6'; c.fill(places); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(places);
   c.fillStyle='#c9d4b4'; c.fill(gardens);
   c.fillStyle='#93a77e'; const tr=Math.max(6*TU.M,1.1/k); for(let j=0;j<trees.length;j+=2){ c.beginPath(); c.arc(trees[j],trees[j+1],tr,0,7); c.fill(); }
-  for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,.9); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
-    if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.72); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
-      const [cx,cy]=tuCentroid(f.poly); c.beginPath(); c.arc(cx,cy,Math.max(10*TU.M,2/k),0,7); c.fillStyle=ACC; c.fill(); } }
-  c.fillStyle='rgba(138,42,34,.55)'; c.fill(palais); c.lineWidth=.8/k; c.strokeStyle='rgba(90,30,24,.8)'; c.stroke(palais);
   c.fillStyle='rgba(58,53,46,.62)'; c.fill(exts);
   c.restore();
+  // forum, palais et places du centre : posés après les avenues, qui s'arrêtent à leur bord
+  out.after=c=>{ c.save(); c.globalAlpha=fade; c.lineJoin='round';
+    c.fillStyle='#f3efe6'; c.fill(cplaces); c.lineWidth=.8/k; c.strokeStyle='rgba(111,104,93,.45)'; c.stroke(cplaces);
+    for(const f of forums){ const P=new Path2D(); tuPolyPath(P,f.poly,1); c.fillStyle='#f6f2e8'; c.fill(P); c.lineWidth=1.2/k; c.strokeStyle=ACC; c.stroke(P);
+      if(k>6){ const Q=new Path2D(); tuPolyPath(Q,f.poly,.8); c.setLineDash([3/k,2/k]); c.lineWidth=1/k; c.strokeStyle='rgba(111,104,93,.8)'; c.stroke(Q); c.setLineDash([]);
+        const [cx,cy]=tuCentroid(f.poly); c.beginPath(); c.arc(cx,cy,Math.max(10*TU.M,2/k),0,7); c.fillStyle=ACC; c.fill(); } }
+    c.fillStyle='#b9766c'; c.fill(palais); c.lineWidth=.8/k; c.strokeStyle='rgba(90,30,24,.8)'; c.stroke(palais); c.restore(); };
   return out;
 }
-/* routes : au zoom rapproché elles deviennent de grandes avenues pavées */
+/* routes : à partir du zoom du tissu, elles passent par les portes et suivent les grandes rues */
+let ROADPOLY=null;
+function roadPts(p){ const P=[[cells[p[0]].cx,cells[p[0]].cy]]; for(let i=1;i<p.length;i++){ const g=porte(p[i-1],p[i]); if(g) P.push([g.x,g.y]); P.push([cells[p[i]].cx,cells[p[i]].cy]); } return P; }
 function paintAvenues(c,k){
-  if(k<5) return false;
+  if(k<TU.KD) return false;
+  if(!ROADPOLY){ ROADPOLY={1:new Path2D(),2:new Path2D(),3:new Path2D()}; for(const r of ROADS){ const P=roadPts(r.p), Q=ROADPOLY[r.k]; Q.moveTo(P[0][0],P[0][1]); for(const q of P.slice(1)) Q.lineTo(q[0],q[1]); } }
   c.save(); c.lineJoin='round'; c.lineCap='round';
-  for(const [lvl,w] of [[3,AV_W[3]],[2,AV_W[2]],[1,AV_W[1]]]){ const px=w*TU.M; c.lineWidth=px+2.4/k; c.strokeStyle='rgba(111,104,93,.55)'; c.stroke(roadP[lvl]); }
-  for(const [lvl,w] of [[3,AV_W[3]],[2,AV_W[2]],[1,AV_W[1]]]){ c.lineWidth=w*TU.M; c.strokeStyle='#efe9dc'; c.stroke(roadP[lvl]); }
-  if(k>12){ c.setLineDash([8/k,6/k]); c.lineWidth=.8/k; c.strokeStyle='rgba(138,42,34,.5)'; c.stroke(roadP[1]); c.setLineDash([]); }
+  if(k<5){ for(const [lvl,w,col] of [[3,1.1,'#9a8060'],[2,1.5,'#8a6a4a'],[1,2.6,'#6b4a30']]){ c.lineWidth=(w+1.8)/k; c.strokeStyle='rgba(251,250,248,.65)'; c.stroke(ROADPOLY[lvl]); c.lineWidth=w/k; c.strokeStyle=col; c.stroke(ROADPOLY[lvl]); } c.restore(); return true; }
+  for(const lvl of [3,2,1]){ c.lineWidth=AV_W[lvl]*TU.M+2.4/k; c.strokeStyle='rgba(111,104,93,.55)'; c.stroke(ROADPOLY[lvl]); }
+  for(const lvl of [3,2,1]){ c.lineWidth=AV_W[lvl]*TU.M; c.strokeStyle='#efe9dc'; c.stroke(ROADPOLY[lvl]); }
+  if(k>12){ c.setLineDash([8/k,6/k]); c.lineWidth=.8/k; c.strokeStyle='rgba(138,42,34,.5)'; c.stroke(ROADPOLY[1]); c.setLineDash([]); }
   c.restore(); return true;
 }
+const AV_W={1:60,2:46,3:38};                 // largeur des avenues (m), selon le rang de la route
 
 /* ---------- tuiles mémorisées ---------- */
 const TILE=384;                              // côté d'une tuile, en px écran
@@ -691,7 +743,7 @@ function buildTile(L,kz,tx,ty){
   c.setTransform(DPR*kz,0,0,DPR*kz,-x0*DPR*kz,-y0*DPR*kz);
   const cull=[x0,y0,x0+span,y0+span];
   paintIslets(c,1/kz); paintLand(c,2.4/kz,3/kz,.8/kz,showCells,cull); paintRelief(c,1/kz);
-  const o=paintDetail(c,cull,kz); if(showRoads&&!paintAvenues(c,kz)) paintRoads(c,1/kz,true);
+  const o=paintDetail(c,cull,kz); if(showRoads&&!paintAvenues(c,kz)) paintRoads(c,1/kz,true); o.after(c);
   return {cv:cvs,poi:o.poi,rues:o.rues};
 }
 function pumpTiles(){
@@ -728,10 +780,10 @@ function drawPoi(){
     ctx.lineWidth=3.5; ctx.strokeStyle='rgba(251,250,248,.92)'; ctx.strokeText(p.nom,sx,sy); ctx.fillStyle=p.rang===2?'#4a443b':INK; ctx.fillText(p.nom,sx,sy); }
   // rues : les plus larges d'abord ; un nom seulement s'il tient le long de sa rue
   rues.sort((a,b)=>a.d-b.d);
-  for(const r of rues){ if(r.d>=3&&v.k<18) continue; if(r.d===2&&v.k<12) continue; if(r.d===1&&v.k<6) continue;
+  for(const r of rues){ if(r.d>=3&&v.k<40) continue; if((r.d===1||r.d===2)&&v.k<18) continue;
     const ax=r.x1*v.k+v.x, ay=r.y1*v.k+v.y, bx=r.x2*v.k+v.x, by=r.y2*v.k+v.y, len=Math.hypot(bx-ax,by-ay);
     const mx=(ax+bx)/2, my=(ay+by)/2; if(mx<-40||my<-40||mx>W+40||my>H+40) continue;
-    const fs=r.d===0?12:11; ctx.font=`italic 400 ${fs}px ${SERIF}`; const tw=ctx.measureText(r.nom).width; if(tw>len*.8) continue;
+    const fs=r.d<0?13:r.d===0?12:11; ctx.font=`italic 400 ${fs}px ${SERIF}`; const tw=ctx.measureText(r.nom).width; if(tw>len*.8) continue;
     let ang=Math.atan2(by-ay,bx-ax); if(ang>Math.PI/2) ang-=Math.PI; if(ang<-Math.PI/2) ang+=Math.PI;
     const ca=Math.cos(ang), sa=Math.sin(ang), hw=Math.abs(ca)*tw/2+Math.abs(sa)*fs*.5, hh=Math.abs(sa)*tw/2+Math.abs(ca)*fs*.5;
     if(!occFree(mx,my,hw,hh)) continue; occMark(mx,my,hw,hh);
@@ -751,6 +803,7 @@ function tuAt(ci,x,y){
   // îlot entier, pas le lot
   while(n.kind==='lot'&&n.up) n=n.up;
   // rue nommée la plus proche, parmi toutes les grandes rues de la cellule
+  if(tuRoot(ci).rad) for(const q of tuRoot(ci).rad){ const d=segDist2(x,y,q.x1,q.y1,q.x2,q.y2); if(d<rueD){ rueD=d; rue=q.nom; } }
   const near=(m)=>{ if(m.d>3) return; const k=tuSplit(m); if(m.seg&&m.rue){ const d=segDist2(x,y,m.seg[0],m.seg[1],m.seg[2],m.seg[3]); if(d<rueD){ rueD=d; rue=m.rue; } } k.forEach(near); };
   near(tuRoot(ci));
   return {n,rue,rueM:Math.sqrt(rueD)*KM*1000};
@@ -827,7 +880,7 @@ function draw(){
   }
   if(sel.size){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.fillStyle='rgba(138,42,34,.35)'; ctx.strokeStyle=ACC; ctx.lineWidth=1.4/v.k; sel.forEach(i=>{ctx.fill(cells[i].path);ctx.stroke(cells[i].path);}); ctx.restore(); }
   if(dPath){ ctx.save(); ctx.setTransform(DPR*v.k,0,0,DPR*v.k,v.x*DPR,v.y*DPR); ctx.lineJoin='round'; ctx.lineCap='round';
-    const pts=dPts[0].ci===dPts[1].ci?[]:dPath.map(i=>[cells[i].cx,cells[i].cy]); const p=new Path2D(); smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
+    const same=dPts[0].ci===dPts[1].ci, pts=same?[]:(v.k>=TU.KD?roadPts(dPath):dPath.map(i=>[cells[i].cx,cells[i].cy])); const p=new Path2D(); if(v.k>=TU.KD&&pts.length){ p.moveTo(pts[0][0],pts[0][1]); for(const q of pts.slice(1)) p.lineTo(q[0],q[1]); } else smooth(p,pts); for(const L of dLegs){ p.moveTo(L[0][0],L[0][1]); for(const q of L.slice(1)) p.lineTo(q[0],q[1]); }
     ctx.lineWidth=7/v.k; ctx.strokeStyle='rgba(251,250,248,.9)'; ctx.stroke(p); ctx.lineWidth=3.2/v.k; ctx.strokeStyle=ACC; ctx.stroke(p); ctx.restore(); }
   // espace écran
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
