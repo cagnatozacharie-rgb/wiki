@@ -33,6 +33,16 @@ for sens in (1,-1):
 dmer=nd.distance_transform_edt(L)*kmpx
 M=np.maximum(M, np.exp(-dmer/900)*0.6)
 M=nd.gaussian_filter(M,1.5)
+# distance à la mer vers l'ouest (côtes tournées à l'ouest)
+dW=np.zeros((H,W)); 
+for c in range(W):
+    dW[:,c]=np.where(L[:,c], (dW[:,c-1]+1) if c>0 else 1, 0)
+# hémisphère sud, 15-34° : courant froid le long des côtes ouest, déserts côtiers (Namib, Atacama)
+bs=np.where(lat>0,np.exp(-((lat-24)/8)**2),0)
+M=M-0.4*bs*np.exp(-dW*kmpx/900)
+# hémisphère nord, 8-22° : mousson d'été sur les côtes ouest, renforcée par le relief (Ghats)
+bn=np.where(lat<0,np.exp(-((lat+15)/7)**2),0)
+M=M+0.55*bn*np.exp(-dW*kmpx/2000)*(1+1.5*np.clip(k,0,.6))
 # ceintures : convergence équatoriale humide, déserts subtropicaux (20-32°)
 M=M*(1+0.45*np.exp(-(alat/9)**2)) * (1-0.38*np.exp(-((alat-26)/7)**2)) + bruit((8,16,32),.07)
 M=np.clip(M,0,1.2)
@@ -48,7 +58,7 @@ put((T<.42)&(M>.32),3); put(T<.42,5)
 low=(k<.12)
 put(low&(M>.78)&(T>.45)&(bruit((20,40),1)>.35),9)
 put((T<.68)&(M>.42),4); put((T<.68)&(M>.2),5); put(T<.68,6)
-put(M>.72,8); put(M>.36,7); put(M>.18,5); put(L,6)
+put(M>.72,8); put(M>.5,4); put(M>.36,7); put(M>.18,5); put(L,6)
 np.save('/tmp/bio/B.npy',B); np.save('/tmp/bio/T.npy',T); np.save('/tmp/bio/M.npy',M)
 for i,n in enumerate(names): print(i,n,int((B==i).sum()))
 # aperçu
