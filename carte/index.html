@@ -116,6 +116,36 @@ body.monde #mj{display:none!important}
 @keyframes voileTourne{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
 @keyframes voileOnde{from{transform:scale(.982)}to{transform:scale(1.018)}}
 @keyframes voileLueur{from{opacity:.5}to{opacity:1}}
+.outils{display:contents}
+#tMenu{display:none}
+@media (max-width:700px){
+  .brand,#note{display:none}
+  .bar{top:8px;left:8px;right:8px;flex-wrap:nowrap;gap:6px}
+  .search{flex:1;min-width:0}
+  .search input{width:100%;font-size:16px;padding:9px 12px}
+  .results{width:calc(100vw - 16px);max-height:55vh}
+  .results div{padding:10px 12px}
+  #tMenu{display:block;padding:9px 14px}
+  .outils{display:none;position:absolute;top:48px;right:0;flex-direction:column;align-items:stretch;gap:6px;background:var(--page);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:210px;max-height:calc(100vh - 70px);overflow:auto;box-shadow:0 6px 18px rgba(58,53,46,.2)}
+  .bar.menu .outils{display:flex}
+  .bar.menu #tMenu{background:var(--btn);color:#fff;border-color:var(--btn)}
+  .outils .btn{box-shadow:none;text-align:left;padding:9px 12px}
+  .outils .group{box-shadow:none}
+  #zc,#zc.noside{right:8px;top:auto;bottom:14px}
+  #zc button{width:44px;height:42px;font-size:20px}
+  #scale,#scale.noside{right:8px;bottom:160px}
+  #legend,#legMonde{left:8px;right:auto;bottom:14px;min-width:0;max-width:calc(100vw - 130px);max-height:45vh;overflow:auto;padding:8px 12px}
+  #side{left:0;right:0;top:auto;bottom:0;width:auto;height:auto;max-height:58vh;border-radius:14px 14px 0 0;border-bottom:none}
+  #side .head{padding:12px 14px 2px}
+  #side h2{font-size:19px}
+  #side .close{font-size:30px;padding:0 6px}
+  #side .body{padding:10px 14px 16px}
+  body.fiche #legend,body.fiche #legMonde,body.fiche #zc,body.fiche #scale{display:none}
+  #dist{top:58px;min-width:0;width:calc(100% - 16px)}
+  #pins{top:58px;left:8px;width:calc(100vw - 16px);max-height:30vh}
+  #mj,#mjMonde{min-width:0;max-width:none;width:calc(100% - 16px);bottom:8px}
+  #pinform{left:8px!important;right:8px;width:auto}
+}
 </style>
 <script src="../config.js"></script>
 </head>
@@ -126,6 +156,8 @@ body.monde #mj{display:none!important}
 <div class="bar">
   <div class="brand">LES ARCANES</div>
   <div class="search"><input id="q" type="search" placeholder="Rechercher une maison, un lieu…" autocomplete="off"><div id="res" class="results"></div></div>
+  <button class="btn" id="tMenu" aria-expanded="false">Calques</button>
+  <div class="outils" id="outils">
   <div class="group"><label>Carte</label><select id="mode"></select></div>
   <button class="btn on" id="tNames">Noms</button>
   <button class="btn on" id="tCells">Cellules</button>
@@ -136,6 +168,7 @@ body.monde #mj{display:none!important}
   <button class="btn" id="tGroup" style="display:none">Groupe</button>
   <button class="btn" id="tExport">Exporter l’image</button>
   <button class="btn" id="tMJ">Mode MJ</button>
+  </div>
 </div>
 
 <div id="legend" class="panel"></div>
@@ -475,9 +508,13 @@ const KV=1.5;            // au-delà : rendu vectoriel mis en cache par fenêtre
 const S0=2, M0=60;       // résolution de l'image d'ensemble, marge de mer
 const bounds=(()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; cells.forEach(c=>{x0=Math.min(x0,c.bb[0]);y0=Math.min(y0,c.bb[1]);x1=Math.max(x1,c.bb[2]);y1=Math.max(y1,c.bb[3]);}); return [x0,y0,x1,y1];})();
 const toWorld=(sx,sy)=>[(sx-v.x)/v.k,(sy-v.y)/v.k];
+function PETIT(){ return matchMedia('(max-width:700px)').matches; }
+/* place prise par la fiche : à droite sur ordinateur, en bas sur téléphone */
+function ficheW(){ return $('#side').classList.contains('on')&&!PETIT()?370:0; }
+function ficheH(){ const s=$('#side'); return s.classList.contains('on')&&PETIT()?s.offsetHeight:0; }
 function fit(bb,pad,anim){
-  const sideW=$('#side').classList.contains('on')?370:0;
-  const aw=Math.max(200,W-sideW), ah=H-60;
+  const sideW=ficheW();
+  const aw=Math.max(200,W-sideW), ah=Math.max(160,H-60-ficheH());
   const k=Math.min(aw/((bb[2]-bb[0])+pad*2), ah/((bb[3]-bb[1])+pad*2));
   const to={k:Math.min(14,k),x:0,y:0};
   to.x=(aw/2)-((bb[0]+bb[2])/2)*to.k; to.y=(ah/2+50)-((bb[1]+bb[3])/2)*to.k;
@@ -1068,7 +1105,7 @@ function paintQuais(c,cull,k,fade,out){
   c.restore(); }
 
 /* ---------- liens partageables ---------- */
-function tuVoir(x,y,k){ const sideW=$('#side').classList.contains('on')?370:0; v={k,x:(W-sideW)/2-x*k,y:H/2+25-y*k}; requestDraw(); }
+function tuVoir(x,y,k){ const sideW=ficheW(); v={k,x:(W-sideW)/2-x*k,y:(H-ficheH())/2+25-y*k}; requestDraw(); }
 function tuCopier(h,btn){ const u=location.href.split('#')[0]+'#'+h;
   try{ history.replaceState(null,'','#'+h); }catch(e){}
   const ok=()=>{ btn.textContent='Lien copié'; setTimeout(()=>btn.textContent='Copier le lien',1800); };
@@ -1869,7 +1906,7 @@ function paintPhares(M,k){ if(k<.12||k>=1.5) return; const a=Math.min(1,(k-.12)/
     ctx.fillStyle=PARCH; ctx.fillRect(sx-2.8,sy-2.5,5.6,1.6); ctx.fillStyle='#c9602f'; ctx.fillRect(sx-2.2,sy-10.5,4.4,3.5); ctx.globalAlpha=1; } }
 
 /* cartouche : rose des vents et titre, en bas à gauche */
-function cartouche(){ const x=58, y=H-78;
+function cartouche(){ const x=58, y=PETIT()?120:H-78;   // téléphone : en haut, la légende et le zoom occupent le bas
   ctx.save(); ctx.globalAlpha=.9;
   ctx.strokeStyle='#5a4f43'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(x,y,24,0,7); ctx.stroke(); ctx.beginPath(); ctx.arc(x,y,18,0,7); ctx.stroke();
   for(let i=0;i<8;i++){ const t=i/8*6.283-1.571, L=i%2?16:32, w=i%2?3:5.5; for(const sd of [1,-1]){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(t)*L,y+Math.sin(t)*L); ctx.lineTo(x+Math.cos(t+sd*1.571)*w,y+Math.sin(t+sd*1.571)*w); ctx.closePath();
@@ -2030,7 +2067,7 @@ function paintIconesFines(B,k,vx0,vy0,vx1,vy1,G){ if(!G||G.vide) return true; co
 function iconeA(im,t){ const T=im._t||(im._t=new Map()); let c=T.get(t); if(c) return c;
   c=document.createElement('canvas'); c.width=c.height=Math.max(1,t); const g=c.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(im,0,0,t,t); T.set(t,c); return c; }
 /* légendes repliables : l'état est retenu dans le navigateur */
-function pliRestaurer(el){ let f=false; try{ f=localStorage.getItem('arc-pli-'+el.id)==='1'; }catch(e){} el.classList.toggle('ferme',f); }
+function pliRestaurer(el){ let f=PETIT(); try{ const m=localStorage.getItem('arc-pli-'+el.id); if(m!==null) f=m==='1'; }catch(e){} el.classList.toggle('ferme',f); }
 document.addEventListener('click',e=>{ const h=e.target.closest&&e.target.closest('h4.pli'); if(!h) return; const el=h.parentElement, f=!el.classList.contains('ferme');
   el.classList.toggle('ferme',f); try{ localStorage.setItem('arc-pli-'+el.id,f?'1':'0'); }catch(e){} });
 /* légende des biomes, en vue du monde */
@@ -2590,10 +2627,10 @@ function showAround(){
 }
 $('#tGroup').onclick=()=>{ if(!pion) return; showAround(); if(v.k>=TU.KD) tuVoir(pion.x,pion.y,v.k); else { const r=12/KM; fit([pion.x-r,pion.y-r,pion.x+r,pion.y+r],0,true); } };
 /* ---------- zoom par boutons ---------- */
-function zoomTo(k2){ const sideW=$('#side').classList.contains('on')?370:0, cx=(W-sideW)/2, cy=H/2; k2=Math.max(kmin,Math.min(120,k2));
+function zoomTo(k2){ const sideW=ficheW(), cx=(W-sideW)/2, cy=(H-ficheH())/2; k2=Math.max(kmin,Math.min(120,k2));
   const from={...v}, to={k:k2,x:cx-(cx-v.x)*(k2/v.k),y:cy-(cy-v.y)*(k2/v.k)}, t0=performance.now();
   (function step(t){ const u=Math.min(1,(t-t0)/260), e=1-Math.pow(1-u,3); v={k:from.k*Math.pow(to.k/from.k,e),x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e}; draw(); if(u<1) requestAnimationFrame(step); })(t0); }
-$('#zIn').onclick=()=>zoomTo(v.k*1.8); $('#zOut').onclick=()=>zoomTo(v.k/1.8); $('#zAll').onclick=()=>fit(bounds,40,true);
+$('#zIn').onclick=()=>zoomTo(v.k*1.8); $('#zOut').onclick=()=>zoomTo(v.k/1.8); $('#zAll').onclick=()=>{ if(PETIT()){ const cx=(bounds[0]+bounds[2])/2, cy=(bounds[1]+bounds[3])/2, k=Math.max(KW*1.15,Math.min(W/(bounds[2]-bounds[0]+80),(H-60)/(bounds[3]-bounds[1]+80))); $('#side').classList.remove('on'); const from={...v}, to={k,x:W/2-cx*k,y:H/2+25-cy*k}, t0=performance.now(); (function step(t){ const u=Math.min(1,(t-t0)/420), e=1-Math.pow(1-u,3); v={k:from.k*Math.pow(to.k/from.k,e),x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e}; draw(); if(u<1) requestAnimationFrame(step); })(t0); return; } fit(bounds,40,true); };
 
 /* ---------- export image ---------- */
 $('#tExport').onclick=()=>{
@@ -2649,14 +2686,26 @@ document.addEventListener('click',e=>{ if(!e.target.closest('.search')) res.clas
 
 /* ---------- souris ---------- */
 let drag=null, painting=false, lastMove=null, mvq=0;
+/* téléphone : deux doigts = pincer pour zoomer (et glisser) ; un appui n'ouvre rien après un pincement */
+const doigts=new Map(); let pince=null, apresPince=false;
+function pinceDebut(){ const [a,b]=[...doigts.values()]; pince={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,v:{...v}}; drag=null; apresPince=true; $('#tip').style.display='none'; }
+function pinceFin(){ pince=null; if(doigts.size===1){ const [r]=[...doigts.values()]; drag={x:r.x,y:r.y,vx:v.x,vy:v.y,moved:true}; } }
+cv.addEventListener('pointercancel',e=>{ doigts.delete(e.pointerId); if(pince&&doigts.size<2) pinceFin(); if(!doigts.size){ drag=null; apresPince=false; } });
 cv.addEventListener('pointerdown',e=>{
   if(e.button!==0)return; cv.setPointerCapture(e.pointerId);
+  $('.bar').classList.remove('menu');
+  if(e.pointerType==='touch'){ if(!doigts.size) apresPince=false; doigts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(doigts.size===2&&!painting&&!moving){ pinceDebut(); return; } if(doigts.size>2||pince) return; }
   if(tool==='move'){ const l=lieuAt(e.clientX,e.clientY); if(l&&groups.has(l.id)&&!houses.has(l.id)){ moving={id:l.id,sx:e.clientX,sy:e.clientY}; info(`Déplacement : ${l.nom}. Relâchez sur la nouvelle position.`); requestDraw(); return; } }
   if(tool==='cells'&&e.shiftKey){ painting=true; paintAt(e); return; }
   if(tool==='border'&&brush&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.button===0){ painting='b'; touched=new Set(); begin(); bordPaint(e); return; }
   drag={x:e.clientX,y:e.clientY,vx:v.x,vy:v.y,moved:false};
 });
 cv.addEventListener('pointermove',e=>{
+  if(doigts.has(e.pointerId)) doigts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pince){ if(doigts.size>=2){ const [a,b]=[...doigts.values()], d=Math.hypot(a.x-b.x,a.y-b.y)||1, mx=(a.x+b.x)/2, my=(a.y+b.y)/2, p=pince.v;
+      const k2=Math.max(kmin,Math.min(120,p.k*d/pince.d)); v={k:k2,x:mx-(pince.mx-p.x)*(k2/p.k),y:my-(pince.my-p.y)*(k2/p.k)}; requestVue(); } return; }
+  if(e.pointerType==='touch'&&!drag&&!moving&&!painting) return;
   if(moving){ moving.sx=e.clientX; moving.sy=e.clientY; requestVue(); return; }
   if(painting==='b'){ bordPaint(e); return; }
   if(painting){ paintAt(e); return; }
@@ -2675,6 +2724,7 @@ function hoverAt(e){
 }
 cv.addEventListener('pointerleave',()=>{ $('#tip').style.display='none'; if(hover){hover=null;requestVue();} });
 cv.addEventListener('pointerup',e=>{
+  if(doigts.delete(e.pointerId)){ if(pince){ if(doigts.size<2) pinceFin(); return; } if(apresPince){ if(!doigts.size){ drag=null; apresPince=false; } return; } }
   if(moving){ const m=moving; moving=null; const [wx,wy]=toWorld(e.clientX,e.clientY); moveMonument(m.id,cellAt(wx,wy)); return; }
   if(painting==='b'){ painting=false; bordDone(); return; }
   if(painting){ painting=false; return; }
@@ -2814,7 +2864,12 @@ $('#bUndo').onclick=undo; $('#bRedo').onclick=redo; updUndo();
 addEventListener('keydown',e=>{ if(mjOn&&(e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ const k=e.key.toLowerCase(); if(k==='z'&&!e.shiftKey){e.preventDefault();undo();return;} if((k==='z'&&e.shiftKey)||k==='y'){e.preventDefault();redo();return;} }
   if(e.key==='Escape'){ if(tool==='dist') setDist(false); setTool('select'); sel.clear(); updSel(); requestDraw(); } });
 addEventListener('resize',resize);
+$('#tMenu').onclick=e=>{ e.stopPropagation(); const b=$('.bar'), o=b.classList.toggle('menu'); $('#tMenu').setAttribute('aria-expanded',o); };
+document.addEventListener('click',e=>{ if(!e.target.closest('.bar')) $('.bar').classList.remove('menu'); });
+new MutationObserver(()=>document.body.classList.toggle('fiche',$('#side').classList.contains('on'))).observe($('#side'),{attributes:true,attributeFilter:['class']});
 resize(); fit(bounds,40,false); { const bb=mondeBB(), kw=Math.min(W/(bb[2]-bb[0]),H/(bb[3]-bb[1])); kmin=Math.min(v.k*.7,kw*.95); }
+// téléphone : l'île entière en largeur ferait passer en vue du monde ; on ouvre sur l'île, un peu rognée
+if(PETIT()&&v.k<KW*1.15){ const k=KW*1.15, cx=(bounds[0]+bounds[2])/2, cy=(bounds[1]+bounds[3])/2; v={k,x:W/2-cx*k,y:H/2+25-cy*k}; requestDraw(); }
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ groups.forEach(g=>g.w100=0); requestDraw(); });
 window.__app={nRoads:()=>ROADS.length,iconSheet:()=>{ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#eeeae1'; ctx.fillRect(0,0,W,H); const ids=['citadelle','archives','forges','temple-serpent','grand-port','palais','senat','cathedrale','necropole','hall-portails','observatoire','banque','chambre-echanges','conservatoire-routes','oraculum','tour-eon','academie-runes','temple-flux','complexe-aegis','cour-illusions','forges-transmutation','sanctum-ancestral','maison-des-seuils','conservatoire-hemicycle','chancellerie-sceaux','cabinet-augures','hospice-baume','lanterne','academie-arches','arpenteurs-loi','jardins-mue','cercle-liens','triangle','reliquaire','thymorium','procellarium','tar-khelun','ar-sylaeth','ar-thaelgar','ar-haelion','M:x']; ids.forEach((id,i)=>drawIcon(id,80+(i%8)*150,90+Math.floor(i/8)*150,40,(insts.get(id)||{}).t)); },moveTest:(id,sx,sy)=>{ const [wx,wy]=toWorld(sx,sy); moveMonument(id,cellAt(wx,wy)); return groups.get(id).idx.length; },lieu:id=>{const l=D.lieux.find(z=>z.id===id); return [l.x*v.k+v.x,l.y*v.k+v.y];},draw:()=>draw(),setView:(x,y,k)=>{v.x=x;v.y=y;v.k=k;draw();},get v(){return v;}};
 
