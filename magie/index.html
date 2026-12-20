@@ -112,6 +112,7 @@ dialog::backdrop{background:#0006}
   <div class="filtres">
     <input id="q" type="search" placeholder="Chercher un sort, un effet…" aria-label="Chercher">
     <div class="niv" id="niv"></div>
+    <select id="ecole" aria-label="École"></select>
     <select id="type" aria-label="Type"></select>
     <select id="tag" aria-label="Tag"></select>
     <select id="acces" aria-label="Accès"></select>
@@ -385,6 +386,10 @@ function matrice(){
 
 function options(){
   const fill=(id,lab,vals,cur)=>{$(id).innerHTML=`<option value="">${lab}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')};
+  const grp=[...DOM,...(ecoles.some(e=>e.d==='Chaos')&&!DOM.some(d=>d.n==='Chaos')?[{n:'Chaos'}]:[])].map(d=>({d:d.n,ec:ecoles.filter(e=>e.d===d.n&&sorts.some(s=>s['École']===e.n))})).filter(g=>g.ec.length);
+  const autres=ecoles.filter(e=>!grp.some(g=>g.ec.includes(e))&&sorts.some(s=>s['École']===e.n));
+  const opt=e=>`<option value="${esc(e.n)}"${e.n===f.ec?' selected':''}>${esc(e.n)} · ${sorts.filter(s=>s['École']===e.n).length}</option>`;
+  $('ecole').innerHTML='<option value="">Toutes les écoles</option>'+grp.map(g=>`<optgroup label="${esc(g.d)}">${g.ec.map(opt).join('')}</optgroup>`).join('')+autres.map(opt).join('');
   fill('type','Tous les types',[...new Set(sorts.map(s=>s.Type).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')),f.type);
   fill('tag','Tous les tags',[...new Set(sorts.flatMap(tagsDe))].sort((a,b)=>a.localeCompare(b,'fr')),f.tag);
   fill('acces','Tous les accès',[...(sortsCursus.length?[CURS,SANS_CURS]:[]),...(sortsInterdits.length?[INTER]:[]),...[...new Set(sorts.filter(s=>!s._cursus).map(s=>s['Accès']||'Tous'))].sort((a,b)=>a.localeCompare(b,'fr'))],f.acces);
@@ -427,6 +432,7 @@ document.addEventListener('click',e=>{
   tout();
 });
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+$('ecole').addEventListener('change',e=>{f.ec=e.target.value;f.aca='';f.spe='';f.dom=f.ec?domDe(f.ec):'';tout()});
 ['type','tag','acces'].forEach(id=>$(id).addEventListener('change',e=>{f[id]=e.target.value;tout()}));
 $('q').addEventListener('input',e=>{f.q=e.target.value;liste();garder()});
 $('raz').addEventListener('click',()=>{Object.assign(f,{dom:'',ec:'',aca:'',spe:'',niv:new Set(),type:'',tag:'',acces:'',q:''});tout()});
